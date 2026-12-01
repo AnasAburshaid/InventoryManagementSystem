@@ -4,17 +4,21 @@ export const authService = {
     async login(email, password) {
         const response = await api.post('/auth/login', { email, password });
         const data = response.data;
-        if (data.accessToken) {
-            localStorage.setItem('jwt_token', data.accessToken);
-            localStorage.setItem('user_info', JSON.stringify({
-                userId: data.userId,
-                fullName: data.fullName,
-                email: data.email,
-                roles: data.roles || [],
-                expiresAt: data.expiresAt
-            }));
-        }
+        if (data.accessToken) authService.saveSession(data);
         return data;
+    },
+
+    saveSession(data) {
+        const user = {
+            userId: data.userId,
+            fullName: data.fullName,
+            email: data.email,
+            roles: data.roles || [],
+            expiresAt: data.expiresAt
+        };
+        localStorage.setItem('jwt_token', data.accessToken);
+        localStorage.setItem('user_info', JSON.stringify(user));
+        return user;
     },
 
     logout() {

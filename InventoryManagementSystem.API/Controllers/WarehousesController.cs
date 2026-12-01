@@ -1,9 +1,11 @@
 using InventoryManagementSystem.Business.Products.DTOs;
+using InventoryManagementSystem.Business.WarehouseAssignments.Services;
 using InventoryManagementSystem.Business.Warehouses;
 using InventoryManagementSystem.Business.Warehouses.DTOs;
 using InventoryManagementSystem.Business.Warehouses.Restrictions.DTOs;
 using InventoryManagementSystem.Business.Warehouses.Restrictions.Services;
 using InventoryManagementSystem.Business.Warehouses.Services;
+using InventoryManagementSystem.DataAccess.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,13 +18,16 @@ public class WarehousesController : ControllerBase
 {
     private readonly WarehouseService _warehouseService;
     private readonly IWarehouseRestrictionService _warehouseRestrictionService;
+    private readonly WarehouseAccess _warehouseAccess;
 
     public WarehousesController(
         WarehouseService warehouseService,
-        IWarehouseRestrictionService warehouseRestrictionService)
+        IWarehouseRestrictionService warehouseRestrictionService,
+        WarehouseAccess warehouseAccess)
     {
         _warehouseService = warehouseService;
         _warehouseRestrictionService = warehouseRestrictionService;
+        _warehouseAccess = warehouseAccess;
     }
 
     [HttpGet]
@@ -32,7 +37,8 @@ public class WarehousesController : ControllerBase
     public async Task<ActionResult<IReadOnlyCollection<WarehouseResponse>>> GetAll()
     {
         IReadOnlyCollection<WarehouseResponse> warehouses
-            = await _warehouseService.GetAllAsync();
+            = await _warehouseService.GetAllAsync(WarehouseAccess.IsAdmin(User) ? null
+                : _warehouseAccess.AssignedWarehouseIds(User, WarehouseAssignmentRole.Employee));
         return Ok(warehouses);
     }
 
@@ -43,6 +49,9 @@ public class WarehousesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<WarehouseResponse>> GetById(Guid id)
     {
+        if (!await CanReadWarehouseAsync(id))
+            return NotFound();
+
         WarehouseResponse? warehouse =
             await _warehouseService.GetByIdAsync(id);
 
@@ -174,6 +183,9 @@ public class WarehousesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<WarehouseCategoryRestrictionsResponse>> GetCategories(Guid id)
     {
+        if (!await CanReadWarehouseAsync(id))
+            return NotFound();
+
         var response = await _warehouseRestrictionService.GetRestrictionsAsync(id);
         if (response is null)
         {
@@ -224,6 +236,9 @@ public class WarehousesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult> CheckCategoryEligibility(Guid id, Guid categoryId)
     {
+        if (!await CanReadWarehouseAsync(id))
+            return NotFound();
+
         var (isEligible, reason) = await _warehouseRestrictionService.ValidateCategoryEligibilityAsync(id, categoryId);
         return Ok(new { isEligible, reason });
     }
@@ -232,7 +247,13 @@ public class WarehousesController : ControllerBase
     [ProducesResponseType(typeof(IReadOnlyCollection<ProductResponse>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyCollection<ProductResponse>>> GetEligibleProducts(Guid id)
     {
+        if (!await CanReadWarehouseAsync(id))
+            return NotFound();
+
         var products = await _warehouseRestrictionService.GetEligibleProductsAsync(id);
         return Ok(products);
     }
+
+    private Task<bool> CanReadWarehouseAsync(Guid id) =>
+        _warehouseAccess.CanAccessAsync(User, id, WarehouseAssignmentRole.Employee, HttpContext.RequestAborted);
 }

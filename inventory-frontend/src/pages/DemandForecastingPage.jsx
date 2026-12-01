@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, ChartNoAxesCombined, CircleAlert, PackageSearch, Sparkles, X } from 'lucide-react';
 import forecastingService from '../services/forecastingService';
 
@@ -114,8 +115,10 @@ function ForecastDetail({ row, result, onClose }) {
 }
 
 export default function DemandForecastingPage() {
+    const { permissions } = useAuth();
     const [horizon, setHorizon] = useState(30);
-    const [warehouseId, setWarehouseId] = useState('');
+    const [warehouseChoice, setWarehouseId] = useState('');
+    const warehouseId = permissions.canWarehouse(warehouseChoice) ? warehouseChoice : '';
     const [categoryId, setCategoryId] = useState('');
     const [search, setSearch] = useState('');
     const [riskLevel, setRiskLevel] = useState('');
@@ -139,7 +142,7 @@ export default function DemandForecastingPage() {
     }, [horizon, retry]);
 
     const current = forecastState?.horizon === horizon && forecastState?.retry === retry ? forecastState : null;
-    const rows = current?.rows || [];
+    const rows = (current?.rows ?? []).filter(row => permissions.canWarehouse(row.warehouseId));
     const warehouses = [...new Map(rows.map(row => [row.warehouseId, row.warehouseName]))].sort((a, b) => a[1].localeCompare(b[1]));
     const categories = [...new Map(rows.map(row => [row.categoryId, row.categoryName]))].sort((a, b) => a[1].localeCompare(b[1]));
     const needle = search.trim().toLowerCase();
@@ -270,6 +273,7 @@ export default function DemandForecastingPage() {
                         {!available.length && <p className={muted + ' mt-3'}>There is insufficient sales history for an explanation.</p>}
                         {insight?.result && <div className="mt-4 space-y-3 text-sm" aria-live="polite">
                             <p className="font-semibold">{insight.result.source === 'OpenRouter' ? 'AI explanation' : 'Statistical summary'}</p>
+                            {insight.result.warning && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">{insight.result.warning}</p>}
                             <p>{insight.result.executiveSummary}</p>
                             {[
                                 ['Projected stockouts', insight.result.criticalStockoutRisks],

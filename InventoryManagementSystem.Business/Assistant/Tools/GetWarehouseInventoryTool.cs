@@ -17,7 +17,7 @@ public class GetWarehouseInventoryTool : IAssistantTool
 
     public string Name => "get_warehouse_inventory";
 
-    public string Description => "Get current on-hand stock and inventory valuations for warehouses and products. Supports querying a specific warehouse, product, or finding which warehouse holds the highest stock/valuation.";
+    public string Description => "Get current on-hand stock and inventory valuations for warehouses and products. Supports querying a specific warehouse, product, finding which warehouse holds the highest stock/valuation, or discovering zero-stock categories and products (include_zero_stock: true).";
 
     public object ParametersSchema => new
     {
@@ -25,7 +25,8 @@ public class GetWarehouseInventoryTool : IAssistantTool
         properties = new
         {
             warehouse_name_or_id = new { type = "string", description = "Optional warehouse name or UUID to check" },
-            product_name_or_sku = new { type = "string", description = "Optional product name or SKU to check" }
+            product_name_or_sku = new { type = "string", description = "Optional product name or SKU to check" },
+            include_zero_stock = new { type = "boolean", description = "Set to true to also list eligible zero-stock products and categories in the warehouse." }
         }
     };
 
@@ -33,56 +34,16 @@ public class GetWarehouseInventoryTool : IAssistantTool
     {
         string? warehouseInput = arguments.TryGetProperty("warehouse_name_or_id", out var w) ? w.GetString() : null;
         string? productInput = arguments.TryGetProperty("product_name_or_sku", out var p) ? p.GetString() : null;
+        bool includeZeroStock = arguments.TryGetProperty("include_zero_stock", out var z) && z.ValueKind == JsonValueKind.True;
 
-        // Resolve warehouses
-        var allWarehouses = await _context.Warehouses
-            .AsNoTracking()
-            .Where(w => w.IsActive)
-            .ToListAsync(ct);
+        var scope = AssistantWarehouseScope.Warehouses(_context, securityContext, WarehouseAssignmentRole.Employee, activeOnly: true);
+        var (warehouses, error) = await AssistantWarehouseScope.ResolveAsync(scope, warehouseInput, ct);
+        if (error is not null)
+            return error;
+        if (warehouses.Count == 0 && !AssistantWarehouseScope.IsAdmin(securityContext))
+            return AssistantWarehouseScope.NoWarehouseAssignments;
 
-        List<Guid> targetWarehouseIds;
-
-        if (!string.IsNullOrWhiteSpace(warehouseInput))
-        {
-            var match = allWarehouses.FirstOrDefault(wh =>
-                (Guid.TryParse(warehouseInput, out var wid) && wh.Id == wid) ||
-                wh.Name.Contains(warehouseInput, StringComparison.OrdinalIgnoreCase) ||
-                wh.Code.Equals(warehouseInput, StringComparison.OrdinalIgnoreCase));
-
-            if (match == null)
-            {
-                return $"Warehouse '{warehouseInput}' was not found in the system.";
-            }
-
-            // Security authorization check
-            if (!securityContext.HasAccessToWarehouse(match.Id))
-            {
-                var allowedNames = string.Join(", ", securityContext.AssignedWarehouseNames.Values);
-                return $"[AUTHORIZATION DENIED]: You are not authorized to access warehouse '{match.Name}'. Your authorized warehouses are: {(string.IsNullOrEmpty(allowedNames) ? "None assigned" : allowedNames)}.";
-            }
-
-            targetWarehouseIds = new List<Guid> { match.Id };
-        }
-        else
-        {
-            // If user did not specify warehouse, filter by user's authorized scope
-            if (securityContext.IsAdmin)
-            {
-                targetWarehouseIds = allWarehouses.Select(wh => wh.Id).ToList();
-            }
-            else
-            {
-                targetWarehouseIds = allWarehouses
-                    .Where(wh => securityContext.AssignedWarehouseIds.Contains(wh.Id))
-                    .Select(wh => wh.Id)
-                    .ToList();
-
-                if (targetWarehouseIds.Count == 0)
-                {
-                    return "[AUTHORIZATION NOTICE]: You have no active warehouse assignments, so no warehouse stock can be viewed.";
-                }
-            }
-        }
+        var targetWarehouseIds = warehouses.Select(warehouse => warehouse.Id).ToList();
 
         // Resolve product filter if provided
         Guid? targetProductId = null;
@@ -115,7 +76,7 @@ public class GetWarehouseInventoryTool : IAssistantTool
             movementQuery = movementQuery.Where(m => m.ProductId == targetProductId.Value);
         }
 
-        var stockGrouping = await movementQuery
+        var allStockGrouping = await movementQuery
             .GroupBy(m => new { m.WarehouseId, m.ProductId })
             .Select(g => new
             {
@@ -126,8 +87,112 @@ public class GetWarehouseInventoryTool : IAssistantTool
                         ? m.Quantity
                         : -m.Quantity)
             })
-            .Where(s => s.CurrentStock > 0)
             .ToListAsync(ct);
+
+        var stockGrouping = allStockGrouping.Where(s => s.CurrentStock > 0).ToList();
+        var warehousesDict = warehouses.ToDictionary(wh => wh.Id);
+
+        if (includeZeroStock)
+        {
+            var restrictedWarehouses = targetWarehouseIds
+                .Where(id => !warehousesDict[id].CanAcceptAllCategories)
+                .ToList();
+            var allowedCategoriesByWarehouse = restrictedWarehouses.Count == 0
+                ? new Dictionary<Guid, HashSet<Guid>>()
+                : (await _context.WarehouseCategoryRestrictions.AsNoTracking()
+                    .Where(r => restrictedWarehouses.Contains(r.WarehouseId))
+                    .ToListAsync(ct))
+                    .GroupBy(r => r.WarehouseId)
+                    .ToDictionary(g => g.Key, g => g.Select(r => r.CategoryId).ToHashSet());
+
+            var activeProductsQuery = _context.Products.AsNoTracking()
+                .Include(pr => pr.Category)
+                .Include(pr => pr.UnitOfMeasure)
+                .Where(pr => pr.IsActive && pr.Category.IsActive);
+            if (targetProductId.HasValue)
+                activeProductsQuery = activeProductsQuery.Where(pr => pr.Id == targetProductId.Value);
+
+            var activeProducts = await activeProductsQuery.OrderBy(pr => pr.Category.Name).ThenBy(pr => pr.Sku).ToListAsync(ct);
+            var stockLookup = allStockGrouping.ToDictionary(s => (s.WarehouseId, s.ProductId), s => s.CurrentStock);
+
+            var zeroStockItems = new List<object>();
+            var zeroStockCategories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var wh in warehouses)
+            {
+                var allowedCats = wh.CanAcceptAllCategories
+                    ? null
+                    : allowedCategoriesByWarehouse.GetValueOrDefault(wh.Id);
+
+                foreach (var prod in activeProducts)
+                {
+                    if (allowedCats != null && !allowedCats.Contains(prod.CategoryId))
+                        continue;
+
+                    var current = stockLookup.GetValueOrDefault((wh.Id, prod.Id), 0m);
+                    if (current <= 0m)
+                    {
+                        var catName = prod.Category?.Name ?? "Uncategorized";
+                        zeroStockCategories.Add(catName);
+                        if (zeroStockItems.Count < 30)
+                        {
+                            zeroStockItems.Add(new
+                            {
+                                WarehouseName = wh.Name,
+                                Category = catName,
+                                ProductName = prod.Name,
+                                SKU = prod.Sku,
+                                Stock = 0m,
+                                Unit = prod.UnitOfMeasure?.Code ?? "Units"
+                            });
+                        }
+                    }
+                }
+            }
+
+            if (stockGrouping.Count == 0 && zeroStockItems.Count == 0)
+            {
+                return "No eligible active inventory or zero-stock products were found in the specified authorized warehouses.";
+            }
+
+            var positiveIds = stockGrouping.Select(s => s.ProductId).Distinct().ToList();
+            var positiveProducts = await _context.Products.AsNoTracking()
+                .Include(pr => pr.UnitOfMeasure)
+                .Where(pr => positiveIds.Contains(pr.Id))
+                .ToDictionaryAsync(pr => pr.Id, ct);
+
+            var positiveRows = stockGrouping
+                .OrderByDescending(s => s.CurrentStock)
+                .Take(25)
+                .Select(s =>
+                {
+                    var prod = positiveProducts.GetValueOrDefault(s.ProductId);
+                    var wh = warehousesDict.GetValueOrDefault(s.WarehouseId);
+                    var unitPrice = prod?.SellingPrice ?? 0;
+                    return new
+                    {
+                        WarehouseName = wh?.Name ?? "Unknown",
+                        WarehouseCode = wh?.Code ?? "-",
+                        ProductName = prod?.Name ?? "Unknown",
+                        SKU = prod?.Sku ?? "-",
+                        Stock = s.CurrentStock,
+                        Unit = prod?.UnitOfMeasure?.Name ?? "Units",
+                        UnitPrice = unitPrice,
+                        EstimatedValuation = s.CurrentStock * unitPrice
+                    };
+                })
+                .ToList();
+
+            return JsonSerializer.Serialize(new
+            {
+                AuthorizedWarehousesIncluded = targetWarehouseIds.Select(id => warehousesDict.GetValueOrDefault(id)?.Name).Where(n => n != null).ToList(),
+                TotalStockEntries = positiveRows.Count,
+                TotalEstimatedValuation = positiveRows.Sum(r => r.EstimatedValuation),
+                Inventory = positiveRows,
+                ZeroStockCategories = zeroStockCategories.OrderBy(c => c).ToList(),
+                ZeroStockItems = zeroStockItems
+            });
+        }
 
         if (stockGrouping.Count == 0)
         {
@@ -142,8 +207,6 @@ public class GetWarehouseInventoryTool : IAssistantTool
             .Include(p => p.UnitOfMeasure)
             .Where(p => productIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, ct);
-
-        var warehousesDict = allWarehouses.ToDictionary(wh => wh.Id);
 
         var inventoryRows = stockGrouping
             .OrderByDescending(s => s.CurrentStock)

@@ -15,5 +15,7 @@ public enum StockMovementOperationStatus
     CategoryNotAllowedInWarehouse,
     SupplierNotFoundOrInactive,
     ProductNotOfferedBySupplier,
-    InsufficientSupplierStock
+    InsufficientSupplierStock,
+    ForbiddenWarehouse,
+    TransferRequiresPairedOperation
 }

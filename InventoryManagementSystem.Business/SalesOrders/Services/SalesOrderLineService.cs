@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using InventoryManagementSystem.Business.Orders;
 using InventoryManagementSystem.Business.SalesOrders.DTOs;
 using InventoryManagementSystem.DataAccess.Entities;
 using InventoryManagementSystem.DataAccess.Persistence;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
 namespace InventoryManagementSystem.Business.SalesOrders.Services;
@@ -12,27 +14,31 @@ namespace InventoryManagementSystem.Business.SalesOrders.Services;
 public class SalesOrderLineService : ISalesOrderLineService
 {
     private readonly InventoryDbContext _context;
+    private readonly OrderWarehouseScope _warehouseScope;
 
-    public SalesOrderLineService(InventoryDbContext context)
+    public SalesOrderLineService(InventoryDbContext context, IHttpContextAccessor httpContextAccessor)
     {
         _context = context;
+        _warehouseScope = new OrderWarehouseScope(context, httpContextAccessor);
     }
 
-    public async Task<IReadOnlyCollection<SalesOrderLineResponse>> GetLinesByOrderIdAsync(Guid salesOrderId)
+    public async Task<IReadOnlyCollection<SalesOrderLineResponse>?> GetLinesByOrderIdAsync(Guid salesOrderId)
     {
-        var lines = await _context.SalesOrderLines
+        var order = await _warehouseScope.SalesOrders()
             .AsNoTracking()
-            .Include(l => l.Product)
-            .Where(l => l.SalesOrderId == salesOrderId)
-            .OrderBy(l => l.LineNumber)
-            .ToListAsync();
+            .Include(order => order.SalesOrderLines)
+                .ThenInclude(line => line.Product)
+            .FirstOrDefaultAsync(order => order.Id == salesOrderId);
 
-        return lines.Select(MapToResponse).ToList();
+        return order?.SalesOrderLines.OrderBy(line => line.LineNumber).Select(MapToResponse).ToList();
     }
 
-    public async Task<SalesOrderLineResponse?> GetByIdAsync(Guid id)
+    public Task<SalesOrderLineResponse?> GetByIdAsync(Guid id) =>
+        LoadByIdAsync(_warehouseScope.SalesOrderLines(), id);
+
+    private static async Task<SalesOrderLineResponse?> LoadByIdAsync(IQueryable<SalesOrderLine> lines, Guid id)
     {
-        var line = await _context.SalesOrderLines
+        var line = await lines
             .AsNoTracking()
             .Include(l => l.Product)
             .FirstOrDefaultAsync(l => l.Id == id);
@@ -44,7 +50,7 @@ public class SalesOrderLineService : ISalesOrderLineService
         Guid salesOrderId,
         CreateSalesOrderLineRequest request)
     {
-        var so = await _context.SalesOrders
+        var so = await _warehouseScope.SalesOrders()
             .Include(s => s.SalesOrderLines)
             .FirstOrDefaultAsync(s => s.Id == salesOrderId);
 
@@ -56,6 +62,9 @@ public class SalesOrderLineService : ISalesOrderLineService
                 Message = "Sales order was not found."
             };
         }
+
+        if (!await _warehouseScope.CanWriteAsync(so.WarehouseId))
+            return new() { Status = SalesOrderOperationStatus.UnauthorizedActor };
 
         if (so.Status != SalesOrderStatuses.Draft)
         {
@@ -136,7 +145,7 @@ public class SalesOrderLineService : ISalesOrderLineService
 
         await _context.SaveChangesAsync();
 
-        var createdLine = await GetByIdAsync(line.Id);
+        var createdLine = await LoadByIdAsync(_context.SalesOrderLines, line.Id);
         return new SalesOrderOperationResult<SalesOrderLineResponse>
         {
             Status = SalesOrderOperationStatus.Success,
@@ -148,7 +157,7 @@ public class SalesOrderLineService : ISalesOrderLineService
         Guid id,
         UpdateSalesOrderLineRequest request)
     {
-        var line = await _context.SalesOrderLines
+        var line = await _warehouseScope.SalesOrderLines()
             .Include(l => l.SalesOrder)
             .Include(l => l.Product)
             .FirstOrDefaultAsync(l => l.Id == id);
@@ -161,6 +170,9 @@ public class SalesOrderLineService : ISalesOrderLineService
                 Message = "Sales order line was not found."
             };
         }
+
+        if (!await _warehouseScope.CanWriteAsync(line.SalesOrder.WarehouseId))
+            return new() { Status = SalesOrderOperationStatus.UnauthorizedActor };
 
         if (line.SalesOrder.Status != SalesOrderStatuses.Draft)
         {
@@ -199,7 +211,7 @@ public class SalesOrderLineService : ISalesOrderLineService
 
         await _context.SaveChangesAsync();
 
-        var updatedLine = await GetByIdAsync(line.Id);
+        var updatedLine = await LoadByIdAsync(_context.SalesOrderLines, line.Id);
         return new SalesOrderOperationResult<SalesOrderLineResponse>
         {
             Status = SalesOrderOperationStatus.Success,
@@ -209,7 +221,7 @@ public class SalesOrderLineService : ISalesOrderLineService
 
     public async Task<SalesOrderOperationResult<bool>> DeleteLineAsync(Guid id)
     {
-        var line = await _context.SalesOrderLines
+        var line = await _warehouseScope.SalesOrderLines()
             .Include(l => l.SalesOrder)
             .FirstOrDefaultAsync(l => l.Id == id);
 
@@ -222,6 +234,9 @@ public class SalesOrderLineService : ISalesOrderLineService
                 Message = "Sales order line was not found."
             };
         }
+
+        if (!await _warehouseScope.CanWriteAsync(line.SalesOrder.WarehouseId))
+            return new() { Status = SalesOrderOperationStatus.UnauthorizedActor };
 
         if (line.SalesOrder.Status != SalesOrderStatuses.Draft)
         {

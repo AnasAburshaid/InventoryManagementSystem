@@ -329,15 +329,156 @@ public class WarehouseAuthorizationIntegrationTests : IClassFixture<CustomWebApp
         });
         Assert.Equal(HttpStatusCode.Created, mgrMoveResponse.StatusCode);
 
-        // ACT 3: Supervisor executes transfer from WH A to WH B
-        var transferResponse = await supClient.PostAsJsonAsync($"/api/warehouses/{env.WarehouseAId}/stock-movements/transfers", new TransferStockRequest
+        var transferPath = $"/api/warehouses/{env.WarehouseAId}/stock-movements/transfers";
+        var transfer = new TransferStockRequest
         {
             ProductId = env.ProductId,
             DestinationWarehouseId = env.WarehouseBId,
-            Quantity = 10m
+            Quantity = 10m,
+            ReferenceType = "TransferDocument",
+            ReferenceId = "test-transfer-reference"
+        };
+        var countPath = $"/api/warehouses/{env.WarehouseBId}/stock-movements/products/{env.ProductId}/current-stock";
+        using var destinationReader = _factory.CreateUserClient(EmployeeWhBUserId);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await supClient.PostAsJsonAsync(transferPath, transfer)).StatusCode);
+        foreach (var movementType in new[] { StockMovementType.TransferOut, StockMovementType.TransferIn })
+        {
+            var standalone = await supClient.PostAsJsonAsync($"/api/warehouses/{env.WarehouseAId}/stock-movements",
+                new RecordMovementRequest { ProductId = env.ProductId, Type = movementType, Quantity = 10m });
+            Assert.Equal(HttpStatusCode.BadRequest, standalone.StatusCode);
+        }
+        Assert.Equal(0m, await destinationReader.GetFromJsonAsync<decimal>(countPath));
+        var sourcePath = $"/api/warehouses/{env.WarehouseAId}/stock-movements/products/{env.ProductId}/current-stock";
+        Assert.Equal(120m, await supClient.GetFromJsonAsync<decimal>(sourcePath));
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+        db.WarehouseAssignments.Add(new WarehouseAssignment
+        {
+            Id = Guid.NewGuid(), UserId = SupervisorWhAUserId, WarehouseId = env.WarehouseBId,
+            Role = WarehouseAssignmentRole.Employee, IsActive = true
         });
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await supClient.PostAsJsonAsync(transferPath, transfer)).StatusCode);
+        var assignment = await db.WarehouseAssignments.SingleAsync(a => a.UserId == SupervisorWhAUserId && a.WarehouseId == env.WarehouseBId);
+        assignment.Role = WarehouseAssignmentRole.Manager;
+        await db.SaveChangesAsync();
+
+        var transferResponse = await supClient.PostAsJsonAsync(transferPath, transfer);
         Assert.Equal(HttpStatusCode.OK, transferResponse.StatusCode);
+        Assert.Equal(10m, await destinationReader.GetFromJsonAsync<decimal>(countPath));
+        Assert.Equal(110m, await supClient.GetFromJsonAsync<decimal>(sourcePath));
+
+        // The InMemory fixture does not apply SQL Server's CreatedAt default.
+        var linkedMovements = await db.StockMovements.Where(movement => movement.ProductId == env.ProductId
+            && movement.ReferenceId == transfer.ReferenceId).ToListAsync();
+        foreach (var movement in linkedMovements)
+            movement.CreatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        var analyticsPath = $"/api/warehouses/{env.WarehouseAId}/movement-history";
+        var visibleHistory = await supClient.GetFromJsonAsync<TransferHistoryPage>(analyticsPath);
+        Assert.Contains(visibleHistory!.Items, item => item.OtherWarehouseId == env.WarehouseBId && item.ReferenceId == transfer.ReferenceId);
+
+        assignment.IsActive = false;
+        await db.SaveChangesAsync();
+        var scopedHistory = await supClient.GetFromJsonAsync<TransferHistoryPage>(analyticsPath);
+        Assert.DoesNotContain(scopedHistory!.Items, item => item.OtherWarehouseId == env.WarehouseBId || item.ReferenceId == transfer.ReferenceId);
+        foreach (var filter in new[] { "referenceId", "searchTerm", "referenceType" })
+        {
+            string value = filter == "referenceType" ? transfer.ReferenceType! : transfer.ReferenceId!;
+            var filtered = await supClient.GetFromJsonAsync<TransferHistoryPage>($"{analyticsPath}?{filter}={value}");
+            Assert.Empty(filtered!.Items);
+        }
+        var productHistory = await supClient.GetFromJsonAsync<TransferHistoryItem[]>(
+            $"/api/warehouses/{env.WarehouseAId}/stock-movements/products/{env.ProductId}");
+        Assert.DoesNotContain(productHistory!, item => item.ReferenceId == transfer.ReferenceId);
     }
+
+    [Fact]
+    public async Task WarehouseDirectoryAndAnalyticsRespectScopeAndCurrentAssignment()
+    {
+        var env = await SeedAuthorizationEnvironmentAsync();
+        using var employee = _factory.CreateUserClient(EmployeeWhAUserId);
+        using var admin = _factory.CreateUserClient(AdminUserId, "Admin");
+        var warehouses = await employee.GetFromJsonAsync<WarehouseDirectoryItem[]>("/api/warehouses");
+        Assert.Contains(warehouses!, warehouse => warehouse.Id == env.WarehouseAId);
+        Assert.DoesNotContain(warehouses!, warehouse => warehouse.Id == env.WarehouseBId);
+
+        foreach (var suffix in new[] { "", "/categories", "/eligible-products", "/inventory", "/activity-summary", "/analytics", "/movement-history" })
+        {
+            var outside = await employee.GetAsync($"/api/warehouses/{env.WarehouseBId}{suffix}");
+            var missing = await employee.GetAsync($"/api/warehouses/{Guid.NewGuid()}{suffix}");
+            Assert.Equal(missing.StatusCode, outside.StatusCode);
+            Assert.Contains(outside.StatusCode, new[] { HttpStatusCode.Forbidden, HttpStatusCode.NotFound });
+        }
+
+        var warehousePath = $"/api/warehouses/{env.WarehouseAId}";
+        Assert.Equal(HttpStatusCode.OK, (await employee.GetAsync(warehousePath + "/inventory")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.GetAsync(warehousePath + "/movement-history")).StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+        var target = await db.Warehouses.SingleAsync(w => w.Id == env.WarehouseAId);
+        target.IsActive = false;
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.GetAsync(warehousePath + "/inventory")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync(warehousePath)).StatusCode);
+
+        target.IsActive = true;
+        var assignment = await db.WarehouseAssignments.SingleAsync(a => a.WarehouseId == target.Id && a.UserId == EmployeeWhAUserId);
+        assignment.IsActive = false;
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.GetAsync(warehousePath + "/inventory")).StatusCode);
+    }
+
+    private sealed record WarehouseDirectoryItem(Guid Id);
+    private sealed record TransferHistoryItem(Guid? OtherWarehouseId, string? ReferenceId);
+    private sealed record TransferHistoryPage(TransferHistoryItem[] Items);
+
+    [Fact]
+    public async Task EligibleSupplierCatalogRestrictsOperationalStockFields()
+    {
+        var env = await SeedAuthorizationEnvironmentAsync();
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+        var supplier = new Supplier
+        {
+            Id = Guid.NewGuid(), Name = "Authorization test supplier", IsActive = true,
+            CanSupplyAllBrands = true, CanSupplyAllCategories = true
+        };
+        db.AddRange(supplier,
+            new SupplierProduct { Id = Guid.NewGuid(), SupplierId = supplier.Id, ProductId = env.ProductId, IsActive = true },
+            new SupplierStockMovement
+            {
+                Id = Guid.NewGuid(), SupplierId = supplier.Id, ProductId = env.ProductId,
+                MovementType = SupplierStockMovementType.ExternalReplenishment, Quantity = 12m, CreatedByUserId = AdminUserId
+            });
+        await db.SaveChangesAsync();
+
+        var path = $"/api/products/{env.ProductId}/eligible-suppliers";
+        using var employee = _factory.CreateUserClient(EmployeeWhAUserId);
+        using var supervisor = _factory.CreateUserClient(SupervisorWhAUserId);
+        using var admin = _factory.CreateUserClient(AdminUserId, "Admin");
+
+        var employeeResult = Assert.Single((await employee.GetFromJsonAsync<EligibleStockFields[]>(path))!);
+        Assert.Null(employeeResult.OnHandQuantity);
+        Assert.Null(employeeResult.ReservedQuantity);
+        Assert.Null(employeeResult.AvailableToPromiseQuantity);
+
+        var supervisorResult = Assert.Single((await supervisor.GetFromJsonAsync<EligibleStockFields[]>(path))!);
+        Assert.Null(supervisorResult.OnHandQuantity);
+        Assert.Null(supervisorResult.ReservedQuantity);
+        Assert.Equal(12m, supervisorResult.AvailableToPromiseQuantity);
+
+        var adminResult = Assert.Single((await admin.GetFromJsonAsync<EligibleStockFields[]>(path))!);
+        Assert.Equal(12m, adminResult.OnHandQuantity);
+        Assert.Equal(0m, adminResult.ReservedQuantity);
+        Assert.Equal(12m, adminResult.AvailableToPromiseQuantity);
+    }
+
+    private sealed record EligibleStockFields(decimal? OnHandQuantity, decimal? ReservedQuantity, decimal? AvailableToPromiseQuantity);
 
     [Fact]
     public async Task Req7_AdminRetainsGlobalAccess_ToAllWarehousesWithoutAssignment()

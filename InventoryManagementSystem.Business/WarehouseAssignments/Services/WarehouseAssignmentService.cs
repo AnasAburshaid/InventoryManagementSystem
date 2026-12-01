@@ -21,30 +21,23 @@ public class WarehouseAssignmentService : IWarehouseAssignmentService
 
     public async Task<WarehouseAssignmentOperationResult<WarehouseAssignmentResponse>> CreateAsync(CreateWarehouseAssignmentRequest request)
     {
-        // 1. Validate Identity User exists and is active
-        var user = await _userManager.FindByIdAsync(request.UserId);
-        if (user == null || !user.IsActive)
+        if (!Enum.IsDefined(request.Role))
         {
             return new WarehouseAssignmentOperationResult<WarehouseAssignmentResponse>
             {
-                Status = WarehouseAssignmentOperationStatus.UserNotFound
+                Status = WarehouseAssignmentOperationStatus.InvalidRole
             };
         }
 
-        // 2. Validate Warehouse exists and is active
-        var warehouseExists = await _context.Warehouses
-            .AsNoTracking()
-            .AnyAsync(w => w.Id == request.WarehouseId && w.IsActive);
-
-        if (!warehouseExists)
+        var targetStatus = await GetTargetStatusAsync(request.UserId, request.WarehouseId);
+        if (targetStatus != WarehouseAssignmentOperationStatus.Success)
         {
             return new WarehouseAssignmentOperationResult<WarehouseAssignmentResponse>
             {
-                Status = WarehouseAssignmentOperationStatus.WarehouseNotFound
+                Status = targetStatus
             };
         }
 
-        // 3. Check for Duplicate Assignment (same UserId + WarehouseId)
         bool isDuplicate = await _context.WarehouseAssignments
             .AnyAsync(wa => wa.UserId == request.UserId && wa.WarehouseId == request.WarehouseId);
 
@@ -56,7 +49,6 @@ public class WarehouseAssignmentService : IWarehouseAssignmentService
             };
         }
 
-        // 4. Map DTO to Entity and Save
         var assignment = new WarehouseAssignment
         {
             UserId = request.UserId,
@@ -68,7 +60,6 @@ public class WarehouseAssignmentService : IWarehouseAssignmentService
         _context.WarehouseAssignments.Add(assignment);
         await _context.SaveChangesAsync();
 
-        // 5. Map Entity back to Response DTO
         var response = new WarehouseAssignmentResponse
         {
             Id = assignment.Id,
@@ -168,6 +159,26 @@ public class WarehouseAssignmentService : IWarehouseAssignmentService
             };
         }
 
+        if (request.IsActive)
+        {
+            if (!Enum.IsDefined(assignment.Role))
+            {
+                return new WarehouseAssignmentOperationResult<WarehouseAssignmentResponse>
+                {
+                    Status = WarehouseAssignmentOperationStatus.InvalidRole
+                };
+            }
+
+            var targetStatus = await GetTargetStatusAsync(assignment.UserId, assignment.WarehouseId);
+            if (targetStatus != WarehouseAssignmentOperationStatus.Success)
+            {
+                return new WarehouseAssignmentOperationResult<WarehouseAssignmentResponse>
+                {
+                    Status = targetStatus
+                };
+            }
+        }
+
         assignment.IsActive = request.IsActive;
 
         await _context.SaveChangesAsync();
@@ -182,6 +193,14 @@ public class WarehouseAssignmentService : IWarehouseAssignmentService
     }
     public async Task<WarehouseAssignmentOperationResult<WarehouseAssignmentResponse>> ChangeRoleAsync(Guid id, ChangeWarehouseAssignmentRoleRequest request)
     {
+        if (request.Role is not { } role || !Enum.IsDefined(role))
+        {
+            return new WarehouseAssignmentOperationResult<WarehouseAssignmentResponse>
+            {
+                Status = WarehouseAssignmentOperationStatus.InvalidRole
+            };
+        }
+
         WarehouseAssignment? assignment = await _context.WarehouseAssignments.FindAsync(id);
 
         if (assignment is null)
@@ -192,12 +211,10 @@ public class WarehouseAssignmentService : IWarehouseAssignmentService
             };
         }
 
-        // Update only the role
-        assignment.Role = request.Role;
+        assignment.Role = role;
 
         await _context.SaveChangesAsync();
 
-        // Fetch the mapped DTO to return
         WarehouseAssignmentResponse? response = await GetByIdAsync(assignment.Id);
 
         return new WarehouseAssignmentOperationResult<WarehouseAssignmentResponse>
@@ -205,5 +222,19 @@ public class WarehouseAssignmentService : IWarehouseAssignmentService
             Status = WarehouseAssignmentOperationStatus.Success,
             Data = response
         };
+    }
+
+    private async Task<WarehouseAssignmentOperationStatus> GetTargetStatusAsync(string userId, Guid warehouseId)
+    {
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null || !user.IsActive)
+            return WarehouseAssignmentOperationStatus.UserNotFound;
+
+        bool warehouseIsActive = await _context.Warehouses
+            .AnyAsync(warehouse => warehouse.Id == warehouseId && warehouse.IsActive);
+
+        return warehouseIsActive
+            ? WarehouseAssignmentOperationStatus.Success
+            : WarehouseAssignmentOperationStatus.WarehouseNotFound;
     }
 }

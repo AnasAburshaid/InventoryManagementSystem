@@ -2,7 +2,7 @@ using System.Text.Json;
 using InventoryManagementSystem.Business.Assistant.Security;
 using InventoryManagementSystem.Business.Replenishment.Services;
 using InventoryManagementSystem.DataAccess.Persistence;
-using Microsoft.EntityFrameworkCore;
+using InventoryManagementSystem.DataAccess.Enums;
 
 namespace InventoryManagementSystem.Business.Assistant.Tools;
 
@@ -34,58 +34,25 @@ public class GetLowStockAndReplenishmentTool : IAssistantTool
     {
         string? warehouseInput = arguments.TryGetProperty("warehouse_name_or_id", out var w) ? w.GetString() : null;
 
-        var allWarehouses = await _context.Warehouses
-            .AsNoTracking()
-            .Where(wh => wh.IsActive)
-            .ToListAsync(ct);
-
-        List<Guid> targetWarehouseIds = new();
-
-        if (!string.IsNullOrWhiteSpace(warehouseInput))
-        {
-            var match = allWarehouses.FirstOrDefault(wh =>
-                (Guid.TryParse(warehouseInput, out var wid) && wh.Id == wid) ||
-                wh.Name.Contains(warehouseInput, StringComparison.OrdinalIgnoreCase) ||
-                wh.Code.Equals(warehouseInput, StringComparison.OrdinalIgnoreCase));
-
-            if (match == null)
-            {
-                return $"Warehouse '{warehouseInput}' was not found.";
-            }
-
-            if (!securityContext.HasAccessToWarehouse(match.Id))
-            {
-                var allowedNames = string.Join(", ", securityContext.AssignedWarehouseNames.Values);
-                return $"[AUTHORIZATION DENIED]: You do not have permission to inspect warehouse '{match.Name}'. Your authorized warehouses are: {(string.IsNullOrEmpty(allowedNames) ? "None assigned" : allowedNames)}.";
-            }
-
-            targetWarehouseIds.Add(match.Id);
-        }
-        else
-        {
-            targetWarehouseIds = securityContext.IsAdmin
-                ? allWarehouses.Select(wh => wh.Id).ToList()
-                : allWarehouses.Where(wh => securityContext.AssignedWarehouseIds.Contains(wh.Id)).Select(wh => wh.Id).ToList();
-
-            if (targetWarehouseIds.Count == 0)
-            {
-                return "[AUTHORIZATION NOTICE]: You have no active warehouse assignments to inspect replenishment.";
-            }
-        }
+        var scope = AssistantWarehouseScope.Warehouses(_context, securityContext, WarehouseAssignmentRole.Employee, activeOnly: true);
+        var (warehouses, error) = await AssistantWarehouseScope.ResolveAsync(scope, warehouseInput, ct);
+        if (error is not null)
+            return error;
+        if (warehouses.Count == 0 && !AssistantWarehouseScope.IsAdmin(securityContext))
+            return AssistantWarehouseScope.NoWarehouseAssignments;
 
         var allSuggestions = new List<object>();
 
-        foreach (var warehouseId in targetWarehouseIds)
+        foreach (var warehouse in warehouses)
         {
-            var wh = allWarehouses.FirstOrDefault(x => x.Id == warehouseId);
-            var suggestions = await _replenishmentService.GetSuggestionsAsync(warehouseId, true, ct);
+            var suggestions = await _replenishmentService.GetSuggestionsAsync(warehouse.Id, true, ct);
             if (suggestions != null)
             {
                 foreach (var item in suggestions)
                 {
                     allSuggestions.Add(new
                     {
-                        Warehouse = wh?.Name ?? item.WarehouseName,
+                        Warehouse = warehouse.Name,
                         ProductName = item.ProductName,
                         SKU = item.ProductSku,
                         CurrentStock = item.CurrentStock,

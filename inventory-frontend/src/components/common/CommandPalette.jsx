@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
 import {
@@ -32,6 +33,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
     const [selectedIndex, setSelectedIndex] = useState(0);
     const inputRef = useRef(null);
     const navigate = useNavigate();
+    const { permissions } = useAuth();
     const { isDark, toggleTheme } = useTheme();
 
     // Available pages and quick actions
@@ -44,6 +46,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
             icon: LayoutDashboard,
             color: 'text-blue-600 bg-blue-50',
             shortcut: 'G D',
+            path: '/',
             action: () => navigate('/')
         },
         {
@@ -53,6 +56,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
             icon: Sparkles,
             color: 'text-indigo-600 bg-indigo-50',
             shortcut: 'G A',
+            path: '/assistant',
             action: () => navigate('/assistant')
         },
         {
@@ -62,6 +66,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
             icon: ChartNoAxesCombined,
             color: 'text-indigo-600 bg-indigo-50',
             shortcut: 'G F',
+            path: '/forecasting',
             action: () => navigate('/forecasting')
         },
         {
@@ -71,6 +76,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
             icon: ClipboardCheck,
             color: 'text-blue-600 bg-blue-50',
             shortcut: 'G C',
+            path: '/stock-counts',
             action: () => navigate('/stock-counts')
         },
         {
@@ -80,6 +86,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
             icon: TrendingDown,
             color: 'text-indigo-600 bg-indigo-50',
             shortcut: 'G R',
+            path: '/replenishment',
             action: () => navigate('/replenishment')
         },
         {
@@ -89,6 +96,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
             icon: History,
             color: 'text-teal-600 bg-teal-50',
             shortcut: 'G A',
+            path: '/audit-logs',
             action: () => navigate('/audit-logs')
         },
         {
@@ -98,6 +106,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
             icon: ArrowLeftRight,
             color: 'text-purple-600 bg-purple-50',
             shortcut: 'G M',
+            path: '/stock-movements',
             action: () => navigate('/stock-movements')
         },
         {
@@ -107,6 +116,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
             icon: ShoppingBag,
             color: 'text-emerald-600 bg-emerald-50',
             shortcut: 'G O',
+            path: '/purchase-orders',
             action: () => navigate('/purchase-orders')
         },
         {
@@ -116,6 +126,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
             icon: ShoppingCart,
             color: 'text-cyan-600 bg-cyan-50',
             shortcut: 'G S',
+            path: '/sales-orders',
             action: () => navigate('/sales-orders')
         },
         {
@@ -125,6 +136,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
             icon: Warehouse,
             color: 'text-amber-600 bg-amber-50',
             shortcut: 'G W',
+            path: '/warehouses',
             action: () => navigate('/warehouses')
         },
         {
@@ -134,6 +146,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
             icon: Package,
             color: 'text-slate-600 bg-slate-100',
             shortcut: 'G P',
+            path: '/products',
             action: () => navigate('/products')
         },
         {
@@ -143,6 +156,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
             icon: Truck,
             color: 'text-orange-600 bg-orange-50',
             shortcut: 'G T',
+            path: '/suppliers',
             action: () => navigate('/suppliers')
         },
         {
@@ -152,6 +166,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
             icon: Users,
             color: 'text-pink-600 bg-pink-50',
             shortcut: 'G U',
+            path: '/customers',
             action: () => navigate('/customers')
         },
         // Quick Actions
@@ -167,6 +182,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
         {
             category: 'Quick Actions',
             name: 'Start New Stock Count Session',
+            minimum: 'Employee',
             description: 'Initiate a full or partial cycle count for a warehouse',
             icon: Plus,
             color: 'text-blue-600 bg-blue-100',
@@ -179,6 +195,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
         {
             category: 'Quick Actions',
             name: 'Configure Product Reorder Threshold',
+            minimum: 'Supervisor',
             description: 'Set minimum reorder points and target buffer stock levels',
             icon: SlidersHorizontal,
             color: 'text-indigo-600 bg-indigo-100',
@@ -203,6 +220,8 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
 
     // Filter items
     const filteredItems = items.filter(item => {
+        if (item.path && !permissions.canVisit(item.path)) return false;
+        if (item.minimum && !permissions.hasWarehouseRole(item.minimum)) return false;
         if (!query.trim()) return true;
         const q = query.toLowerCase();
         return (

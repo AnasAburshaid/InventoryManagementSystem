@@ -7,7 +7,7 @@ namespace InventoryManagementSystem.Business.SalesOrders.Services;
 
 public interface ISalesOrderLineService
 {
-    Task<IReadOnlyCollection<SalesOrderLineResponse>> GetLinesByOrderIdAsync(Guid salesOrderId);
+    Task<IReadOnlyCollection<SalesOrderLineResponse>?> GetLinesByOrderIdAsync(Guid salesOrderId);
     Task<SalesOrderLineResponse?> GetByIdAsync(Guid id);
     Task<SalesOrderOperationResult<SalesOrderLineResponse>> AddLineAsync(Guid salesOrderId, CreateSalesOrderLineRequest request);
     Task<SalesOrderOperationResult<SalesOrderLineResponse>> UpdateLineAsync(Guid id, UpdateSalesOrderLineRequest request);

@@ -24,3 +24,9 @@ Forecasts use up to 12 completed calendar months of gross fulfilled sales from t
 The engine requires sales in at least two completed months. It uses a simple or weighted moving average for sparse data and Holt's linear trend when sales occur in at least five months. Confidence is derived from rolling backtests when available and is not a probability. Estimate quality depends on representative sales history. Demo history, stockouts, and product seasonality can limit accuracy.
 
 The optional OpenRouter explanation prioritizes supported forecast facts. Quantities, dates, and replenishment suggestions are calculated by the server. If OpenRouter is unavailable, the page displays a statistical summary. Forecasts and explanations are read-only and do not create purchase orders.
+
+## My Profile
+
+Select your name in the header to open **My Profile**. You can edit your username and email, change your password, and review active and inactive warehouse assignments. Changing your sign-in email requires your current password. The next sign-in uses the new address. Global Admin access is displayed separately from warehouse assignments.
+
+The frontend uses authenticated `GET /api/auth/me`, `PUT /api/auth/me`, and `POST /api/auth/me/password` requests. The signed-in user is resolved from the bearer token. Warehouse roles and assignments are read-only on this page.

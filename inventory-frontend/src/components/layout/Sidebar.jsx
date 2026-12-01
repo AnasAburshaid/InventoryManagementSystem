@@ -29,7 +29,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 
 export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette, onOpenShortcuts }) => {
-    const { user, logout } = useAuth();
+    const { user, logout, permissions } = useAuth();
     const { isDark, toggleTheme } = useTheme();
 
     const sections = [
@@ -206,7 +206,9 @@ export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette, onOpe
 
             {/* Nav list with Sections */}
             <nav className="flex-1 space-y-5 overflow-y-auto px-3.5 py-3 custom-scrollbar">
-                {sections.map((section) => (
+                {sections.map(section => ({
+                    ...section, items: section.items.filter(item => permissions.canVisit(item.href))
+                })).filter(section => section.items.length > 0).map((section) => (
                     <div key={section.title} className="space-y-1">
                         <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400/90">
                             {section.title}

@@ -83,7 +83,8 @@ public class AnalyticsService : IAnalyticsService
         return (todayStart.AddDays(-30), todayEnd, "Last 30 Days");
     }
 
-    public async Task<PagedResult<WarehouseMovementHistoryItem>> GetWarehouseMovementHistoryAsync(WarehouseMovementHistoryFilter filter)
+    public async Task<PagedResult<WarehouseMovementHistoryItem>> GetWarehouseMovementHistoryAsync(
+        WarehouseMovementHistoryFilter filter, IReadOnlyCollection<Guid>? visibleTransferWarehouses = null)
     {
         var (fromUtc, toUtc, _) = ResolveDateRange(filter.DatePreset, filter.FromDate, filter.ToDate);
 
@@ -101,6 +102,11 @@ public class AnalyticsService : IAnalyticsService
                 .ThenInclude(lm => lm!.Warehouse)
             .Where(sm => sm.WarehouseId == filter.WarehouseId)
             .Where(sm => sm.CreatedAt >= fromUtc && sm.CreatedAt < toUtc);
+
+        var visibleReferenceMovements = visibleTransferWarehouses is null ? query : query.Where(sm =>
+            (sm.Type != StockMovementType.TransferIn && sm.Type != StockMovementType.TransferOut) ||
+            (sm.LinkedMovement != null && visibleTransferWarehouses.Contains(sm.LinkedMovement.WarehouseId)));
+        var visibleReferenceIds = visibleReferenceMovements.Select(sm => sm.Id);
 
         if (filter.ProductId.HasValue)
         {
@@ -124,12 +130,12 @@ public class AnalyticsService : IAnalyticsService
 
         if (!string.IsNullOrWhiteSpace(filter.ReferenceType))
         {
-            query = query.Where(sm => sm.ReferenceType == filter.ReferenceType);
+            query = query.Where(sm => visibleReferenceIds.Contains(sm.Id) && sm.ReferenceType == filter.ReferenceType);
         }
 
         if (!string.IsNullOrWhiteSpace(filter.ReferenceId))
         {
-            query = query.Where(sm => sm.ReferenceId != null && sm.ReferenceId.Contains(filter.ReferenceId));
+            query = query.Where(sm => visibleReferenceIds.Contains(sm.Id) && sm.ReferenceId != null && sm.ReferenceId.Contains(filter.ReferenceId));
         }
 
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
@@ -137,7 +143,7 @@ public class AnalyticsService : IAnalyticsService
             var term = filter.SearchTerm.Trim().ToLower();
             query = query.Where(sm => sm.Product.Name.ToLower().Contains(term) ||
                                       sm.Product.Sku.ToLower().Contains(term) ||
-                                      (sm.ReferenceId != null && sm.ReferenceId.ToLower().Contains(term)));
+                                      (visibleReferenceIds.Contains(sm.Id) && sm.ReferenceId != null && sm.ReferenceId.ToLower().Contains(term)));
         }
 
         int totalCount = await query.CountAsync();
@@ -168,6 +174,9 @@ public class AnalyticsService : IAnalyticsService
             bool isInbound = sm.Type == StockMovementType.Purchase ||
                              sm.Type == StockMovementType.AdjustmentIn ||
                              sm.Type == StockMovementType.TransferIn;
+            var canReadReference = visibleTransferWarehouses is null
+                || (sm.Type != StockMovementType.TransferIn && sm.Type != StockMovementType.TransferOut)
+                || (sm.LinkedMovement is not null && visibleTransferWarehouses.Contains(sm.LinkedMovement.WarehouseId));
 
             return new WarehouseMovementHistoryItem
             {
@@ -184,12 +193,12 @@ public class AnalyticsService : IAnalyticsService
                 WarehouseId = sm.WarehouseId,
                 WarehouseName = sm.Warehouse.Name,
                 WarehouseCode = sm.Warehouse.Code,
-                LinkedMovementId = sm.LinkedMovementId,
-                OtherWarehouseId = sm.LinkedMovement?.WarehouseId,
-                OtherWarehouseName = sm.LinkedMovement?.Warehouse?.Name,
-                OtherWarehouseCode = sm.LinkedMovement?.Warehouse?.Code,
-                ReferenceType = sm.ReferenceType,
-                ReferenceId = sm.ReferenceId,
+                LinkedMovementId = canReadReference ? sm.LinkedMovementId : null,
+                OtherWarehouseId = canReadReference ? sm.LinkedMovement?.WarehouseId : null,
+                OtherWarehouseName = canReadReference ? sm.LinkedMovement?.Warehouse?.Name : null,
+                OtherWarehouseCode = canReadReference ? sm.LinkedMovement?.Warehouse?.Code : null,
+                ReferenceType = canReadReference ? sm.ReferenceType : null,
+                ReferenceId = canReadReference ? sm.ReferenceId : null,
                 AdjustmentReasonId = sm.AdjustmentReasonId,
                 AdjustmentReasonName = sm.AdjustmentReason?.Name,
                 CreatedByUserId = sm.CreatedByUserId,

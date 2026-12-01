@@ -41,13 +41,17 @@ import stockCountService from '../services/stockCountService';
 import { useAuth } from '../context/AuthContext';
 
 export const StockCountsPage = () => {
-    const { user } = useAuth();
-    const isSupervisorOrManager = user?.roles?.some(r => ['Admin', 'Manager', 'Supervisor'].includes(r));
+    const { permissions } = useAuth();
 
-    const [warehouses, setWarehouses] = useState([]);
-    const [selectedWarehouseId, setSelectedWarehouseId] = useState('');
+    const [availableWarehouses, setWarehouses] = useState([]);
+    const [warehouseChoice, setSelectedWarehouseId] = useState('');
+    const warehouses = permissions.filterWarehouses(availableWarehouses);
+    const selectedWarehouseId = warehouses.some(warehouse => warehouse.id === warehouseChoice)
+        ? warehouseChoice : (warehouses[0]?.id ?? '');
+    const isSupervisorOrManager = permissions.canWarehouse(selectedWarehouseId, 'Supervisor');
     const [products, setProducts] = useState([]);
-    const [sessions, setSessions] = useState([]);
+    const [sessionList, setSessionList] = useState(null);
+    const sessions = sessionList?.warehouseId === selectedWarehouseId ? sessionList.items : [];
     const [loading, setLoading] = useState(false);
     const [statusFilter, setStatusFilter] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
@@ -55,7 +59,8 @@ export const StockCountsPage = () => {
     const [alertMessage, setAlertMessage] = useState(null);
 
     // Active session sheet/drawer
-    const [activeSession, setActiveSession] = useState(null);
+    const [session, setActiveSession] = useState(null);
+    const activeSession = session?.warehouseId === selectedWarehouseId ? session : null;
     const [loadingSession, setLoadingSession] = useState(false);
     const [countInputs, setCountInputs] = useState({});
     const [notesInputs, setNotesInputs] = useState({});
@@ -116,7 +121,7 @@ export const StockCountsPage = () => {
         setLoading(true);
         try {
             const data = await stockCountService.getSessions(selectedWarehouseId, statusFilter || null);
-            setSessions(data || []);
+            setSessionList({ warehouseId: selectedWarehouseId, items: data || [] });
         } catch (err) {
             console.error('Failed to load count sessions:', err);
             const errMsg = err.response?.data?.message || err.message || 'Failed to load stock count sessions for this facility.';
@@ -509,7 +514,13 @@ export const StockCountsPage = () => {
                     </div>
                     <select
                         value={selectedWarehouseId}
-                        onChange={(e) => { setSelectedWarehouseId(e.target.value); setActiveSession(null); }}
+                        onChange={(e) => {
+                            setSelectedWarehouseId(e.target.value);
+                            setActiveSession(null);
+                            setSessionList(null);
+                            setShowReviewModal(false);
+                            setShowNewModal(false);
+                        }}
                         className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-3 pr-8 text-sm font-bold text-slate-900 shadow-2xs focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
                     >
                         {warehouses.map((w) => (
@@ -923,13 +934,13 @@ export const StockCountsPage = () => {
                                             <span>Submit for Review</span>
                                         </button>
 
-                                        <button
+                                        {isSupervisorOrManager && (<button
                                             onClick={handleCancelSession}
                                             className="rounded-xl p-2 text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                                             title="Cancel Session"
                                         >
                                             <Ban className="h-4 w-4" />
-                                        </button>
+                                        </button>)}
                                     </>
                                 )}
 
@@ -1354,7 +1365,7 @@ export const StockCountsPage = () => {
             )}
 
             {/* MODAL 2: Supervisor Review & Reconciliation */}
-            {showReviewModal && activeSession && (
+            {isSupervisorOrManager && showReviewModal && activeSession && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
                     <div className="w-full max-w-lg rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
                         <div className="border-b border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between">

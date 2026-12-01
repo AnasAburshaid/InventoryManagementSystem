@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import {
@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 
 export const Navbar = ({ onOpenCommandPalette, onOpenShortcuts }) => {
-    const { user } = useAuth();
+    const { user, permissions } = useAuth();
     const { theme, toggleTheme, isDark } = useTheme();
     const navigate = useNavigate();
     const [showQuickMenu, setShowQuickMenu] = useState(false);
@@ -42,6 +42,7 @@ export const Navbar = ({ onOpenCommandPalette, onOpenShortcuts }) => {
     const quickActions = [
         {
             title: 'Start Stock Count',
+            minimum: 'Employee',
             desc: 'Cycle count audit for warehouse',
             icon: ClipboardCheck,
             color: 'text-blue-600 bg-blue-50',
@@ -52,6 +53,7 @@ export const Navbar = ({ onOpenCommandPalette, onOpenShortcuts }) => {
         },
         {
             title: 'Configure Reorder Threshold',
+            minimum: 'Supervisor',
             desc: 'Set min/max replenishment level',
             icon: TrendingDown,
             color: 'text-indigo-600 bg-indigo-50',
@@ -62,6 +64,7 @@ export const Navbar = ({ onOpenCommandPalette, onOpenShortcuts }) => {
         },
         {
             title: 'Create Purchase Order',
+            minimum: 'Supervisor',
             desc: 'New vendor procurement draft',
             icon: ShoppingBag,
             color: 'text-emerald-600 bg-emerald-50',
@@ -69,12 +72,13 @@ export const Navbar = ({ onOpenCommandPalette, onOpenShortcuts }) => {
         },
         {
             title: 'Record Stock Movement',
+            minimum: 'Supervisor',
             desc: 'Internal transfer or adjustment',
             icon: ArrowLeftRight,
             color: 'text-purple-600 bg-purple-50',
             action: () => navigate('/stock-movements')
         }
-    ];
+    ].filter(action => permissions.hasWarehouseRole(action.minimum));
 
     return (
         <header className="sticky top-0 z-20 flex h-16 w-full items-center justify-between border-b border-slate-200/80 dark:border-[#334155] bg-white/95 dark:bg-[#111827] px-8 backdrop-blur-md shadow-2xs transition-colors duration-200">
@@ -99,7 +103,7 @@ export const Navbar = ({ onOpenCommandPalette, onOpenShortcuts }) => {
             {/* Right: Actions, Shortcuts Guide, API Status & User */}
             <div className="flex items-center gap-3">
                 {/* Quick Action Dropdown */}
-                <div className="relative" ref={menuRef}>
+                {quickActions.length > 0 && <div className="relative" ref={menuRef}>
                     <button
                         onClick={() => setShowQuickMenu(!showQuickMenu)}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 active:bg-blue-800 transition cursor-pointer"
@@ -140,7 +144,7 @@ export const Navbar = ({ onOpenCommandPalette, onOpenShortcuts }) => {
                             </div>
                         </div>
                     )}
-                </div>
+                </div>}
 
                 {/* Theme Switcher Toggle (Night / Light Mode) */}
                 <button
@@ -168,7 +172,8 @@ export const Navbar = ({ onOpenCommandPalette, onOpenShortcuts }) => {
                 </div>
 
                 {/* User Info Pill */}
-                <div className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-[#334155] bg-slate-50/80 dark:bg-[#1E293B] px-3 py-1.5 shadow-2xs">
+                <NavLink to="/profile" title="My Profile"
+                    className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-1.5 shadow-2xs transition hover:border-blue-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 aria-[current=page]:border-blue-500 dark:border-[#334155] dark:bg-[#1E293B] dark:hover:border-blue-500">
                     <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-600 text-white font-bold text-[11px]">
                         {user?.fullName?.charAt(0) || user?.email?.charAt(0) || 'U'}
                     </div>
@@ -180,7 +185,7 @@ export const Navbar = ({ onOpenCommandPalette, onOpenShortcuts }) => {
                             {user?.roles?.[0] || 'Member'}
                         </span>
                     </div>
-                </div>
+                </NavLink>
             </div>
         </header>
     );

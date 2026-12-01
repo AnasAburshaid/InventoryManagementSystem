@@ -6,5 +6,6 @@ public enum WarehouseAssignmentOperationStatus
     NotFound,           
     UserNotFound,
     WarehouseNotFound,
-    DuplicateAssignment
+    DuplicateAssignment,
+    InvalidRole
 }

@@ -3,8 +3,11 @@ using InventoryManagementSystem.Business.Products.DTOs;
 using InventoryManagementSystem.Business.Products.Services;
 using InventoryManagementSystem.Business.Suppliers.Capabilities.Services;
 using InventoryManagementSystem.Business.Suppliers.DTOs;
+using InventoryManagementSystem.Business.WarehouseAssignments.Services;
+using InventoryManagementSystem.DataAccess.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace InventoryManagementSystem.API.Controllers;
 
@@ -15,11 +18,13 @@ public class ProductsController : ControllerBase
 {
     private readonly ProductService _productService;
     private readonly ISupplierCapabilityService _supplierCapabilityService;
+    private readonly WarehouseAccess _warehouseAccess;
 
-    public ProductsController(ProductService productService, ISupplierCapabilityService supplierCapabilityService)
+    public ProductsController(ProductService productService, ISupplierCapabilityService supplierCapabilityService, WarehouseAccess warehouseAccess)
     {
         _productService = productService;
         _supplierCapabilityService = supplierCapabilityService;
+        _warehouseAccess = warehouseAccess;
     }
 
     [HttpGet]
@@ -263,6 +268,22 @@ public class ProductsController : ControllerBase
     public async Task<ActionResult<IReadOnlyCollection<EligibleSupplierDto>>> GetEligibleSuppliers(Guid id)
     {
         var suppliers = await _supplierCapabilityService.GetEligibleSuppliersForProductAsync(id);
+        if (!WarehouseAccess.IsAdmin(User))
+        {
+            var canSourceStock = await _warehouseAccess.AssignedWarehouseIds(User, WarehouseAssignmentRole.Supervisor)
+                .AnyAsync(HttpContext.RequestAborted);
+            foreach (var supplier in suppliers)
+            {
+                supplier.OnHandQuantity = null;
+                supplier.ReservedQuantity = null;
+                if (!canSourceStock)
+                    supplier.AvailableToPromiseQuantity = null;
+            }
+
+            if (!canSourceStock)
+                return Ok(suppliers.OrderByDescending(supplier => supplier.IsPreferred).ThenBy(supplier => supplier.SupplierName).ToList());
+        }
+
         return Ok(suppliers);
     }
 }

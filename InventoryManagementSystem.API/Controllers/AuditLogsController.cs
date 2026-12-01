@@ -1,11 +1,10 @@
 using System;
-using System.Security.Claims;
 using System.Threading.Tasks;
 using InventoryManagementSystem.Business.Analytics.DTOs;
 using InventoryManagementSystem.Business.AuditLogs.DTOs;
 using InventoryManagementSystem.Business.AuditLogs.Services;
+using InventoryManagementSystem.Business.WarehouseAssignments.Services;
 using InventoryManagementSystem.DataAccess.Enums;
-using InventoryManagementSystem.DataAccess.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -19,14 +18,14 @@ namespace InventoryManagementSystem.API.Controllers;
 public class AuditLogsController : ControllerBase
 {
     private readonly IAuditLogService _auditLogService;
-    private readonly InventoryDbContext _context;
+    private readonly WarehouseAccess _warehouseAccess;
 
     public AuditLogsController(
         IAuditLogService auditLogService,
-        InventoryDbContext context)
+        WarehouseAccess warehouseAccess)
     {
         _auditLogService = auditLogService;
-        _context = context;
+        _warehouseAccess = warehouseAccess;
     }
 
     [HttpGet]
@@ -34,56 +33,23 @@ public class AuditLogsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<PagedResult<AuditLogResponse>>> GetLogs([FromQuery] AuditLogFilter filter)
     {
-        bool isAdmin = User.IsInRole("Admin") ||
-                       User.HasClaim(ClaimTypes.Role, "Admin") ||
-                       User.HasClaim("role", "Admin");
-
-        string? userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                        ?? User.FindFirst("sub")?.Value;
-
+        var isAdmin = WarehouseAccess.IsAdmin(User);
         if (!isAdmin)
         {
-            if (string.IsNullOrWhiteSpace(userId))
-            {
+            var allowed = await _warehouseAccess.AssignedWarehouseIds(User, WarehouseAssignmentRole.Supervisor)
+                .ToListAsync(HttpContext.RequestAborted);
+            if (allowed.Count == 0 || (filter.WarehouseId is Guid warehouseId && !allowed.Contains(warehouseId)))
                 return Forbid();
-            }
 
-            // Non-admin users must be at least a Supervisor in the requested warehouse
-            if (filter.WarehouseId.HasValue)
-            {
-                var allowedRoles = new[] { WarehouseAssignmentRole.Supervisor, WarehouseAssignmentRole.Manager };
-                bool hasAccess = await _context.WarehouseAssignments
-                    .AsNoTracking()
-                    .AnyAsync(wa => wa.UserId == userId
-                                 && wa.WarehouseId == filter.WarehouseId.Value
-                                 && wa.IsActive
-                                 && allowedRoles.Contains(wa.Role));
-
-                if (!hasAccess)
-                {
-                    return Forbid();
-                }
-            }
-            else
-            {
-                // Non-admin without specified warehouse can only see logs if they have supervisor assignments
-                var supervisorWarehouseIds = await _context.WarehouseAssignments
-                    .AsNoTracking()
-                    .Where(wa => wa.UserId == userId && wa.IsActive &&
-                                (wa.Role == WarehouseAssignmentRole.Supervisor || wa.Role == WarehouseAssignmentRole.Manager))
-                    .Select(wa => wa.WarehouseId)
-                    .ToListAsync();
-
-                if (!supervisorWarehouseIds.Any())
-                {
-                    return Forbid();
-                }
-
-                filter.AllowedWarehouseIds = supervisorWarehouseIds;
-            }
+            filter.AllowedWarehouseIds = allowed;
         }
 
         var result = await _auditLogService.GetAuditLogsAsync(filter);
+        if (!isAdmin)
+        {
+            foreach (var log in result.Items.Where(log => log.Action == "TransferStock"))
+                log.Details = null;
+        }
         return Ok(result);
     }
 }

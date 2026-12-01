@@ -2,6 +2,8 @@ using System.Security.Claims;
 using InventoryManagementSystem.Business.Assistant.DTOs;
 using InventoryManagementSystem.Business.Assistant.Security;
 using InventoryManagementSystem.Business.Assistant.Services;
+using InventoryManagementSystem.Business.WarehouseAssignments.Services;
+using InventoryManagementSystem.DataAccess.Enums;
 using InventoryManagementSystem.DataAccess.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,11 +18,13 @@ public class AssistantController : ControllerBase
 {
     private readonly IAssistantService _assistantService;
     private readonly InventoryDbContext _context;
+    private readonly WarehouseAccess _warehouseAccess;
 
-    public AssistantController(IAssistantService assistantService, InventoryDbContext context)
+    public AssistantController(IAssistantService assistantService, InventoryDbContext context, WarehouseAccess warehouseAccess)
     {
         _assistantService = assistantService;
         _context = context;
+        _warehouseAccess = warehouseAccess;
     }
 
     [HttpPost("chat")]
@@ -33,6 +37,8 @@ public class AssistantController : ControllerBase
 
         var securityContext = await GetSecurityContextAsync(ct);
         var response = await _assistantService.ProcessMessageAsync(request, securityContext, ct);
+        response.Proposals = securityContext.PurchaseOrderProposals;
+        Response.Headers.CacheControl = "no-store";
 
         if (response.HasError)
         {
@@ -55,7 +61,7 @@ public class AssistantController : ControllerBase
         var securityContext = await GetSecurityContextAsync(ct);
 
         Response.ContentType = "text/event-stream";
-        Response.Headers.Append("Cache-Control", "no-cache");
+        Response.Headers.Append("Cache-Control", "no-store");
         Response.Headers.Append("Connection", "keep-alive");
         Response.Headers.Append("X-Accel-Buffering", "no");
 
@@ -95,47 +101,25 @@ public class AssistantController : ControllerBase
 
     private async Task<AssistantSecurityContext> GetSecurityContextAsync(CancellationToken ct)
     {
-        // 1. Extract identity and roles from authenticated JWT
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ??
-                     User.FindFirst("sub")?.Value ??
-                     string.Empty;
+        var assignedIds = _warehouseAccess.AssignedWarehouseIds(User, WarehouseAssignmentRole.Employee);
+        var assignedNames = await _context.Warehouses.AsNoTracking()
+            .Where(warehouse => assignedIds.Contains(warehouse.Id))
+            .ToDictionaryAsync(warehouse => warehouse.Id, warehouse => warehouse.Name, ct);
 
-        var userEmail = User.FindFirst(ClaimTypes.Email)?.Value ??
-                        User.Identity?.Name;
-
-        var isAdmin = User.IsInRole("Admin") ||
-                      User.HasClaim(ClaimTypes.Role, "Admin") ||
-                      User.HasClaim("role", "Admin");
-
-        // 2. Query user's active warehouse assignments from database
-        var assignments = await _context.WarehouseAssignments
-            .AsNoTracking()
-            .Include(wa => wa.Warehouse)
-            .Where(wa => wa.UserId == userId && wa.IsActive && wa.Warehouse.IsActive)
-            .ToListAsync(ct);
-
-        var assignedIds = assignments.Select(wa => wa.WarehouseId).ToHashSet();
-        var assignedNames = assignments.ToDictionary(wa => wa.WarehouseId, wa => wa.Warehouse.Name);
-
-        // 3. Construct authoritative server-side security context
         return new AssistantSecurityContext
         {
-            UserId = userId,
-            UserEmail = userEmail,
-            IsAdmin = isAdmin,
-            AssignedWarehouseIds = assignedIds,
+            Principal = User,
+            UserId = WarehouseAccess.UserId(User) ?? string.Empty,
+            UserEmail = User.FindFirst(ClaimTypes.Email)?.Value ?? User.Identity?.Name,
+            IsAdmin = WarehouseAccess.IsAdmin(User),
             AssignedWarehouseNames = assignedNames
         };
     }
 
     [HttpGet("suggested-prompts")]
-    public ActionResult<List<string>> GetSuggestedPrompts()
+    public async Task<ActionResult<List<string>>> GetSuggestedPrompts(CancellationToken ct)
     {
-        var isAdmin = User.IsInRole("Admin") ||
-                      User.HasClaim(ClaimTypes.Role, "Admin") ||
-                      User.HasClaim("role", "Admin");
-
-        if (isAdmin)
+        if (WarehouseAccess.IsAdmin(User))
         {
             return Ok(new List<string>
             {
@@ -150,14 +134,17 @@ public class AssistantController : ControllerBase
             });
         }
 
-        return Ok(new List<string>
+        var prompts = new List<string>
         {
             "Which products in my facility face stockout risk in 30 days?",
             "Which products in my assigned facility need replenishment?",
-            "Show recent stock movements for my warehouse.",
             "What is the current stock of our key products?",
             "Are there any stock count sessions in progress?",
             "Show recent purchase orders for my warehouse."
-        });
+        };
+        if (await _warehouseAccess.AssignedWarehouseIds(User, WarehouseAssignmentRole.Supervisor).AnyAsync(ct))
+            prompts.Add("Show recent stock movements for my warehouse.");
+
+        return Ok(prompts);
     }
 }

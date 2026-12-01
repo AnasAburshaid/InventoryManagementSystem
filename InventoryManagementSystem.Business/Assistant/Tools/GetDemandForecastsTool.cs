@@ -1,12 +1,13 @@
-﻿using System.Security.Claims;
-using System.Text.Json;
+﻿using System.Text.Json;
 using InventoryManagementSystem.Business.Assistant.Security;
 using InventoryManagementSystem.Business.Forecasting.DTOs;
 using InventoryManagementSystem.Business.Forecasting.Services;
+using InventoryManagementSystem.Business.WarehouseAssignments.Services;
+using InventoryManagementSystem.DataAccess.Enums;
 
 namespace InventoryManagementSystem.Business.Assistant.Tools;
 
-public class GetDemandForecastsTool(IForecastingService forecasting) : IAssistantTool
+public class GetDemandForecastsTool(IForecastingService forecasting, WarehouseAccess warehouseAccess) : IAssistantTool
 {
     public string Name => "get_demand_forecasts";
 
@@ -46,9 +47,6 @@ public class GetDemandForecastsTool(IForecastingService forecasting) : IAssistan
             if (warehouse.ValueKind != JsonValueKind.String || !warehouse.TryGetGuid(out var warehouseId))
                 return Error("warehouse_id must be a valid GUID.");
 
-            if (!securityContext.HasAccessToWarehouse(warehouseId))
-                return Error("Access denied for this warehouse.");
-
             request.WarehouseId = warehouseId;
         }
 
@@ -65,11 +63,13 @@ public class GetDemandForecastsTool(IForecastingService forecasting) : IAssistan
         request.Confidence = ReadString(arguments, "confidence");
         request.DemandTrend = ReadString(arguments, "demand_trend");
 
-        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, securityContext.UserId) };
-        if (securityContext.IsAdmin)
-            claims.Add(new Claim(ClaimTypes.Role, "Admin"));
+        var user = securityContext.AccessPrincipal;
+        if (user.Identity?.IsAuthenticated != true)
+            return Error(AssistantWarehouseScope.NoWarehouseAssignments);
+        if (request.WarehouseId is { } targetWarehouseId &&
+            !await warehouseAccess.CanAccessAsync(user, targetWarehouseId, WarehouseAssignmentRole.Employee, ct))
+            return Error(AssistantWarehouseScope.NoMatchingWarehouse);
 
-        var user = new ClaimsPrincipal(new ClaimsIdentity(claims, "Assistant"));
         var rows = await forecasting.GetForecastsAsync(request, user, ct);
         return JsonSerializer.Serialize(new
         {

@@ -1,6 +1,13 @@
 import api from './api';
+import { authorizationFailure } from './authorizationFeedback';
 
 export const assistantService = {
+    async actOnPurchaseOrderProposal(proposal, action, changes) {
+        const path = '/warehouses/' + proposal.warehouseId + '/purchase-order-proposals/' + proposal.id;
+        const body = { token: proposal.token, ...changes };
+        const response = action === 'edit' ? await api.put(path, body) : await api.post(path + '/' + action, body);
+        return response.data;
+    },
     async sendMessage(message, history = [], activeWarehouseId = null) {
         const response = await api.post('/assistant/chat', {
             message,
@@ -12,7 +19,7 @@ export const assistantService = {
 
     async streamChatMessage(message, history = [], activeWarehouseId = null, onEvent, signal) {
         const token = localStorage.getItem('jwt_token');
-        const baseUrl = api.defaults.baseURL || 'http://localhost:5068/api';
+        const baseUrl = api.defaults.baseURL;
 
         const response = await fetch(`${baseUrl}/assistant/chat-stream`, {
             method: 'POST',
@@ -25,12 +32,15 @@ export const assistantService = {
         });
 
         if (!response.ok) {
-            let errorText = '';
+            if (response.status === 401 || response.status === 403) {
+                throw authorizationFailure(response.status, token);
+            }
+            let errorText = await response.text();
             try {
-                const errJson = await response.json();
-                errorText = errJson.message || errJson.reply || response.statusText;
+                const error = JSON.parse(errorText);
+                errorText = error?.message || error?.reply || response.statusText;
             } catch {
-                errorText = await response.text();
+                // Non-JSON responses already have their text in errorText.
             }
             throw new Error(errorText || `Request failed with status ${response.status}`);
         }
@@ -67,7 +77,7 @@ export const assistantService = {
                                 const parsed = JSON.parse(dataPayload);
                                 onEvent?.({ ...parsed, event: parsed.event || currentEvent });
                             } catch (err) {
-                                console.warn('Failed to parse SSE JSON chunk:', dataPayload, err);
+                                console.warn('Failed to process an assistant event:', err);
                             }
                         }
                     }

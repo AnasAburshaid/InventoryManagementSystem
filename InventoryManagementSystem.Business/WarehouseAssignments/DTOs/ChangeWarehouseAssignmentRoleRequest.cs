@@ -1,8 +1,11 @@
 ﻿using InventoryManagementSystem.DataAccess.Enums;
 
+using System.ComponentModel.DataAnnotations;
+
 namespace InventoryManagementSystem.Business.WarehouseAssignments.DTOs;
 
 public class ChangeWarehouseAssignmentRoleRequest
 {
-    public WarehouseAssignmentRole Role { get; set; }
+    [Required]
+    public WarehouseAssignmentRole? Role { get; set; }
 }

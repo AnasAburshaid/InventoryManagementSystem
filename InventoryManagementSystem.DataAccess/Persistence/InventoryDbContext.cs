@@ -39,10 +39,16 @@ public partial class InventoryDbContext : DbContext
     public virtual DbSet<StockCountSession> StockCountSessions { get; set; }
     public virtual DbSet<StockCountItem> StockCountItems { get; set; }
     public virtual DbSet<WarehouseProductSetting> WarehouseProductSettings { get; set; }
+    public DbSet<PurchaseOrderProposalOutcome> PurchaseOrderProposalOutcomes => Set<PurchaseOrderProposalOutcome>();
     public virtual DbSet<AuditLog> AuditLogs { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<PurchaseOrderProposalOutcome>(entity =>
+        {
+            entity.ToTable("PurchaseOrderProposalOutcome");
+            entity.Property(outcome => outcome.EditFingerprint).HasMaxLength(64).IsUnicode(false);
+        });
         modelBuilder.Entity<AdjustmentReason>(entity =>
         {
             entity.Property(e => e.Id).HasDefaultValueSql("(newid())");

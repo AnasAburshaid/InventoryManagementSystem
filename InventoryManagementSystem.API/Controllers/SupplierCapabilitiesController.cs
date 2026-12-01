@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Security.Claims;
 using System.Threading.Tasks;
 using InventoryManagementSystem.Business.Products.DTOs;
 using InventoryManagementSystem.Business.Suppliers.Capabilities.DTOs;
@@ -37,6 +36,7 @@ public class SupplierCapabilitiesController : ControllerBase
         return Ok(result);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("categories")]
     [ProducesResponseType(typeof(SupplierCapabilitiesResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -54,6 +54,7 @@ public class SupplierCapabilitiesController : ControllerBase
         return Ok(data);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("brands")]
     [ProducesResponseType(typeof(SupplierCapabilitiesResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -71,6 +72,7 @@ public class SupplierCapabilitiesController : ControllerBase
         return Ok(data);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("flags")]
     [ProducesResponseType(typeof(SupplierCapabilitiesResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

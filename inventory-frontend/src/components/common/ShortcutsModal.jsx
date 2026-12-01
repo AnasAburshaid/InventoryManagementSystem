@@ -1,7 +1,10 @@
 import React from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { navigationShortcuts } from '../../context/warehousePermissions';
 import { Keyboard, X, ArrowRight, CornerDownLeft } from 'lucide-react';
 
 export const ShortcutsModal = ({ isOpen, onClose }) => {
+    const { permissions } = useAuth();
     if (!isOpen) return null;
 
     const shortcutGroups = [
@@ -26,7 +29,7 @@ export const ShortcutsModal = ({ isOpen, onClose }) => {
                 { keys: ['G', 'O'], label: 'Jump to Purchase Orders' },
                 { keys: ['G', 'S'], label: 'Jump to Sales Orders' },
                 { keys: ['G', 'D'], label: 'Jump to Executive Dashboard' }
-            ]
+            ].filter(item => permissions.canVisit(navigationShortcuts[item.keys[1].toLowerCase()]))
         },
         {
             title: 'Form & Table Shortcuts',

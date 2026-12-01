@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect } from 'react';
 import customerService from '../services/customerService';
 import {
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 
 export const CustomersPage = () => {
+    const { permissions } = useAuth();
     const [customers, setCustomers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -102,7 +104,7 @@ export const CustomersPage = () => {
                         <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-blue-600' : ''}`} />
                         <span>Refresh</span>
                     </button>
-                    <button
+                    {permissions.isAdmin && (<button
                         onClick={() => {
                             setModalError('');
                             setModalSuccess('');
@@ -112,7 +114,7 @@ export const CustomersPage = () => {
                     >
                         <Plus className="h-4 w-4" />
                         <span>New Customer</span>
-                    </button>
+                    </button>)}
                 </div>
             </div>
 
@@ -192,7 +194,7 @@ export const CustomersPage = () => {
             )}
 
             {/* Create Customer Modal */}
-            {isModalOpen && (
+            {permissions.isAdmin && isModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
                     <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-4">

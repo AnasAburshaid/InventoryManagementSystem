@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -9,6 +10,9 @@ namespace InventoryManagementSystem.Business.Assistant.Services;
 
 public class OpenRouterClient : IOpenRouterClient
 {
+    private const string PrimaryModel = "nvidia/nemotron-3-ultra-550b-a55b:free";
+    private const string FallbackModel = "nvidia/nemotron-3.5-super-vl:free";
+    private const string DailyQuotaMessage = "OpenRouter's daily free-model limit has been reached. Try again after the daily reset.";
     private readonly HttpClient _httpClient;
     private readonly IConfiguration _configuration;
     private readonly ILogger<OpenRouterClient> _logger;
@@ -29,6 +33,23 @@ public class OpenRouterClient : IOpenRouterClient
 
     public async Task<OpenRouterChatResponse> SendChatCompletionAsync(OpenRouterChatRequest request, CancellationToken ct = default)
     {
+        var response = await SendChatAttemptAsync(request, request.Model, ct);
+        var dailyQuota = IsDailyQuota(response.Error);
+        if (request.Model == PrimaryModel && IsRateLimited(response.Error))
+        {
+            _logger.LogInformation("OpenRouter rate-limited {Model}. Trying {FallbackModel}.", request.Model, FallbackModel);
+            response = await SendChatAttemptAsync(request, FallbackModel, ct);
+        }
+
+        if (IsRateLimited(response.Error))
+            response.Error = RateLimitError(dailyQuota || IsDailyQuota(response.Error));
+
+        return response;
+    }
+
+    private async Task<OpenRouterChatResponse> SendChatAttemptAsync(
+        OpenRouterChatRequest request, string model, CancellationToken ct)
+    {
         var apiKey = GetApiKey();
         if (string.IsNullOrWhiteSpace(apiKey))
         {
@@ -42,21 +63,15 @@ public class OpenRouterClient : IOpenRouterClient
             };
         }
 
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "chat/completions");
-        httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-        httpRequest.Headers.Add("HTTP-Referer", "http://localhost:5068");
-        httpRequest.Headers.Add("X-Title", "Inventory Management System");
-
-        var json = JsonSerializer.Serialize(request, new JsonSerializerOptions
-        {
-            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
-        });
-        httpRequest.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var httpRequest = CreateRequest(request, model, apiKey, request.Stream);
 
         try
         {
             using var response = await _httpClient.SendAsync(httpRequest, ct);
             var responseContent = await response.Content.ReadAsStringAsync(ct);
+
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                return new OpenRouterChatResponse { Error = ParseHttpRateLimit(responseContent) };
 
             if (!response.IsSuccessStatusCode)
             {
@@ -87,7 +102,11 @@ public class OpenRouterClient : IOpenRouterClient
                 Error = new OpenRouterError { Message = "Empty response received from OpenRouter." }
             };
         }
-        catch (TaskCanceledException ex) when (ex.CancellationToken != ct)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (TaskCanceledException ex)
         {
             _logger.LogError(ex, "OpenRouter API call timed out after 35s.");
             return new OpenRouterChatResponse
@@ -109,6 +128,46 @@ public class OpenRouterClient : IOpenRouterClient
         OpenRouterChatRequest request,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
     {
+        var model = request.Model;
+        var dailyQuota = false;
+
+        while (!ct.IsCancellationRequested)
+        {
+            var started = false;
+            var retry = false;
+            await foreach (var chunk in StreamChatAttemptAsync(request, model, ct))
+            {
+                if (IsRateLimited(chunk.Error))
+                {
+                    dailyQuota |= IsDailyQuota(chunk.Error);
+                    if (!started && model == PrimaryModel)
+                    {
+                        _logger.LogInformation("OpenRouter rate-limited {Model}. Trying {FallbackModel}.", model, FallbackModel);
+                        model = FallbackModel;
+                        retry = true;
+                        break;
+                    }
+
+                    yield return new OpenRouterStreamChunk { Error = RateLimitError(dailyQuota) };
+                    yield break;
+                }
+
+                if (chunk.Choices.Any(choice => !string.IsNullOrEmpty(choice.Delta.Content) ||
+                    choice.Delta.ToolCalls is { Count: > 0 } || choice.FinishReason is not null))
+                    started = true;
+
+                yield return chunk;
+            }
+
+            if (!retry)
+                yield break;
+        }
+    }
+
+    private async IAsyncEnumerable<OpenRouterStreamChunk> StreamChatAttemptAsync(
+        OpenRouterChatRequest request, string model,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    {
         var apiKey = GetApiKey();
         if (string.IsNullOrWhiteSpace(apiKey))
         {
@@ -120,18 +179,7 @@ public class OpenRouterClient : IOpenRouterClient
             yield break;
         }
 
-        request.Stream = true;
-
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "chat/completions");
-        httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-        httpRequest.Headers.Add("HTTP-Referer", "http://localhost:5068");
-        httpRequest.Headers.Add("X-Title", "Inventory Management System");
-
-        var json = JsonSerializer.Serialize(request, new JsonSerializerOptions
-        {
-            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
-        });
-        httpRequest.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var httpRequest = CreateRequest(request, model, apiKey, stream: true);
 
         HttpResponseMessage? response = null;
         string? connectionError = null;
@@ -152,6 +200,7 @@ public class OpenRouterClient : IOpenRouterClient
         }
 
         if (isCancelled) yield break;
+        using var responseScope = response;
 
         if (connectionError != null)
         {
@@ -165,6 +214,12 @@ public class OpenRouterClient : IOpenRouterClient
         if (response == null || !response.IsSuccessStatusCode)
         {
             var errorBody = response != null ? await response.Content.ReadAsStringAsync(ct) : "No response from server";
+            if (response?.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                yield return new OpenRouterStreamChunk { Error = ParseHttpRateLimit(errorBody) };
+                yield break;
+            }
+
             _logger.LogWarning("OpenRouter streaming error HTTP {StatusCode}: {Body}", response?.StatusCode, errorBody);
             yield return new OpenRouterStreamChunk
             {
@@ -176,7 +231,7 @@ public class OpenRouterClient : IOpenRouterClient
         using var stream = await response.Content.ReadAsStreamAsync(ct);
         using var reader = new StreamReader(stream, Encoding.UTF8);
 
-        while (!reader.EndOfStream && !ct.IsCancellationRequested)
+        while (!ct.IsCancellationRequested)
         {
             string? line = null;
             try
@@ -188,6 +243,7 @@ public class OpenRouterClient : IOpenRouterClient
                 yield break;
             }
 
+            if (line is null) break;
             if (string.IsNullOrWhiteSpace(line)) continue;
 
             if (line.StartsWith("data: "))
@@ -218,6 +274,62 @@ public class OpenRouterClient : IOpenRouterClient
             }
         }
     }
+
+    private static HttpRequestMessage CreateRequest(OpenRouterChatRequest request, string model, string key, bool stream)
+    {
+        var json = JsonSerializer.Serialize(new OpenRouterChatRequest
+        {
+            Model = model,
+            Messages = request.Messages,
+            Tools = request.Tools,
+            ToolChoice = request.ToolChoice,
+            Stream = stream
+        }, new JsonSerializerOptions
+        {
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+        });
+
+        var message = new HttpRequestMessage(HttpMethod.Post, "chat/completions")
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        };
+        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        message.Headers.Add("HTTP-Referer", "http://localhost:5068");
+        message.Headers.Add("X-Title", "Inventory Management System");
+        return message;
+    }
+
+    private static OpenRouterError ParseHttpRateLimit(string body)
+    {
+        try
+        {
+            var error = JsonSerializer.Deserialize<OpenRouterChatResponse>(body)?.Error;
+            if (error is not null)
+            {
+                error.Code = 429;
+                return error;
+            }
+        }
+        catch (JsonException) { }
+
+        return RateLimitError(dailyQuota: false);
+    }
+
+    private static bool IsRateLimited(OpenRouterError? error) => error?.Code?.ToString() == "429";
+
+    private static bool IsDailyQuota(OpenRouterError? error) =>
+        IsRateLimited(error) &&
+        (error!.Metadata is JsonElement { ValueKind: JsonValueKind.Object } metadata
+            && metadata.TryGetProperty("limit_source", out var source)
+            && source.ValueKind == JsonValueKind.String
+            && source.GetString() == "openrouter_free_tier_daily"
+        || error.Message?.Contains("free-models-per-day", StringComparison.OrdinalIgnoreCase) == true);
+
+    private static OpenRouterError RateLimitError(bool dailyQuota) => new()
+    {
+        Code = 429,
+        Message = dailyQuota ? DailyQuotaMessage : "OpenRouter is rate limiting requests. Please try again shortly."
+    };
 
     private string? GetApiKey()
     {

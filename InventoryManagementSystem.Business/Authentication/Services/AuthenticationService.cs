@@ -50,7 +50,12 @@ public class AuthenticationService
         IList<string> roles =
             await _userManager.GetRolesAsync(user);
 
-        JwtTokenResult tokenResult =_jwtTokenGenerator.GenerateToken(user,roles.ToArray());
+        return CreateSession(user, roles.ToArray());
+    }
+
+    internal LoginResponse CreateSession(ApplicationUser user, string[] roles)
+    {
+        JwtTokenResult tokenResult = _jwtTokenGenerator.GenerateToken(user, roles);
 
         return new LoginResponse
         {
@@ -59,7 +64,7 @@ public class AuthenticationService
             UserId = user.Id,
             FullName = user.FullName,
             Email = user.Email!,
-            Roles = roles.ToArray()
+            Roles = roles
         };
     }
 }

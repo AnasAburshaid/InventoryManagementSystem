@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { AssistantProvider } from './context/AssistantContext';
 import { ThemeProvider } from './context/ThemeContext';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import Layout from './components/layout/Layout';
@@ -21,17 +22,29 @@ import ReplenishmentPage from './pages/ReplenishmentPage';
 import AuditLogsPage from './pages/AuditLogsPage';
 import AssistantPage from './pages/AssistantPage';
 import DemandForecastingPage from './pages/DemandForecastingPage';
+import ProfilePage from './pages/ProfilePage';
 
 function App() {
     return (
         <ThemeProvider>
             <AuthProvider>
+                <AssistantProvider>
                 <BrowserRouter>
                     <Routes>
                     {/* Public Login Route */}
                     <Route path="/login" element={<LoginPage />} />
 
                     {/* Protected Application Routes */}
+                    <Route
+                        path="/profile"
+                        element={
+                            <ProtectedRoute>
+                                <Layout>
+                                    <ProfilePage />
+                                </Layout>
+                            </ProtectedRoute>
+                        }
+                    />
                     <Route
                         path="/"
                         element={
@@ -192,6 +205,7 @@ function App() {
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
             </BrowserRouter>
+                </AssistantProvider>
         </AuthProvider>
     </ThemeProvider>
     );

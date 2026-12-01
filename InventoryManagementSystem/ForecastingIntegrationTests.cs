@@ -1,5 +1,6 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using InventoryManagementSystem.Business.Assistant.DTOs;
 using InventoryManagementSystem.Business.Assistant.Security;
@@ -56,12 +57,11 @@ public class ForecastingIntegrationTests(AssistantTestWebApplicationFactory fact
         var tool = Assert.Single(tools, candidate => candidate.Name == "get_demand_forecasts");
         var security = new AssistantSecurityContext
         {
-            UserId = data.Employee,
-            AssignedWarehouseIds = new HashSet<Guid> { data.Warehouse }
+            Principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, data.Employee)], "Test"))
         };
 
         var denied = await tool.ExecuteAsync(JsonSerializer.SerializeToElement(new { warehouse_id = data.OtherWarehouse }), security);
-        Assert.Contains("Access denied", denied);
+        Assert.Contains("No matching authorized warehouse", denied);
         var toolResult = await tool.ExecuteAsync(JsonSerializer.SerializeToElement(new { product_id = data.Product, horizon_days = 7 }), security);
         using var json = JsonDocument.Parse(toolResult);
         var forecast = Assert.Single(json.RootElement.GetProperty("forecasts").EnumerateArray());

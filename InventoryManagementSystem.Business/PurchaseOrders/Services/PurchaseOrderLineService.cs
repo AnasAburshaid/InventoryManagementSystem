@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using InventoryManagementSystem.Business.Orders;
 using InventoryManagementSystem.Business.PurchaseOrders.DTOs;
 using InventoryManagementSystem.Business.Suppliers.Capabilities.Services;
 using InventoryManagementSystem.Business.Warehouses.Restrictions.Services;
 using InventoryManagementSystem.DataAccess.Entities;
 using InventoryManagementSystem.DataAccess.Persistence;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
 namespace InventoryManagementSystem.Business.PurchaseOrders.Services;
@@ -14,34 +16,39 @@ namespace InventoryManagementSystem.Business.PurchaseOrders.Services;
 public class PurchaseOrderLineService : IPurchaseOrderLineService
 {
     private readonly InventoryDbContext _context;
+    private readonly OrderWarehouseScope _warehouseScope;
     private readonly ISupplierCapabilityService _capabilityService;
     private readonly IWarehouseRestrictionService _warehouseRestrictionService;
 
     public PurchaseOrderLineService(
         InventoryDbContext context,
         ISupplierCapabilityService capabilityService,
-        IWarehouseRestrictionService warehouseRestrictionService)
+        IWarehouseRestrictionService warehouseRestrictionService,
+        IHttpContextAccessor httpContextAccessor)
     {
         _context = context;
+        _warehouseScope = new OrderWarehouseScope(context, httpContextAccessor);
         _capabilityService = capabilityService;
         _warehouseRestrictionService = warehouseRestrictionService;
     }
 
-    public async Task<IReadOnlyCollection<PurchaseOrderLineResponse>> GetLinesByOrderIdAsync(Guid purchaseOrderId)
+    public async Task<IReadOnlyCollection<PurchaseOrderLineResponse>?> GetLinesByOrderIdAsync(Guid purchaseOrderId)
     {
-        var lines = await _context.PurchaseOrderLines
+        var order = await _warehouseScope.PurchaseOrders()
             .AsNoTracking()
-            .Include(l => l.Product)
-            .Where(l => l.PurchaseOrderId == purchaseOrderId)
-            .OrderBy(l => l.LineNumber)
-            .ToListAsync();
+            .Include(order => order.PurchaseOrderLines)
+                .ThenInclude(line => line.Product)
+            .FirstOrDefaultAsync(order => order.Id == purchaseOrderId);
 
-        return lines.Select(MapToResponse).ToList();
+        return order?.PurchaseOrderLines.OrderBy(line => line.LineNumber).Select(MapToResponse).ToList();
     }
 
-    public async Task<PurchaseOrderLineResponse?> GetByIdAsync(Guid id)
+    public Task<PurchaseOrderLineResponse?> GetByIdAsync(Guid id) =>
+        LoadByIdAsync(_warehouseScope.PurchaseOrderLines(), id);
+
+    private static async Task<PurchaseOrderLineResponse?> LoadByIdAsync(IQueryable<PurchaseOrderLine> lines, Guid id)
     {
-        var line = await _context.PurchaseOrderLines
+        var line = await lines
             .AsNoTracking()
             .Include(l => l.Product)
             .FirstOrDefaultAsync(l => l.Id == id);
@@ -53,7 +60,7 @@ public class PurchaseOrderLineService : IPurchaseOrderLineService
         Guid purchaseOrderId,
         CreatePurchaseOrderLineRequest request)
     {
-        var po = await _context.PurchaseOrders
+        var po = await _warehouseScope.PurchaseOrders()
             .Include(p => p.PurchaseOrderLines)
             .FirstOrDefaultAsync(p => p.Id == purchaseOrderId);
 
@@ -65,6 +72,9 @@ public class PurchaseOrderLineService : IPurchaseOrderLineService
                 Message = "Purchase order was not found."
             };
         }
+
+        if (!await _warehouseScope.CanWriteAsync(po.WarehouseId))
+            return new() { Status = PurchaseOrderOperationStatus.UnauthorizedActor };
 
         if (po.Status != PurchaseOrderStatuses.Draft)
         {
@@ -165,7 +175,7 @@ public class PurchaseOrderLineService : IPurchaseOrderLineService
 
         await _context.SaveChangesAsync();
 
-        var createdLine = await GetByIdAsync(line.Id);
+        var createdLine = await LoadByIdAsync(_context.PurchaseOrderLines, line.Id);
         return new PurchaseOrderOperationResult<PurchaseOrderLineResponse>
         {
             Status = PurchaseOrderOperationStatus.Success,
@@ -177,7 +187,7 @@ public class PurchaseOrderLineService : IPurchaseOrderLineService
         Guid id,
         UpdatePurchaseOrderLineRequest request)
     {
-        var line = await _context.PurchaseOrderLines
+        var line = await _warehouseScope.PurchaseOrderLines()
             .Include(l => l.PurchaseOrder)
             .Include(l => l.Product)
             .FirstOrDefaultAsync(l => l.Id == id);
@@ -190,6 +200,9 @@ public class PurchaseOrderLineService : IPurchaseOrderLineService
                 Message = "Purchase order line was not found."
             };
         }
+
+        if (!await _warehouseScope.CanWriteAsync(line.PurchaseOrder.WarehouseId))
+            return new() { Status = PurchaseOrderOperationStatus.UnauthorizedActor };
 
         if (line.PurchaseOrder.Status != PurchaseOrderStatuses.Draft)
         {
@@ -224,7 +237,7 @@ public class PurchaseOrderLineService : IPurchaseOrderLineService
 
         await _context.SaveChangesAsync();
 
-        var updatedLine = await GetByIdAsync(line.Id);
+        var updatedLine = await LoadByIdAsync(_context.PurchaseOrderLines, line.Id);
         return new PurchaseOrderOperationResult<PurchaseOrderLineResponse>
         {
             Status = PurchaseOrderOperationStatus.Success,
@@ -234,7 +247,7 @@ public class PurchaseOrderLineService : IPurchaseOrderLineService
 
     public async Task<PurchaseOrderOperationResult<bool>> DeleteLineAsync(Guid id)
     {
-        var line = await _context.PurchaseOrderLines
+        var line = await _warehouseScope.PurchaseOrderLines()
             .Include(l => l.PurchaseOrder)
             .FirstOrDefaultAsync(l => l.Id == id);
 
@@ -247,6 +260,9 @@ public class PurchaseOrderLineService : IPurchaseOrderLineService
                 Message = "Purchase order line was not found."
             };
         }
+
+        if (!await _warehouseScope.CanWriteAsync(line.PurchaseOrder.WarehouseId))
+            return new() { Status = PurchaseOrderOperationStatus.UnauthorizedActor };
 
         if (line.PurchaseOrder.Status != PurchaseOrderStatuses.Draft)
         {

@@ -24,10 +24,13 @@ public class SalesOrderLinesController : ControllerBase
     [HttpGet("api/sales-orders/{salesOrderId:guid}/lines")]
     [HttpGet("api/sales-order-lines/by-order/{salesOrderId:guid}")]
     [ProducesResponseType(typeof(IReadOnlyCollection<SalesOrderLineResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IReadOnlyCollection<SalesOrderLineResponse>>> GetLinesByOrderId(Guid salesOrderId)
     {
         var result = await _lineService.GetLinesByOrderIdAsync(salesOrderId);
-        return Ok(result);
+        return result is null
+            ? NotFound(new { message = "Sales order was not found." })
+            : Ok(result);
     }
 
     [HttpGet("api/sales-order-lines/{id:guid}")]
@@ -48,6 +51,7 @@ public class SalesOrderLinesController : ControllerBase
     [HttpPost("api/sales-order-lines/by-order/{salesOrderId:guid}")]
     [ProducesResponseType(typeof(SalesOrderLineResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<SalesOrderLineResponse>> AddLine(
@@ -58,6 +62,9 @@ public class SalesOrderLinesController : ControllerBase
 
         switch (result.Status)
         {
+            case SalesOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case SalesOrderOperationStatus.Success when result.Data is not null:
                 return CreatedAtAction(nameof(GetById), new { id = result.Data.Id }, result.Data);
 
@@ -80,6 +87,7 @@ public class SalesOrderLinesController : ControllerBase
     [HttpPut("api/sales-order-lines/{id:guid}")]
     [ProducesResponseType(typeof(SalesOrderLineResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<SalesOrderLineResponse>> UpdateLine(
@@ -90,6 +98,9 @@ public class SalesOrderLinesController : ControllerBase
 
         switch (result.Status)
         {
+            case SalesOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case SalesOrderOperationStatus.Success when result.Data is not null:
                 return Ok(result.Data);
 
@@ -109,6 +120,7 @@ public class SalesOrderLinesController : ControllerBase
     [HttpDelete("api/sales-order-lines/{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> DeleteLine(Guid id)
@@ -117,6 +129,9 @@ public class SalesOrderLinesController : ControllerBase
 
         switch (result.Status)
         {
+            case SalesOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case SalesOrderOperationStatus.Success:
                 return NoContent();
 

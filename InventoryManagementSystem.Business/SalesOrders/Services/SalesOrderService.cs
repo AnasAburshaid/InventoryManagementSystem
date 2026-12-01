@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using InventoryManagementSystem.Business.AuditLogs.Services;
+using InventoryManagementSystem.Business.Orders;
 using InventoryManagementSystem.Business.SalesOrders.DTOs;
 using InventoryManagementSystem.DataAccess.Entities;
 using InventoryManagementSystem.DataAccess.Enums;
@@ -17,6 +18,7 @@ public class SalesOrderService : ISalesOrderService
 {
     private readonly InventoryDbContext _context;
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly OrderWarehouseScope _warehouseScope;
     private readonly SalesOrderNumberGenerator _numberGenerator;
     private readonly IAuditLogService? _auditLogService;
 
@@ -28,6 +30,7 @@ public class SalesOrderService : ISalesOrderService
     {
         _context = context;
         _httpContextAccessor = httpContextAccessor;
+        _warehouseScope = new OrderWarehouseScope(context, httpContextAccessor);
         _numberGenerator = numberGenerator;
         _auditLogService = auditLogService;
     }
@@ -37,14 +40,17 @@ public class SalesOrderService : ISalesOrderService
         return _httpContextAccessor.HttpContext?.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "system";
     }
 
-    public async Task<IReadOnlyCollection<SalesOrderResponse>> GetAllAsync(
+    public async Task<IReadOnlyCollection<SalesOrderResponse>?> GetAllAsync(
         Guid? warehouseId = null,
         Guid? customerId = null,
         string? status = null,
         DateTime? fromDate = null,
         DateTime? toDate = null)
     {
-        var query = _context.SalesOrders
+        if (warehouseId is Guid requestedWarehouse && !await _warehouseScope.CanReadAsync(requestedWarehouse))
+            return null;
+
+        var query = _warehouseScope.SalesOrders()
             .AsNoTracking()
             .Include(so => so.Customer)
             .Include(so => so.Warehouse)
@@ -89,9 +95,12 @@ public class SalesOrderService : ISalesOrderService
         return list.Select(MapToResponse).ToList();
     }
 
-    public async Task<SalesOrderResponse?> GetByIdAsync(Guid id)
+    public Task<SalesOrderResponse?> GetByIdAsync(Guid id) =>
+        LoadByIdAsync(_warehouseScope.SalesOrders(), id);
+
+    private static async Task<SalesOrderResponse?> LoadByIdAsync(IQueryable<SalesOrder> orders, Guid id)
     {
-        var so = await _context.SalesOrders
+        var so = await orders
             .AsNoTracking()
             .Include(s => s.Customer)
             .Include(s => s.Warehouse)
@@ -104,7 +113,7 @@ public class SalesOrderService : ISalesOrderService
 
     public async Task<SalesOrderResponse?> GetByNumberAsync(string salesOrderNumber)
     {
-        var so = await _context.SalesOrders
+        var so = await _warehouseScope.SalesOrders()
             .AsNoTracking()
             .Include(s => s.Customer)
             .Include(s => s.Warehouse)
@@ -117,6 +126,9 @@ public class SalesOrderService : ISalesOrderService
 
     public async Task<SalesOrderOperationResult<SalesOrderResponse>> CreateAsync(CreateSalesOrderRequest request)
     {
+        if (!await _warehouseScope.CanWriteAsync(request.WarehouseId))
+            return new() { Status = SalesOrderOperationStatus.UnauthorizedActor };
+
         if (request.Lines == null || request.Lines.Count == 0)
         {
             return new SalesOrderOperationResult<SalesOrderResponse>
@@ -244,7 +256,9 @@ public class SalesOrderService : ISalesOrderService
         foreach (var lineReq in request.Lines)
         {
             var product = existingProducts[lineReq.ProductId];
-            decimal price = lineReq.UnitPrice ?? product.SellingPrice;
+            decimal price = lineReq.UnitPrice.HasValue
+                ? lineReq.UnitPrice.Value
+                : await ResolveDefaultUnitPriceAsync(lineReq.ProductId, product.SellingPrice);
 
             salesOrder.SalesOrderLines.Add(new SalesOrderLine
             {
@@ -272,7 +286,7 @@ public class SalesOrderService : ISalesOrderService
                 details: new { salesOrder.SalesOrderNumber, LineCount = salesOrder.SalesOrderLines.Count, salesOrder.CustomerId });
         }
 
-        var created = await GetByIdAsync(salesOrder.Id);
+        var created = await LoadByIdAsync(_context.SalesOrders, salesOrder.Id);
         return new SalesOrderOperationResult<SalesOrderResponse>
         {
             Status = SalesOrderOperationStatus.Success,
@@ -282,7 +296,7 @@ public class SalesOrderService : ISalesOrderService
 
     public async Task<SalesOrderOperationResult<SalesOrderResponse>> UpdateAsync(Guid id, UpdateSalesOrderRequest request)
     {
-        var so = await _context.SalesOrders
+        var so = await _warehouseScope.SalesOrders()
             .Include(s => s.SalesOrderLines)
             .FirstOrDefaultAsync(s => s.Id == id);
 
@@ -294,6 +308,9 @@ public class SalesOrderService : ISalesOrderService
                 Message = "Sales order was not found."
             };
         }
+
+        if (!await _warehouseScope.CanWriteAsync(so.WarehouseId))
+            return new() { Status = SalesOrderOperationStatus.UnauthorizedActor };
 
         if (so.Status != SalesOrderStatuses.Draft)
         {
@@ -414,7 +431,7 @@ public class SalesOrderService : ISalesOrderService
                 details: new { so.SalesOrderNumber, LineCount = request.Lines?.Count ?? 0 });
         }
 
-        var updatedSo = await GetByIdAsync(so.Id);
+        var updatedSo = await LoadByIdAsync(_context.SalesOrders, so.Id);
         return new SalesOrderOperationResult<SalesOrderResponse>
         {
             Status = SalesOrderOperationStatus.Success,
@@ -424,7 +441,7 @@ public class SalesOrderService : ISalesOrderService
 
     public async Task<SalesOrderOperationResult<SalesOrderResponse>> ConfirmAsync(Guid id)
     {
-        var so = await _context.SalesOrders
+        var so = await _warehouseScope.SalesOrders()
             .Include(s => s.SalesOrderLines)
             .FirstOrDefaultAsync(s => s.Id == id);
 
@@ -436,6 +453,9 @@ public class SalesOrderService : ISalesOrderService
                 Message = "Sales order was not found."
             };
         }
+
+        if (!await _warehouseScope.CanWriteAsync(so.WarehouseId))
+            return new() { Status = SalesOrderOperationStatus.UnauthorizedActor };
 
         if (so.Status != SalesOrderStatuses.Draft)
         {
@@ -470,7 +490,7 @@ public class SalesOrderService : ISalesOrderService
                 details: new { so.SalesOrderNumber, LineCount = so.SalesOrderLines.Count });
         }
 
-        var updatedSo = await GetByIdAsync(so.Id);
+        var updatedSo = await LoadByIdAsync(_context.SalesOrders, so.Id);
         return new SalesOrderOperationResult<SalesOrderResponse>
         {
             Status = SalesOrderOperationStatus.Success,
@@ -480,16 +500,7 @@ public class SalesOrderService : ISalesOrderService
 
     public async Task<SalesOrderOperationResult<SalesOrderResponse>> FulfillGoodsAsync(Guid id, FulfillSalesOrderRequest request)
     {
-        if (request.Items == null || request.Items.Count == 0)
-        {
-            return new SalesOrderOperationResult<SalesOrderResponse>
-            {
-                Status = SalesOrderOperationStatus.InvalidLineQuantity,
-                Message = "At least one item fulfillment must be specified."
-            };
-        }
-
-        var so = await _context.SalesOrders
+        var so = await _warehouseScope.SalesOrders()
             .Include(s => s.Warehouse)
             .Include(s => s.SalesOrderLines)
                 .ThenInclude(sol => sol.Product)
@@ -501,6 +512,18 @@ public class SalesOrderService : ISalesOrderService
             {
                 Status = SalesOrderOperationStatus.NotFound,
                 Message = "Sales order was not found."
+            };
+        }
+
+        if (!await _warehouseScope.CanWriteAsync(so.WarehouseId))
+            return new() { Status = SalesOrderOperationStatus.UnauthorizedActor };
+
+        if (request.Items == null || request.Items.Count == 0)
+        {
+            return new SalesOrderOperationResult<SalesOrderResponse>
+            {
+                Status = SalesOrderOperationStatus.InvalidLineQuantity,
+                Message = "At least one item fulfillment must be specified."
             };
         }
 
@@ -564,34 +587,46 @@ public class SalesOrderService : ISalesOrderService
             }
         }
 
-        // Validate physical stock availability in warehouse
-        var requestedByProduct = request.Items
-            .GroupBy(i => linesById[i.SalesOrderLineId].ProductId)
-            .ToDictionary(g => g.Key, g => g.Sum(i => i.QuantityToFulfill));
-
-        foreach (var (productId, neededQty) in requestedByProduct)
-        {
-            decimal availableStock = await GetCurrentStockAsync(so.WarehouseId, productId);
-            if (availableStock < neededQty)
-            {
-                var prod = linesById.Values.FirstOrDefault(l => l.ProductId == productId)?.Product;
-                string productName = prod?.Name ?? productId.ToString();
-                string warehouseName = so.Warehouse?.Name ?? so.WarehouseId.ToString();
-
-                return new SalesOrderOperationResult<SalesOrderResponse>
-                {
-                    Status = SalesOrderOperationStatus.InsufficientStock,
-                    Message = $"Insufficient stock for product '{productName}' in warehouse '{warehouseName}'. Required: {neededQty}, Available: {availableStock}."
-                };
-            }
-        }
-
         string userId = GetCurrentUserId();
         bool isRelational = _context.Database.IsRelational();
         using var transaction = isRelational ? await _context.Database.BeginTransactionAsync() : null;
 
         try
         {
+            // Acquire transaction-scoped stock locks in deterministic product order before reading stock
+            var requestedByProduct = request.Items
+                .GroupBy(i => linesById[i.SalesOrderLineId].ProductId)
+                .OrderBy(g => g.Key)
+                .ToList();
+
+            if (isRelational)
+            {
+                foreach (var group in requestedByProduct)
+                {
+                    await AcquireStockLockAsync(so.WarehouseId, group.Key);
+                }
+            }
+
+            // Validate physical stock availability under lock
+            foreach (var group in requestedByProduct)
+            {
+                decimal neededQty = group.Sum(i => i.QuantityToFulfill);
+                decimal availableStock = await GetCurrentStockAsync(so.WarehouseId, group.Key);
+                if (availableStock < neededQty)
+                {
+                    if (transaction != null) await transaction.RollbackAsync();
+                    var prod = linesById.Values.FirstOrDefault(l => l.ProductId == group.Key)?.Product;
+                    string productName = prod?.Name ?? group.Key.ToString();
+                    string warehouseName = so.Warehouse?.Name ?? so.WarehouseId.ToString();
+
+                    return new SalesOrderOperationResult<SalesOrderResponse>
+                    {
+                        Status = SalesOrderOperationStatus.InsufficientStock,
+                        Message = $"Insufficient stock for product '{productName}' in warehouse '{warehouseName}'. Required: {neededQty}, Available: {availableStock}."
+                    };
+                }
+            }
+
             foreach (var item in request.Items)
             {
                 var line = linesById[item.SalesOrderLineId];
@@ -613,10 +648,7 @@ public class SalesOrderService : ISalesOrderService
                 _context.StockMovements.Add(stockMovement);
             }
 
-            bool allLinesFullyFulfilled = so.SalesOrderLines.All(l => l.QuantityFulfilled >= l.QuantityOrdered);
-            so.Status = allLinesFullyFulfilled
-                ? SalesOrderStatuses.Fulfilled
-                : SalesOrderStatuses.PartiallyFulfilled;
+            so.Status = ComputeFulfillmentStatus(so.SalesOrderLines);
 
             so.UpdatedAt = DateTime.UtcNow;
 
@@ -650,7 +682,7 @@ public class SalesOrderService : ISalesOrderService
             };
         }
 
-        var updatedSo = await GetByIdAsync(so.Id);
+        var updatedSo = await LoadByIdAsync(_context.SalesOrders, so.Id);
         return new SalesOrderOperationResult<SalesOrderResponse>
         {
             Status = SalesOrderOperationStatus.Success,
@@ -660,7 +692,7 @@ public class SalesOrderService : ISalesOrderService
 
     public async Task<SalesOrderOperationResult<SalesOrderResponse>> CancelAsync(Guid id, string? reason = null)
     {
-        var so = await _context.SalesOrders
+        var so = await _warehouseScope.SalesOrders()
             .Include(s => s.SalesOrderLines)
             .FirstOrDefaultAsync(s => s.Id == id);
 
@@ -672,6 +704,9 @@ public class SalesOrderService : ISalesOrderService
                 Message = "Sales order was not found."
             };
         }
+
+        if (!await _warehouseScope.CanWriteAsync(so.WarehouseId))
+            return new() { Status = SalesOrderOperationStatus.UnauthorizedActor };
 
         if (so.Status == SalesOrderStatuses.Cancelled)
         {
@@ -713,7 +748,7 @@ public class SalesOrderService : ISalesOrderService
                 details: new { so.SalesOrderNumber, Reason = reason });
         }
 
-        var updatedSo = await GetByIdAsync(so.Id);
+        var updatedSo = await LoadByIdAsync(_context.SalesOrders, so.Id);
         return new SalesOrderOperationResult<SalesOrderResponse>
         {
             Status = SalesOrderOperationStatus.Success,
@@ -723,7 +758,7 @@ public class SalesOrderService : ISalesOrderService
 
     public async Task<SalesOrderOperationResult<bool>> DeleteAsync(Guid id)
     {
-        var so = await _context.SalesOrders
+        var so = await _warehouseScope.SalesOrders()
             .Include(s => s.SalesOrderLines)
             .FirstOrDefaultAsync(s => s.Id == id);
 
@@ -736,6 +771,9 @@ public class SalesOrderService : ISalesOrderService
                 Message = "Sales order was not found."
             };
         }
+
+        if (!await _warehouseScope.CanWriteAsync(so.WarehouseId))
+            return new() { Status = SalesOrderOperationStatus.UnauthorizedActor };
 
         if (so.Status != SalesOrderStatuses.Draft)
         {
@@ -770,6 +808,54 @@ public class SalesOrderService : ISalesOrderService
                 (sm.Type == StockMovementType.Sale ||
                  sm.Type == StockMovementType.AdjustmentOut ||
                  sm.Type == StockMovementType.TransferOut) ? -sm.Quantity : 0);
+    }
+
+    internal static string ComputeFulfillmentStatus(ICollection<SalesOrderLine> lines)
+    {
+        if (lines.Count == 0 || lines.All(l => l.QuantityFulfilled <= 0m))
+            return SalesOrderStatuses.Confirmed;
+        if (lines.All(l => l.QuantityFulfilled >= l.QuantityOrdered))
+            return SalesOrderStatuses.Fulfilled;
+        return SalesOrderStatuses.PartiallyFulfilled;
+    }
+
+    private async Task<decimal> ResolveDefaultUnitPriceAsync(Guid productId, decimal productSellingPrice)
+    {
+        if (productSellingPrice > 0m)
+            return productSellingPrice;
+
+        var recentSalePrice = await _context.SalesOrderLines.AsNoTracking()
+            .Where(l => l.ProductId == productId && l.UnitPrice > 0m)
+            .OrderByDescending(l => l.CreatedAt)
+            .Select(l => (decimal?)l.UnitPrice)
+            .FirstOrDefaultAsync();
+        if (recentSalePrice is > 0m)
+            return recentSalePrice.Value;
+
+        var supplierPrice = await _context.SupplierProducts.AsNoTracking()
+            .Where(sp => sp.ProductId == productId && sp.IsActive && sp.LastPurchasePrice > 0m)
+            .OrderByDescending(sp => sp.IsPreferred)
+            .ThenBy(sp => sp.SupplierId)
+            .Select(sp => sp.LastPurchasePrice)
+            .FirstOrDefaultAsync();
+        return supplierPrice is > 0m ? supplierPrice.Value : 0m;
+    }
+
+    private async Task AcquireStockLockAsync(Guid warehouseId, Guid productId, int timeoutSeconds = 15)
+    {
+        string resourceKey = $"StockLock_{warehouseId:N}_{productId:N}";
+        var resourceParam = new Microsoft.Data.SqlClient.SqlParameter("@Resource", resourceKey);
+        var timeoutParam = new Microsoft.Data.SqlClient.SqlParameter("@Timeout", timeoutSeconds * 1000);
+        var resultParam = new Microsoft.Data.SqlClient.SqlParameter
+        {
+            ParameterName = "@Result",
+            SqlDbType = System.Data.SqlDbType.Int,
+            Direction = System.Data.ParameterDirection.Output
+        };
+
+        await _context.Database.ExecuteSqlRawAsync(
+            "EXEC @Result = sp_getapplock @Resource = @Resource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @Timeout",
+            resourceParam, timeoutParam, resultParam);
     }
 
     private static SalesOrderResponse MapToResponse(SalesOrder so)

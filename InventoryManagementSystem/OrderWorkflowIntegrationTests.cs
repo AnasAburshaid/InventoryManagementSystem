@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using InventoryManagementSystem.Business.PurchaseOrders;
 using InventoryManagementSystem.Business.PurchaseOrders.DTOs;
 using InventoryManagementSystem.Business.SalesOrders;
@@ -107,6 +108,137 @@ public class OrderWorkflowIntegrationTests : IClassFixture<CustomWebApplicationF
 
         await db.SaveChangesAsync();
         return new TestOrderEnvironment(prodId, whId, supId, custId);
+    }
+
+    [Theory]
+    [InlineData("purchase", "submit", "receive")]
+    [InlineData("sales", "confirm", "fulfill")]
+    public async Task OrdersAndLinesRespectWarehouseAssignments(string kind, string advance, string complete)
+    {
+        var assigned = await SeedEnvironmentAsync();
+        var other = await SeedEnvironmentAsync();
+        var employeeId = Guid.NewGuid().ToString();
+        var supervisorId = Guid.NewGuid().ToString();
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+        var employeeAssignment = new WarehouseAssignment
+        {
+            Id = Guid.NewGuid(),
+            UserId = employeeId,
+            WarehouseId = assigned.WarehouseId,
+            Role = WarehouseAssignmentRole.Employee,
+            IsActive = true
+        };
+        db.WarehouseAssignments.AddRange(employeeAssignment, new WarehouseAssignment
+        {
+            Id = Guid.NewGuid(),
+            UserId = supervisorId,
+            WarehouseId = assigned.WarehouseId,
+            Role = WarehouseAssignmentRole.Supervisor,
+            IsActive = true
+        });
+        if (kind == "sales")
+        {
+            db.StockMovements.Add(new StockMovement
+            {
+                Id = Guid.NewGuid(),
+                WarehouseId = other.WarehouseId,
+                ProductId = other.ProductId,
+                Quantity = 5m,
+                Type = StockMovementType.Purchase,
+                CreatedByUserId = TestAuthHandler.DefaultUserId,
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+        await db.SaveChangesAsync();
+
+        using var employee = _factory.CreateUserClient(employeeId);
+        using var supervisor = _factory.CreateUserClient(supervisorId);
+        using var admin = _factory.CreateClient();
+        var orderRoute = $"/api/{kind}-orders";
+        var lineRoute = $"/api/{kind}-order-lines";
+
+        static object CreateRequest(TestOrderEnvironment environment) => new
+        {
+            environment.WarehouseId,
+            environment.SupplierId,
+            environment.CustomerId,
+            Lines = new[] { new { environment.ProductId, QuantityOrdered = 5, UnitCost = 120, UnitPrice = 120 } }
+        };
+
+        using var createdLocal = await supervisor.PostAsJsonAsync(orderRoute, CreateRequest(assigned));
+        using var createdOther = await admin.PostAsJsonAsync(orderRoute, CreateRequest(other));
+        Assert.Equal(HttpStatusCode.Created, createdLocal.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, createdOther.StatusCode);
+
+        var localOrder = await createdLocal.Content.ReadFromJsonAsync<JsonElement>();
+        var otherOrder = await createdOther.Content.ReadFromJsonAsync<JsonElement>();
+        var localId = localOrder.GetProperty("id").GetGuid();
+        var otherId = otherOrder.GetProperty("id").GetGuid();
+        var localLineId = localOrder.GetProperty("lines")[0].GetProperty("id").GetGuid();
+        var otherLineId = otherOrder.GetProperty("lines")[0].GetProperty("id").GetGuid();
+        var localNumber = localOrder.GetProperty(kind == "purchase" ? "purchaseOrderNumber" : "salesOrderNumber").GetString();
+        var otherNumber = otherOrder.GetProperty(kind == "purchase" ? "purchaseOrderNumber" : "salesOrderNumber").GetString();
+
+        var employeeOrders = await employee.GetFromJsonAsync<JsonElement>(orderRoute);
+        Assert.Equal(localId, Assert.Single(employeeOrders.EnumerateArray()).GetProperty("id").GetGuid());
+        var adminOrders = await admin.GetFromJsonAsync<JsonElement>(orderRoute);
+        Assert.Contains(adminOrders.EnumerateArray(), order => order.GetProperty("id").GetGuid() == otherId);
+        Assert.Equal(HttpStatusCode.OK, (await employee.GetAsync($"{orderRoute}/by-number/{localNumber}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await employee.GetAsync($"{lineRoute}/by-order/{localId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await employee.GetAsync($"{lineRoute}/{localLineId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.GetAsync($"{orderRoute}?warehouseId={other.WarehouseId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await supervisor.GetAsync($"{orderRoute}/{otherId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await supervisor.GetAsync($"{orderRoute}/by-number/{otherNumber}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await supervisor.GetAsync($"{orderRoute}/{otherId}/lines")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await supervisor.GetAsync($"{lineRoute}/{otherLineId}")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.PostAsJsonAsync(orderRoute, CreateRequest(assigned))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await supervisor.PostAsJsonAsync(orderRoute, CreateRequest(other))).StatusCode);
+        var localRecords = await admin.GetFromJsonAsync<JsonElement>($"{orderRoute}?warehouseId={assigned.WarehouseId}");
+        var otherRecords = await admin.GetFromJsonAsync<JsonElement>($"{orderRoute}?warehouseId={other.WarehouseId}");
+        Assert.Single(localRecords.EnumerateArray());
+        Assert.Single(otherRecords.EnumerateArray());
+
+        var lineUpdate = new { QuantityOrdered = 4, UnitCost = 120, UnitPrice = 120 };
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.PutAsJsonAsync($"{lineRoute}/{localLineId}", lineUpdate)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await supervisor.PutAsJsonAsync($"{lineRoute}/{otherLineId}", lineUpdate)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await supervisor.DeleteAsync($"{orderRoute}/{otherId}")).StatusCode);
+        var unchangedLine = await admin.GetFromJsonAsync<JsonElement>($"{lineRoute}/{otherLineId}");
+        Assert.Equal(5m, unchangedLine.GetProperty("quantityOrdered").GetDecimal());
+        var unchangedLocalLine = await admin.GetFromJsonAsync<JsonElement>($"{lineRoute}/{localLineId}");
+        Assert.Equal(5m, unchangedLocalLine.GetProperty("quantityOrdered").GetDecimal());
+        Assert.Equal(HttpStatusCode.OK, (await supervisor.PutAsJsonAsync($"{lineRoute}/{localLineId}", lineUpdate)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.PostAsync($"{orderRoute}/{localId}/{advance}", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await supervisor.PostAsync($"{orderRoute}/{localId}/{advance}", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"{orderRoute}/{otherId}/{advance}", null)).StatusCode);
+        var completion = new
+        {
+            Items = new[]
+            {
+                new { PurchaseOrderLineId = otherLineId, SalesOrderLineId = otherLineId, QuantityToReceive = 2, QuantityToFulfill = 2 }
+            }
+        };
+        Assert.Equal(HttpStatusCode.NotFound, (await supervisor.PostAsJsonAsync($"{orderRoute}/{otherId}/{complete}", completion)).StatusCode);
+        var advancedOrder = await admin.GetFromJsonAsync<JsonElement>($"{orderRoute}/{otherId}");
+        Assert.Equal(kind == "purchase" ? PurchaseOrderStatuses.Ordered : SalesOrderStatuses.Confirmed,
+            advancedOrder.GetProperty("status").GetString());
+        Assert.Equal(0m, advancedOrder.GetProperty("lines")[0]
+            .GetProperty(kind == "purchase" ? "quantityReceived" : "quantityFulfilled").GetDecimal());
+        Assert.Equal(kind == "purchase" ? 0 : 1,
+            await db.StockMovements.CountAsync(movement => movement.WarehouseId == other.WarehouseId));
+
+        employeeAssignment.IsActive = false;
+        await db.SaveChangesAsync();
+        Assert.Empty((await employee.GetFromJsonAsync<JsonElement>(orderRoute)).EnumerateArray());
+
+        var warehouse = await db.Warehouses.SingleAsync(candidate => candidate.Id == assigned.WarehouseId);
+        warehouse.IsActive = false;
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await supervisor.GetAsync($"{orderRoute}/{localId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"{orderRoute}/{localId}")).StatusCode);
     }
 
     #region Purchase Order Lifecycle Tests

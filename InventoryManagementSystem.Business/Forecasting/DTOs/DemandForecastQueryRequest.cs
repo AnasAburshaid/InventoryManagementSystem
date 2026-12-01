@@ -21,5 +21,6 @@ public class ForecastingAiInsightResponse
     public List<string> CriticalStockoutRisks { get; set; } = new();
     public List<string> DemandSurgeAlerts { get; set; } = new();
     public List<string> PurchasingRecommendations { get; set; } = new();
+    public string? Warning { get; set; }
     public DateTime GeneratedAt { get; set; } = DateTime.UtcNow;
 }

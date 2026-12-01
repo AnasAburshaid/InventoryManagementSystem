@@ -45,10 +45,13 @@ public class WarehouseService
                  warehouse.Id != excludeWarehouseId.Value));
     }
 
-    public async Task<IReadOnlyCollection<WarehouseResponse>> GetAllAsync()
+    public async Task<IReadOnlyCollection<WarehouseResponse>> GetAllAsync(IQueryable<Guid>? allowedWarehouseIds = null)
     {
-        return await _context.Warehouses
-            .AsNoTracking()
+        var warehouses = _context.Warehouses.AsNoTracking();
+        if (allowedWarehouseIds is not null)
+            warehouses = warehouses.Where(warehouse => allowedWarehouseIds.Contains(warehouse.Id));
+
+        return await warehouses
             .OrderBy(warehouse => warehouse.Name)
             .Select(warehouse => new WarehouseResponse
             {

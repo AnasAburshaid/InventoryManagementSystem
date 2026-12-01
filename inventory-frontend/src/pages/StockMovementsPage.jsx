@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import warehouseService from '../services/warehouseService';
@@ -6,6 +7,7 @@ import stockMovementService from '../services/stockMovementService';
 import supplierService from '../services/supplierService';
 import customerService from '../services/customerService';
 import supplierProductService from '../services/supplierProductService';
+import analyticsService from '../services/analyticsService';
 import { formatMoneyK, formatCurrency } from '../utils/formatUtils';
 import {
     ArrowLeftRight,
@@ -43,16 +45,21 @@ import {
 } from 'lucide-react';
 
 export const StockMovementsPage = () => {
+    const { permissions } = useAuth();
     const navigate = useNavigate();
 
     // Base Entities
-    const [warehouses, setWarehouses] = useState([]);
+    const [availableWarehouses, setWarehouses] = useState([]);
+    const warehouses = permissions.filterWarehouses(availableWarehouses, 'Supervisor');
     const [customers, setCustomers] = useState([]);
     const [adjustmentReasons, setAdjustmentReasons] = useState([]);
     const [supplierProducts, setSupplierProducts] = useState([]);
 
     // Facility & Rules
-    const [selectedWarehouseId, setSelectedWarehouseId] = useState('');
+    const [warehouseChoice, setSelectedWarehouseId] = useState('');
+    const selectedWarehouseId = warehouses.some(warehouse => warehouse.id === warehouseChoice)
+        ? warehouseChoice : (warehouses[0]?.id ?? '');
+    const transferDestinations = warehouses.filter(warehouse => warehouse.isActive && warehouse.id !== selectedWarehouseId);
     const [warehouseRestrictions, setWarehouseRestrictions] = useState(null);
     const [loadingRestrictions, setLoadingRestrictions] = useState(false);
 
@@ -82,6 +89,8 @@ export const StockMovementsPage = () => {
 
     // Stock & Ledger Display
     const [currentStock, setCurrentStock] = useState(null);
+    const [warehouseStockMap, setWarehouseStockMap] = useState({});
+    const [saleUnitPrice, setSaleUnitPrice] = useState('');
     const [history, setHistory] = useState([]);
     const [loadingHistory, setLoadingHistory] = useState(false);
     const [historySearch, setHistorySearch] = useState('');
@@ -145,14 +154,21 @@ export const StockMovementsPage = () => {
             setLoadingEligibleProducts(true);
             setLoadingRestrictions(true);
             try {
-                const [restr, prods] = await Promise.all([
+                const [restr, prods, invRes] = await Promise.all([
                     warehouseService.getRestrictions(selectedWarehouseId).catch(() => null),
-                    warehouseService.getEligibleProducts(selectedWarehouseId).catch(() => [])
+                    warehouseService.getEligibleProducts(selectedWarehouseId).catch(() => []),
+                    analyticsService.getWarehouseInventory(selectedWarehouseId, { pageIndex: 1, pageSize: 500 }).catch(() => null)
                 ]);
 
                 if (!isMounted) return;
                 setWarehouseRestrictions(restr);
                 setEligibleProducts(prods || []);
+
+                const nextStockMap = {};
+                (invRes?.items || []).forEach((item) => {
+                    nextStockMap[item.productId] = item.currentStock ?? 0;
+                });
+                setWarehouseStockMap(nextStockMap);
 
                 if (prods && prods.length > 0) {
                     const stillEligible = prods.find((p) => p.id === selectedProductId);
@@ -226,12 +242,20 @@ export const StockMovementsPage = () => {
         }
         setLoadingHistory(true);
         try {
-            const [stockRes, histRes] = await Promise.all([
+            const [stockRes, histRes, invRes] = await Promise.all([
                 stockMovementService.getCurrentStock(selectedWarehouseId, selectedProductId),
-                stockMovementService.getHistory(selectedWarehouseId, selectedProductId)
+                stockMovementService.getHistory(selectedWarehouseId, selectedProductId),
+                analyticsService.getWarehouseInventory(selectedWarehouseId, { pageIndex: 1, pageSize: 500 }).catch(() => null)
             ]);
             setCurrentStock(stockRes);
             setHistory(histRes || []);
+            if (invRes?.items) {
+                const nextStockMap = {};
+                invRes.items.forEach((item) => {
+                    nextStockMap[item.productId] = item.currentStock ?? 0;
+                });
+                setWarehouseStockMap(nextStockMap);
+            }
         } catch (err) {
             console.error('Error fetching stock movements:', err);
         } finally {
@@ -241,6 +265,7 @@ export const StockMovementsPage = () => {
 
     useEffect(() => {
         fetchStockData();
+        setSaleUnitPrice('');
     }, [fetchStockData]);
 
     // Selected Entities
@@ -435,6 +460,10 @@ export const StockMovementsPage = () => {
 
         setSubmittingMovement(true);
         try {
+            const parsedUnitPrice = movementType === 'Sale' && saleUnitPrice !== ''
+                ? parseFloat(saleUnitPrice)
+                : null;
+
             await stockMovementService.recordMovement(selectedWarehouseId, {
                 productId: selectedProductId,
                 warehouseId: selectedWarehouseId,
@@ -443,7 +472,8 @@ export const StockMovementsPage = () => {
                 adjustmentReasonId: movementType.startsWith('Adjustment') ? (selectedAdjustmentReasonId || null) : null,
                 referenceType: refType || null,
                 referenceId: refId || null,
-                supplierId: supplierIdToPass
+                supplierId: supplierIdToPass,
+                unitPrice: parsedUnitPrice != null && !isNaN(parsedUnitPrice) && parsedUnitPrice >= 0 ? parsedUnitPrice : null
             });
 
             let successNote = `Successfully recorded ${movementType} of ${reqQty} units!`;
@@ -658,7 +688,11 @@ export const StockMovementsPage = () => {
                             return (
                                 <div
                                     key={w.id}
-                                    onClick={() => setSelectedWarehouseId(w.id)}
+                                    onClick={() => {
+                                        setDestWarehouseId('');
+                                        setShowTransfer(false);
+                                        setSelectedWarehouseId(w.id);
+                                    }}
                                     className={`relative p-4 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
                                         isSelected
                                             ? 'border-blue-600 dark:border-blue-500 bg-blue-50/40 dark:bg-blue-600/15 shadow-sm ring-1 ring-blue-500/30'
@@ -947,34 +981,51 @@ export const StockMovementsPage = () => {
                             )}
                         </div>
                     ) : movementType === 'Sale' ? (
-                        <div>
-                            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-[#CBD5E1] flex items-center gap-1.5 mb-2">
-                                <Users className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                                <span>Client / Customer</span>
-                            </label>
-                            <div className="flex gap-2">
-                                <select
-                                    required
-                                    value={selectedCustomerId}
-                                    onChange={(e) => setSelectedCustomerId(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-xs font-medium text-slate-900 dark:text-[#F1F5F9] shadow-2xs outline-none focus:border-purple-500"
-                                >
-                                    {activeCustomers.map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.name} {c.phone ? `(${c.phone})` : ''}
-                                        </option>
-                                    ))}
-                                </select>
-                                {currentSelectedCustomer && (
-                                    <button
-                                        type="button"
-                                        onClick={() => openCustomerModal(currentSelectedCustomer)}
-                                        className="rounded-xl border border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#1E293B] px-3 text-slate-600 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#273449] transition shrink-0"
-                                        title="View Customer Profile"
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div className="sm:col-span-2">
+                                <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-[#CBD5E1] flex items-center gap-1.5 mb-2">
+                                    <Users className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                                    <span>Client / Customer</span>
+                                </label>
+                                <div className="flex gap-2">
+                                    <select
+                                        required
+                                        value={selectedCustomerId}
+                                        onChange={(e) => setSelectedCustomerId(e.target.value)}
+                                        className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-xs font-medium text-slate-900 dark:text-[#F1F5F9] shadow-2xs outline-none focus:border-purple-500"
                                     >
-                                        <Eye className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                                    </button>
-                                )}
+                                        {activeCustomers.map((c) => (
+                                            <option key={c.id} value={c.id}>
+                                                {c.name} {c.phone ? `(${c.phone})` : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {currentSelectedCustomer && (
+                                        <button
+                                            type="button"
+                                            onClick={() => openCustomerModal(currentSelectedCustomer)}
+                                            className="rounded-xl border border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#1E293B] px-3 text-slate-600 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#273449] transition shrink-0"
+                                            title="View Customer Profile"
+                                        >
+                                            <Eye className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                            <div>
+                                <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-[#CBD5E1] flex items-center gap-1.5 mb-2">
+                                    <DollarSign className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                    <span>Unit Price</span>
+                                </label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    placeholder={String(selectedProduct?.sellingPrice > 0 ? selectedProduct.sellingPrice : (selectedProductAvgPrice ?? 0))}
+                                    value={saleUnitPrice}
+                                    onChange={(e) => setSaleUnitPrice(e.target.value)}
+                                    className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-xs font-mono font-semibold text-slate-900 dark:text-[#F1F5F9] shadow-2xs outline-none focus:border-emerald-500"
+                                />
                             </div>
                         </div>
                     ) : (
@@ -1174,7 +1225,7 @@ export const StockMovementsPage = () => {
             </div>
 
             {/* Inter-Warehouse Transfer Collapsible Action */}
-            <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#111827]">
+            {transferDestinations.length > 0 && (<div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#111827]">
                 <div className="flex items-center gap-3">
                     <Send className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                     <div>
@@ -1189,9 +1240,9 @@ export const StockMovementsPage = () => {
                 >
                     {showTransfer ? 'Hide Transfer' : 'Transfer Stock'}
                 </button>
-            </div>
+            </div>)}
 
-            {showTransfer && (
+            {transferDestinations.length > 0 && showTransfer && (
                 <div className="rounded-2xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] p-6 shadow-xs animate-in fade-in">
                     <h3 className="text-sm font-bold text-slate-900 dark:text-[#F1F5F9] mb-4 flex items-center gap-2">
                         <Send className="h-4 w-4 text-blue-600 dark:text-blue-400" />
@@ -1207,9 +1258,7 @@ export const StockMovementsPage = () => {
                                 className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-xs text-slate-900 dark:text-[#F1F5F9] font-medium"
                             >
                                 <option value="">Select destination...</option>
-                                {warehouses
-                                    .filter((w) => w.id !== selectedWarehouseId)
-                                    .map((w) => (
+                                {transferDestinations.map((w) => (
                                         <option key={w.id} value={w.id}>{w.name} ({w.code})</option>
                                     ))}
                             </select>
@@ -1451,6 +1500,8 @@ export const StockMovementsPage = () => {
                                     const avgPrice = pricing?.avgPrice;
                                     const supplierCount = pricing?.supplierCount || 0;
                                     const displayPrice = avgPrice != null ? avgPrice : (p.sellingPrice || 0);
+                                    const warehouseStock = warehouseStockMap[p.id] ?? 0;
+                                    const isOutboundInsufficient = (movementType === 'Sale' || movementType === 'AdjustmentOut') && warehouseStock <= 0;
 
                                     return (
                                         <div
@@ -1498,6 +1549,25 @@ export const StockMovementsPage = () => {
                                             </div>
 
                                             <div className="flex items-center gap-4 shrink-0">
+                                                <div className="text-right">
+                                                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-[#94A3B8] block">
+                                                        Warehouse Stock
+                                                    </span>
+                                                    <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-mono font-bold border ${
+                                                        warehouseStock > 0
+                                                            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                                                            : isOutboundInsufficient
+                                                            ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60'
+                                                            : 'bg-slate-100 dark:bg-[#1E293B] text-slate-600 dark:text-[#CBD5E1] border-slate-200 dark:border-[#334155]'
+                                                    }`}>
+                                                        {warehouseStock} {p.unitOfMeasureName || 'units'}
+                                                    </span>
+                                                    {isOutboundInsufficient && (
+                                                        <span className="text-[10px] text-rose-600 dark:text-rose-400 block font-semibold mt-0.5">
+                                                            Out of stock
+                                                        </span>
+                                                    )}
+                                                </div>
                                                 <div className="text-right">
                                                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-[#94A3B8] block">
                                                         {avgPrice != null ? 'Avg Price' : 'Selling Price'}

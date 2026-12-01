@@ -42,12 +42,13 @@ import auditLogService from '../services/auditLogService';
 import { useAuth } from '../context/AuthContext';
 
 export const AuditLogsPage = () => {
-    const { user } = useAuth();
-    const isAdmin = user?.roles?.some(r => r === 'Admin');
+    const { permissions } = useAuth();
     const navigate = useNavigate();
 
-    const [warehouses, setWarehouses] = useState([]);
-    const [selectedWarehouseId, setSelectedWarehouseId] = useState('');
+    const [availableWarehouses, setWarehouses] = useState([]);
+    const warehouses = permissions.filterWarehouses(availableWarehouses, 'Supervisor');
+    const [warehouseChoice, setSelectedWarehouseId] = useState('');
+    const selectedWarehouseId = permissions.canWarehouse(warehouseChoice, 'Supervisor') ? warehouseChoice : '';
     const [actionFilter, setActionFilter] = useState('');
     const [entityFilter, setEntityFilter] = useState('');
     const [categoryFilter, setCategoryFilter] = useState('All');

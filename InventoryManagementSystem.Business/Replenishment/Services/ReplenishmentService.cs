@@ -9,6 +9,7 @@ using InventoryManagementSystem.Business.PurchaseOrders;
 using InventoryManagementSystem.Business.PurchaseOrders.DTOs;
 using InventoryManagementSystem.Business.PurchaseOrders.Services;
 using InventoryManagementSystem.Business.Replenishment.DTOs;
+using InventoryManagementSystem.Business.SalesOrders;
 using InventoryManagementSystem.DataAccess.Entities;
 using InventoryManagementSystem.DataAccess.Enums;
 using InventoryManagementSystem.DataAccess.Persistence;
@@ -197,8 +198,8 @@ public class ReplenishmentService : IReplenishmentService
         var inboundTypes = new[] { StockMovementType.Purchase, StockMovementType.AdjustmentIn, StockMovementType.TransferIn };
         var outboundTypes = new[] { StockMovementType.Sale, StockMovementType.AdjustmentOut, StockMovementType.TransferOut };
 
-        var openPoStatuses = new[] { "Draft", "Submitted", "Approved", "PartiallyReceived" };
-        var openSoStatuses = new[] { "Draft", "Submitted", "Approved", "Processing" };
+        var openPoStatuses = new[] { PurchaseOrderStatuses.Ordered, PurchaseOrderStatuses.PartiallyReceived };
+        var openSoStatuses = new[] { SalesOrderStatuses.Confirmed, SalesOrderStatuses.PartiallyFulfilled };
 
         var suggestions = new List<ReplenishmentSuggestionResponse>();
 

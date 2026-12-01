@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import PermissionLink from '../components/common/PermissionLink';
 import { useAuth } from '../context/AuthContext';
 import warehouseService from '../services/warehouseService';
 import productService from '../services/productService';
@@ -45,16 +46,20 @@ import {
 } from 'lucide-react';
 
 export const DashboardPage = () => {
-    const { user } = useAuth();
+    const { user, permissions } = useAuth();
     const navigate = useNavigate();
 
-    const [warehouses, setWarehouses] = useState([]);
-    const [selectedWarehouseId, setSelectedWarehouseId] = useState('');
+    const [warehouseRows, setWarehouses] = useState([]);
+    const warehouses = permissions.filterWarehouses(warehouseRows);
+    const [warehouseChoice, setSelectedWarehouseId] = useState('');
+    const selectedWarehouseId = permissions.canWarehouse(warehouseChoice) ? warehouseChoice : (warehouses[0]?.id ?? '');
     const [products, setProducts] = useState([]);
     const [suppliers, setSuppliers] = useState([]);
     const [customers, setCustomers] = useState([]);
-    const [purchaseOrders, setPurchaseOrders] = useState([]);
-    const [salesOrders, setSalesOrders] = useState([]);
+    const [purchaseOrderRows, setPurchaseOrders] = useState([]);
+    const purchaseOrders = purchaseOrderRows.filter(order => permissions.canWarehouse(order.warehouseId));
+    const [salesOrderRows, setSalesOrders] = useState([]);
+    const salesOrders = salesOrderRows.filter(order => permissions.canWarehouse(order.warehouseId));
     const [replenishmentSuggestions, setReplenishmentSuggestions] = useState([]);
     const [loading, setLoading] = useState(true);
     const [loadingReplenishment, setLoadingReplenishment] = useState(false);
@@ -264,7 +269,7 @@ export const DashboardPage = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {/* Shortcut 1: Stock Counting */}
-                    <Link
+                    <PermissionLink
                         to="/stock-counts"
                         className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-lg hover:border-blue-400 transition-all duration-200 flex flex-col justify-between"
                     >
@@ -287,10 +292,10 @@ export const DashboardPage = () => {
                         <div className="mt-4 flex items-center text-xs font-bold text-blue-600 group-hover:translate-x-1 transition">
                             <span>Open Count Workspace &rarr;</span>
                         </div>
-                    </Link>
+                    </PermissionLink>
 
                     {/* Shortcut 2: Replenishment Queue */}
-                    <Link
+                    <PermissionLink
                         to="/replenishment"
                         className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-lg hover:border-amber-400 transition-all duration-200 flex flex-col justify-between"
                     >
@@ -320,10 +325,10 @@ export const DashboardPage = () => {
                         <div className="mt-4 flex items-center text-xs font-bold text-amber-600 group-hover:translate-x-1 transition">
                             <span>Review Reorder Queue &rarr;</span>
                         </div>
-                    </Link>
+                    </PermissionLink>
 
                     {/* Shortcut 3: Purchase Orders */}
-                    <Link
+                    <PermissionLink
                         to="/purchase-orders"
                         className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-lg hover:border-emerald-400 transition-all duration-200 flex flex-col justify-between"
                     >
@@ -353,10 +358,10 @@ export const DashboardPage = () => {
                         <div className="mt-4 flex items-center text-xs font-bold text-emerald-600 group-hover:translate-x-1 transition">
                             <span>Manage Purchase Orders &rarr;</span>
                         </div>
-                    </Link>
+                    </PermissionLink>
 
                     {/* Shortcut 4: Sales Orders */}
-                    <Link
+                    <PermissionLink
                         to="/sales-orders"
                         className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-lg hover:border-violet-400 transition-all duration-200 flex flex-col justify-between"
                     >
@@ -386,10 +391,10 @@ export const DashboardPage = () => {
                         <div className="mt-4 flex items-center text-xs font-bold text-violet-600 group-hover:translate-x-1 transition">
                             <span>Manage Sales Orders &rarr;</span>
                         </div>
-                    </Link>
+                    </PermissionLink>
 
                     {/* Shortcut 5: Stock Movements & Transfers */}
-                    <Link
+                    <PermissionLink
                         to="/stock-movements"
                         className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-lg hover:border-cyan-400 transition-all duration-200 flex flex-col justify-between"
                     >
@@ -412,10 +417,10 @@ export const DashboardPage = () => {
                         <div className="mt-4 flex items-center text-xs font-bold text-cyan-600 group-hover:translate-x-1 transition">
                             <span>Execute Movements &rarr;</span>
                         </div>
-                    </Link>
+                    </PermissionLink>
 
                     {/* Shortcut 6: Audit Trail */}
-                    <Link
+                    <PermissionLink
                         to="/audit-logs"
                         className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-lg hover:border-indigo-400 transition-all duration-200 flex flex-col justify-between"
                     >
@@ -438,7 +443,7 @@ export const DashboardPage = () => {
                         <div className="mt-4 flex items-center text-xs font-bold text-indigo-600 group-hover:translate-x-1 transition">
                             <span>Inspect Audit Trail &rarr;</span>
                         </div>
-                    </Link>
+                    </PermissionLink>
                 </div>
             </div>
 
@@ -464,10 +469,10 @@ export const DashboardPage = () => {
                     </div>
                     <div className="mt-4 flex items-center justify-between text-xs text-slate-500 border-t border-slate-100 pt-3">
                         <span>Fulfillment sites</span>
-                        <Link to="/warehouses" className="font-bold text-blue-600 hover:text-blue-800 inline-flex items-center gap-1">
+                        <PermissionLink to="/warehouses" className="font-bold text-blue-600 hover:text-blue-800 inline-flex items-center gap-1">
                             <span>Manage</span>
                             <ChevronRight className="h-3 w-3" />
-                        </Link>
+                        </PermissionLink>
                     </div>
                 </div>
 
@@ -491,10 +496,10 @@ export const DashboardPage = () => {
                     </div>
                     <div className="mt-4 flex items-center justify-between text-xs text-slate-500 border-t border-slate-100 pt-3">
                         <span>Tracked products</span>
-                        <Link to="/products" className="font-bold text-emerald-600 hover:text-emerald-800 inline-flex items-center gap-1">
+                        <PermissionLink to="/products" className="font-bold text-emerald-600 hover:text-emerald-800 inline-flex items-center gap-1">
                             <span>Catalog</span>
                             <ChevronRight className="h-3 w-3" />
-                        </Link>
+                        </PermissionLink>
                     </div>
                 </div>
 
@@ -530,10 +535,10 @@ export const DashboardPage = () => {
                     </div>
                     <div className="mt-4 flex items-center justify-between text-xs text-slate-500 border-t border-slate-100 pt-3">
                         <span className="truncate max-w-[100px]">{currentWarehouse ? currentWarehouse.name : 'Facility'}</span>
-                        <Link to="/replenishment" className="font-bold text-rose-600 hover:text-rose-800 inline-flex items-center gap-1">
+                        <PermissionLink to="/replenishment" className="font-bold text-rose-600 hover:text-rose-800 inline-flex items-center gap-1">
                             <span>Reorder</span>
                             <ChevronRight className="h-3 w-3" />
-                        </Link>
+                        </PermissionLink>
                     </div>
                 </div>
 
@@ -557,10 +562,10 @@ export const DashboardPage = () => {
                     </div>
                     <div className="mt-4 flex items-center justify-between text-xs text-slate-500 border-t border-slate-100 pt-3">
                         <span className="font-mono font-bold text-slate-700">{formatMoneyK(totalPOSpend)}</span>
-                        <Link to="/purchase-orders" className="font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1">
+                        <PermissionLink to="/purchase-orders" className="font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1">
                             <span>Orders</span>
                             <ChevronRight className="h-3 w-3" />
-                        </Link>
+                        </PermissionLink>
                     </div>
                 </div>
 
@@ -584,10 +589,10 @@ export const DashboardPage = () => {
                     </div>
                     <div className="mt-4 flex items-center justify-between text-xs text-slate-500 border-t border-slate-100 pt-3">
                         <span className="font-mono font-bold text-slate-700">{formatMoneyK(totalSORep)}</span>
-                        <Link to="/sales-orders" className="font-bold text-purple-600 hover:text-purple-800 inline-flex items-center gap-1">
+                        <PermissionLink to="/sales-orders" className="font-bold text-purple-600 hover:text-purple-800 inline-flex items-center gap-1">
                             <span>Dispatch</span>
                             <ChevronRight className="h-3 w-3" />
-                        </Link>
+                        </PermissionLink>
                     </div>
                 </div>
             </div>
@@ -609,13 +614,13 @@ export const DashboardPage = () => {
                                 </p>
                             </div>
                         </div>
-                        <Link
+                        <PermissionLink
                             to="/replenishment"
                             className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-amber-700 transition"
                         >
                             <span>Open Replenishment Queue ({replenishmentSuggestions.length})</span>
                             <ChevronRight className="h-3.5 w-3.5" />
-                        </Link>
+                        </PermissionLink>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
@@ -659,12 +664,12 @@ export const DashboardPage = () => {
                                     <span className="text-[11px] text-slate-500 font-semibold truncate max-w-[130px]" title={item.preferredSupplierName}>
                                         {item.preferredSupplierName || 'Preferred Supplier N/A'}
                                     </span>
-                                    <Link
+                                    <PermissionLink
                                         to="/replenishment"
                                         className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800"
                                     >
                                         <span>Order {item.suggestedQuantity} &rarr;</span>
-                                    </Link>
+                                    </PermissionLink>
                                 </div>
                             </div>
                         ))}
@@ -686,9 +691,9 @@ export const DashboardPage = () => {
                                 <p className="text-[11px] text-slate-400">Active purchase orders awaiting warehouse dock receipt</p>
                             </div>
                         </div>
-                        <Link to="/purchase-orders" className="text-xs font-bold text-blue-600 hover:text-blue-800">
+                        <PermissionLink to="/purchase-orders" className="text-xs font-bold text-blue-600 hover:text-blue-800">
                             All Orders ({purchaseOrders.length}) &rarr;
-                        </Link>
+                        </PermissionLink>
                     </div>
 
                     <div className="divide-y divide-slate-100 flex-1">
@@ -698,7 +703,7 @@ export const DashboardPage = () => {
                             </div>
                         ) : (
                             pendingPOs.slice(0, 4).map((po) => (
-                                <Link
+                                <PermissionLink
                                     key={po.id}
                                     to="/purchase-orders"
                                     className="flex items-center justify-between px-6 py-3.5 hover:bg-slate-50/80 transition group"
@@ -727,7 +732,7 @@ export const DashboardPage = () => {
                                         </div>
                                         <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-blue-600 transition" />
                                     </div>
-                                </Link>
+                                </PermissionLink>
                             ))
                         )}
                     </div>
@@ -745,9 +750,9 @@ export const DashboardPage = () => {
                                 <p className="text-[11px] text-slate-400">Confirmed orders ready for warehouse picking & packing</p>
                             </div>
                         </div>
-                        <Link to="/sales-orders" className="text-xs font-bold text-violet-600 hover:text-violet-800">
+                        <PermissionLink to="/sales-orders" className="text-xs font-bold text-violet-600 hover:text-violet-800">
                             All Orders ({salesOrders.length}) &rarr;
-                        </Link>
+                        </PermissionLink>
                     </div>
 
                     <div className="divide-y divide-slate-100 flex-1">
@@ -757,7 +762,7 @@ export const DashboardPage = () => {
                             </div>
                         ) : (
                             pendingSOs.slice(0, 4).map((so) => (
-                                <Link
+                                <PermissionLink
                                     key={so.id}
                                     to="/sales-orders"
                                     className="flex items-center justify-between px-6 py-3.5 hover:bg-slate-50/80 transition group"
@@ -786,7 +791,7 @@ export const DashboardPage = () => {
                                         </div>
                                         <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-violet-600 transition" />
                                     </div>
-                                </Link>
+                                </PermissionLink>
                             ))
                         )}
                     </div>

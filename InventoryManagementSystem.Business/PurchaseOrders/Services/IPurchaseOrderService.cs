@@ -7,7 +7,7 @@ namespace InventoryManagementSystem.Business.PurchaseOrders.Services;
 
 public interface IPurchaseOrderService
 {
-    Task<IReadOnlyCollection<PurchaseOrderResponse>> GetAllAsync(
+    Task<IReadOnlyCollection<PurchaseOrderResponse>?> GetAllAsync(
         Guid? warehouseId = null,
         Guid? supplierId = null,
         string? status = null,

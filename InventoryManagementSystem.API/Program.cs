@@ -1,4 +1,5 @@
 using InventoryManagementSystem.API.Authorization;
+using InventoryManagementSystem.API.Development;
 using InventoryManagementSystem.Business.Analytics.Services;
 using InventoryManagementSystem.Business.Assistant.Services;
 using InventoryManagementSystem.Business.Assistant.Tools;
@@ -35,10 +36,43 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
 
-var builder = WebApplication.CreateBuilder(args);
+var seedDevelopmentUsers = args.Contains(DevelopmentTestUserCommand.Flag, StringComparer.Ordinal);
+var rollback = false;
+if (seedDevelopmentUsers)
+{
+    rollback = args is [DevelopmentTestUserCommand.Flag, "--rollback"];
+    if (!rollback && args is not [DevelopmentTestUserCommand.Flag])
+    {
+        Console.Error.WriteLine("Usage: --seed-development-users [--rollback]");
+        Environment.ExitCode = 1;
+        return;
+    }
+}
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection" )??
-    throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
+var builder = WebApplication.CreateBuilder(seedDevelopmentUsers ? [] : args);
+
+if (seedDevelopmentUsers)
+{
+    if (!DevelopmentTestUserCommand.IsDevelopment(builder.Environment))
+    {
+        Console.Error.WriteLine("Test user provisioning requires Development.");
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    if (!DevelopmentTestUserCommand.IsLocalDemoConnection(builder.Configuration.GetConnectionString("DefaultConnection")))
+    {
+        Console.Error.WriteLine("Test user provisioning requires the local SQL Server demo database.");
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    // The command reports sanitized errors directly, including database failures.
+    builder.Logging.ClearProviders();
+}
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
 
 builder.Services.AddDbContext<ApplicationIdentityDbContext>(options =>
     options.UseSqlServer(connectionString));
@@ -101,8 +135,10 @@ builder.Services.AddAuthentication(options =>
     });
 
 builder.Services.AddScoped<IdentitySeeder>();
+builder.Services.AddScoped<DevelopmentTestUserSeeder>();
 builder.Services.AddScoped<JwtTokenGenerator>();
 builder.Services.AddScoped<AuthenticationService>();
+builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<BrandService>();
 builder.Services.AddScoped<ProductService>();
@@ -143,6 +179,12 @@ builder.Services.AddScoped<IAssistantTool, GetSalesOrdersTool>();
 builder.Services.AddScoped<IAssistantTool, GetStockCountsTool>();
 builder.Services.AddScoped<IAssistantTool, GetAuditLogsTool>();
 builder.Services.AddScoped<IAssistantTool, GetDemandForecastsTool>();
+builder.Services.AddScoped<IAssistantTool, PreparePurchaseOrderProposalTool>();
+builder.Services.AddScoped<InventoryManagementSystem.Business.PurchaseOrders.Agent.PurchaseOrderProposalService>();
+builder.Services.AddScoped<InventoryManagementSystem.Business.PurchaseOrders.Agent.PurchaseOrderProposalPlanner>();
+builder.Services.AddScoped<InventoryManagementSystem.Business.WarehouseAssignments.Services.WarehouseAccess>();
+builder.Services.AddDataProtection();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IAssistantToolRegistry, AssistantToolRegistry>();
 builder.Services.AddScoped<IAssistantService, AssistantService>();
 builder.Services.AddScoped<IForecastingService, ForecastingService>();
@@ -189,13 +231,13 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("RequireWarehouseManager", policy =>
-        policy.Requirements.Add(new WarehouseRoleRequirement(WarehouseAssignmentRole.Manager)));
+        policy.RequireAuthenticatedUser().AddRequirements(new WarehouseRoleRequirement(WarehouseAssignmentRole.Manager)));
 
     options.AddPolicy("RequireWarehouseSupervisor", policy =>
-        policy.Requirements.Add(new WarehouseRoleRequirement(WarehouseAssignmentRole.Supervisor)));
+        policy.RequireAuthenticatedUser().AddRequirements(new WarehouseRoleRequirement(WarehouseAssignmentRole.Supervisor)));
 
     options.AddPolicy("RequireWarehouseEmployee", policy =>
-        policy.Requirements.Add(new WarehouseRoleRequirement(WarehouseAssignmentRole.Employee)));
+        policy.RequireAuthenticatedUser().AddRequirements(new WarehouseRoleRequirement(WarehouseAssignmentRole.Employee)));
 });
 
 // Allow our React frontend to communicate with the API
@@ -211,6 +253,13 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+if (seedDevelopmentUsers)
+{
+    Environment.ExitCode = await DevelopmentTestUserCommand.RunAsync(app, rollback);
+    await app.DisposeAsync();
+    return;
+}
 
 using (IServiceScope scope = app.Services.CreateScope())
 {

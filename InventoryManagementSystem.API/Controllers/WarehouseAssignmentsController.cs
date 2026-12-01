@@ -10,7 +10,7 @@ namespace InventoryManagementSystem.API.Controllers;
 
 [ApiController]
 [Route("api/warehouse-assignments")]
-[Authorize]
+[Authorize(Roles = "Admin")]
 public class WarehouseAssignmentsController : ControllerBase
 {
     private readonly IWarehouseAssignmentService _warehouseAssignmentService;
@@ -69,9 +69,9 @@ public class WarehouseAssignmentsController : ControllerBase
         return Ok(assignments);
     }
 
-    [Authorize(Roles = "Admin")]
     [HttpPost]
     [ProducesResponseType(typeof(WarehouseAssignmentResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
@@ -81,40 +81,8 @@ public class WarehouseAssignmentsController : ControllerBase
         WarehouseAssignmentOperationResult<WarehouseAssignmentResponse> result =
             await _warehouseAssignmentService.CreateAsync(request);
 
-        if (result.Status == WarehouseAssignmentOperationStatus.UserNotFound)
-        {
-            return NotFound(new
-            {
-                message = "User does not exist or is inactive."
-            });
-        }
-
-        if (result.Status == WarehouseAssignmentOperationStatus.WarehouseNotFound)
-        {
-            return NotFound(new
-            {
-                message = "Warehouse does not exist or is inactive."
-            });
-        }
-
-        if (result.Status == WarehouseAssignmentOperationStatus.DuplicateAssignment)
-        {
-            return Conflict(new
-            {
-                message = "This user is already assigned to this warehouse."
-            });
-        }
-
-        if (result.Status != WarehouseAssignmentOperationStatus.Success ||
-            result.Data is null)
-        {
-            return StatusCode(
-                StatusCodes.Status500InternalServerError,
-                new
-                {
-                    message = "An unexpected error occurred."
-                });
-        }
+        if (result.Status != WarehouseAssignmentOperationStatus.Success || result.Data is null)
+            return AssignmentError(result.Status);
 
         return CreatedAtAction(
             nameof(GetById),
@@ -122,9 +90,9 @@ public class WarehouseAssignmentsController : ControllerBase
             result.Data);
     }
 
-    [Authorize(Roles = "Admin")]
     [HttpPatch("{id:guid}/status")]
     [ProducesResponseType(typeof(WarehouseAssignmentResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<WarehouseAssignmentResponse>> ChangeStatus(
@@ -134,25 +102,42 @@ public class WarehouseAssignmentsController : ControllerBase
         WarehouseAssignmentOperationResult<WarehouseAssignmentResponse> result =
             await _warehouseAssignmentService.ChangeStatusAsync(id, request);
 
-        if (result.Status == WarehouseAssignmentOperationStatus.NotFound)
-        {
-            return NotFound(new
-            {
-                message = "Warehouse assignment was not found."
-            });
-        }
-
-        if (result.Status != WarehouseAssignmentOperationStatus.Success ||
-            result.Data is null)
-        {
-            return StatusCode(
-                StatusCodes.Status500InternalServerError,
-                new
-                {
-                    message = "An unexpected error occurred."
-                });
-        }
+        if (result.Status != WarehouseAssignmentOperationStatus.Success || result.Data is null)
+            return AssignmentError(result.Status);
 
         return Ok(result.Data);
     }
+
+    [HttpPatch("{id:guid}/role")]
+    [ProducesResponseType(typeof(WarehouseAssignmentResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    public async Task<ActionResult<WarehouseAssignmentResponse>> ChangeRole(
+        Guid id,
+        [FromBody] ChangeWarehouseAssignmentRoleRequest request)
+    {
+        WarehouseAssignmentOperationResult<WarehouseAssignmentResponse> result =
+            await _warehouseAssignmentService.ChangeRoleAsync(id, request);
+
+        if (result.Status != WarehouseAssignmentOperationStatus.Success || result.Data is null)
+            return AssignmentError(result.Status);
+
+        return Ok(result.Data);
+    }
+
+    private ActionResult AssignmentError(WarehouseAssignmentOperationStatus status) => status switch
+    {
+        WarehouseAssignmentOperationStatus.NotFound =>
+            NotFound(new { message = "Warehouse assignment was not found." }),
+        WarehouseAssignmentOperationStatus.UserNotFound =>
+            NotFound(new { message = "User does not exist or is inactive." }),
+        WarehouseAssignmentOperationStatus.WarehouseNotFound =>
+            NotFound(new { message = "Warehouse does not exist or is inactive." }),
+        WarehouseAssignmentOperationStatus.DuplicateAssignment =>
+            Conflict(new { message = "This user is already assigned to this warehouse." }),
+        WarehouseAssignmentOperationStatus.InvalidRole =>
+            BadRequest(new { message = "Warehouse assignment role must be Employee, Supervisor, or Manager." }),
+        _ => StatusCode(StatusCodes.Status500InternalServerError, new { message = "An unexpected error occurred." })
+    };
 }

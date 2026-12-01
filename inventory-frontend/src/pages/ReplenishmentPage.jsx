@@ -43,18 +43,23 @@ import { useAuth } from '../context/AuthContext';
 import { formatCurrency } from '../utils/formatUtils';
 
 export const ReplenishmentPage = () => {
-    const { user } = useAuth();
-    const isSupervisorOrManager = user?.roles?.some(r => ['Admin', 'Manager', 'Supervisor'].includes(r));
+    const { permissions } = useAuth();
 
-    const [warehouses, setWarehouses] = useState([]);
-    const [selectedWarehouseId, setSelectedWarehouseId] = useState('');
+    const [availableWarehouses, setWarehouses] = useState([]);
+    const [warehouseChoice, setSelectedWarehouseId] = useState('');
+    const warehouses = permissions.filterWarehouses(availableWarehouses);
+    const selectedWarehouseId = warehouses.some(warehouse => warehouse.id === warehouseChoice)
+        ? warehouseChoice : (warehouses[0]?.id ?? '');
+    const isSupervisorOrManager = permissions.canWarehouse(selectedWarehouseId, 'Supervisor');
     const [products, setProducts] = useState([]);
     const [suppliers, setSuppliers] = useState([]);
 
     const [activeTab, setActiveTab] = useState('suggestions');
     const [viewMode, setViewMode] = useState('cards'); // 'cards' (visual) or 'table' (streamlined)
-    const [suggestions, setSuggestions] = useState([]);
-    const [settings, setSettings] = useState([]);
+    const [suggestionList, setSuggestionList] = useState(null);
+    const suggestions = suggestionList?.warehouseId === selectedWarehouseId ? suggestionList.items : [];
+    const [settingList, setSettingList] = useState(null);
+    const settings = settingList?.warehouseId === selectedWarehouseId ? settingList.items : [];
     const [loading, setLoading] = useState(false);
     const [alertMessage, setAlertMessage] = useState(null);
 
@@ -86,10 +91,12 @@ export const ReplenishmentPage = () => {
 
     // Listen for custom event from Command Palette
     useEffect(() => {
-        const handleOpenThreshold = () => openSettingModal(null);
+        const handleOpenThreshold = () => {
+            if (isSupervisorOrManager) openSettingModal(null);
+        };
         window.addEventListener('open-configure-threshold', handleOpenThreshold);
         return () => window.removeEventListener('open-configure-threshold', handleOpenThreshold);
-    }, [products]);
+    }, [products, isSupervisorOrManager]);
 
     // Load Initial Data
     useEffect(() => {
@@ -126,10 +133,10 @@ export const ReplenishmentPage = () => {
         try {
             if (activeTab === 'suggestions') {
                 const data = await replenishmentService.getSuggestions(selectedWarehouseId, onlyBelowReorder);
-                setSuggestions(data || []);
+                setSuggestionList({ warehouseId: selectedWarehouseId, items: data || [] });
             } else {
                 const data = await replenishmentService.getSettings(selectedWarehouseId);
-                setSettings(data || []);
+                setSettingList({ warehouseId: selectedWarehouseId, items: data || [] });
             }
         } catch (err) {
             console.error('Failed to load tab data:', err);
@@ -331,7 +338,12 @@ export const ReplenishmentPage = () => {
                     </div>
                     <select
                         value={selectedWarehouseId}
-                        onChange={(e) => setSelectedWarehouseId(e.target.value)}
+                        onChange={(e) => {
+                            setShowPoModal(false);
+                            setShowSettingModal(false);
+                            setSelectedSuggestion(null);
+                            setSelectedWarehouseId(e.target.value);
+                        }}
                         className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-3 pr-8 text-sm font-bold text-slate-900 shadow-2xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
                     >
                         {warehouses.map((w) => (
@@ -507,11 +519,11 @@ export const ReplenishmentPage = () => {
                             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 mb-4 shadow-inner">
                                 <CheckCircle2 className="h-9 w-9" />
                             </div>
-                            <h3 className="text-lg font-black text-slate-900">All Stock Levels Optimal</h3>
+                            <h3 className="text-lg font-black text-slate-900">{settings.some(setting => setting.isActive) ? 'No replenishment suggestions' : 'No active thresholds configured'}</h3>
                             <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
                                 {searchQuery
                                     ? 'No items match your filter criteria.'
-                                    : 'All products in this warehouse exceed their reorder thresholds. No replenishment orders are needed right now.'}
+                                    : 'Suggestions cover products with active warehouse thresholds. Review those settings to check which products are included.'}
                             </p>
                             {isSupervisorOrManager && (
                                 <div className="mt-5">
@@ -876,7 +888,7 @@ export const ReplenishmentPage = () => {
             )}
 
             {/* MODAL 1: Purchase Requisition Voucher ("Create Draft PO") */}
-            {showPoModal && selectedSuggestion && (
+            {isSupervisorOrManager && showPoModal && selectedSuggestion && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
                     <div className="w-full max-w-xl rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
                         {/* Voucher Header */}
@@ -1084,7 +1096,7 @@ export const ReplenishmentPage = () => {
             )}
 
             {/* MODAL 2: Configure Threshold Setting */}
-            {showSettingModal && (
+            {isSupervisorOrManager && showSettingModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
                     <div className="w-full max-w-md rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
                         <div className="border-b border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between">

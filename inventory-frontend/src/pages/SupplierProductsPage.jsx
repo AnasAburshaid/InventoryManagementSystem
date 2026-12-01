@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect } from 'react';
 import supplierProductService from '../services/supplierProductService';
 import supplierService from '../services/supplierService';
@@ -31,6 +32,7 @@ import {
 } from 'lucide-react';
 
 export const SupplierProductsPage = () => {
+    const { permissions } = useAuth();
     const [links, setLinks] = useState([]);
     const [suppliers, setSuppliers] = useState([]);
     const [products, setProducts] = useState([]);
@@ -318,7 +320,7 @@ export const SupplierProductsPage = () => {
                         <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                         <span>Refresh</span>
                     </button>
-                    <button
+                    {permissions.isAdmin && (<button
                         onClick={() => {
                             setIsCreateOpen(true);
                             setCreateError('');
@@ -328,7 +330,7 @@ export const SupplierProductsPage = () => {
                     >
                         <Plus className="h-4 w-4" />
                         <span>Link Product to Supplier</span>
-                    </button>
+                    </button>)}
                 </div>
             </div>
 
@@ -564,7 +566,7 @@ export const SupplierProductsPage = () => {
                                                     <Star className="h-3 w-3 fill-amber-500" />
                                                     Preferred
                                                 </span>
-                                            ) : (
+                                            ) : permissions.isAdmin && (
                                                 <button
                                                     type="button"
                                                     onClick={() => handleQuickSetPreferred(link.id)}
@@ -578,14 +580,14 @@ export const SupplierProductsPage = () => {
                                         </td>
                                         <td className="px-5 py-4 text-right">
                                             <div className="inline-flex items-center gap-1.5">
-                                                <button
+                                                {permissions.isAdmin && (<button
                                                     onClick={() => openEditModal(link)}
                                                     className="rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-blue-600"
                                                     title="Edit"
                                                 >
                                                     <Edit2 className="h-4 w-4" />
-                                                </button>
-                                                <button
+                                                </button>)}
+                                                {permissions.isAdmin && (<button
                                                     onClick={() => {
                                                         setDeletingLink(link);
                                                         setDeleteError('');
@@ -594,7 +596,7 @@ export const SupplierProductsPage = () => {
                                                     title="Delete"
                                                 >
                                                     <Trash2 className="h-4 w-4" />
-                                                </button>
+                                                </button>)}
                                             </div>
                                         </td>
                                     </tr>
@@ -642,7 +644,7 @@ export const SupplierProductsPage = () => {
                                                     <Star className="h-3 w-3 fill-amber-500" />
                                                     Preferred
                                                 </span>
-                                            ) : (
+                                            ) : permissions.isAdmin && (
                                                 <button
                                                     type="button"
                                                     onClick={() => handleQuickSetPreferred(link.id)}
@@ -675,14 +677,14 @@ export const SupplierProductsPage = () => {
                                                 {link.supplierProductCode || 'No code'}
                                             </span>
                                             <div className="flex items-center gap-1">
-                                                <button
+                                                {permissions.isAdmin && (<button
                                                     onClick={() => openEditModal(link)}
                                                     className="rounded p-1 text-slate-400 hover:text-blue-600 hover:bg-white transition"
                                                     title="Edit"
                                                 >
                                                     <Edit2 className="h-3.5 w-3.5" />
-                                                </button>
-                                                <button
+                                                </button>)}
+                                                {permissions.isAdmin && (<button
                                                     onClick={() => {
                                                         setDeletingLink(link);
                                                         setDeleteError('');
@@ -691,7 +693,7 @@ export const SupplierProductsPage = () => {
                                                     title="Delete"
                                                 >
                                                     <Trash2 className="h-3.5 w-3.5" />
-                                                </button>
+                                                </button>)}
                                             </div>
                                         </div>
                                     </div>
@@ -755,7 +757,7 @@ export const SupplierProductsPage = () => {
             )}
 
             {/* Create Modal */}
-            {isCreateOpen && (
+            {permissions.isAdmin && isCreateOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
                     <div className="relative w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
@@ -919,7 +921,7 @@ export const SupplierProductsPage = () => {
             )}
 
             {/* Edit Modal */}
-            {editingLink && (
+            {permissions.isAdmin && editingLink && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
                     <div className="relative w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
@@ -1030,7 +1032,7 @@ export const SupplierProductsPage = () => {
             )}
 
             {/* Delete Confirmation Modal */}
-            {deletingLink && (
+            {permissions.isAdmin && deletingLink && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
                     <div className="relative w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
                         <h2 className="text-lg font-semibold text-slate-900">Delete Supplier Product Link</h2>

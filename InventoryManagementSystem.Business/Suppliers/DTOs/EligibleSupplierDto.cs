@@ -12,8 +12,8 @@ public class EligibleSupplierDto
     public decimal? LastPurchasePrice { get; set; }
     public int? LeadTimeDays { get; set; }
     public bool IsPreferred { get; set; }
-    public decimal OnHandQuantity { get; set; }
-    public decimal ReservedQuantity { get; set; }
-    public decimal AvailableToPromiseQuantity { get; set; }
-    public decimal AvailableToPromise => AvailableToPromiseQuantity;
+    public decimal? OnHandQuantity { get; set; }
+    public decimal? ReservedQuantity { get; set; }
+    public decimal? AvailableToPromiseQuantity { get; set; }
+    public decimal? AvailableToPromise => AvailableToPromiseQuantity;
 }

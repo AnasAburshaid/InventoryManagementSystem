@@ -7,7 +7,7 @@ namespace InventoryManagementSystem.Business.SalesOrders.Services;
 
 public interface ISalesOrderService
 {
-    Task<IReadOnlyCollection<SalesOrderResponse>> GetAllAsync(
+    Task<IReadOnlyCollection<SalesOrderResponse>?> GetAllAsync(
         Guid? warehouseId = null,
         Guid? customerId = null,
         string? status = null,

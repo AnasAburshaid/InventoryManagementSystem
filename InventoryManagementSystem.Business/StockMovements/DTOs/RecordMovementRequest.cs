@@ -13,4 +13,5 @@ public class RecordMovementRequest
     public Guid? SupplierId { get; set; }
     public string? ReferenceType { get; set; }
     public string? ReferenceId { get; set; }
+    public decimal? UnitPrice { get; set; }
 }

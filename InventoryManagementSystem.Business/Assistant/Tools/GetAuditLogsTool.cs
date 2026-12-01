@@ -1,5 +1,6 @@
 using System.Text.Json;
 using InventoryManagementSystem.Business.Assistant.Security;
+using InventoryManagementSystem.DataAccess.Enums;
 using InventoryManagementSystem.DataAccess.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,18 +38,15 @@ public class GetAuditLogsTool : IAssistantTool
 
         var query = _context.AuditLogs.AsNoTracking().AsQueryable();
 
-        // Enforce warehouse scope if user is not global Admin
-        if (!securityContext.IsAdmin)
+        var isAdmin = AssistantWarehouseScope.IsAdmin(securityContext);
+        if (!isAdmin)
         {
-            if (securityContext.AssignedWarehouseIds.Count == 0)
-            {
-                return "[AUTHORIZATION NOTICE]: You have no active warehouse assignments to view audit records.";
-            }
+            var allowed = AssistantWarehouseScope.Warehouses(_context, securityContext, WarehouseAssignmentRole.Supervisor)
+                .Select(warehouse => warehouse.Id);
+            if (!await allowed.AnyAsync(ct))
+                return AssistantWarehouseScope.NoWarehouseAssignments;
 
-            // Show logs tied to user's warehouses or performed by the user
-            query = query.Where(log =>
-                (log.WarehouseId.HasValue && securityContext.AssignedWarehouseIds.Contains(log.WarehouseId.Value)) ||
-                log.UserId == securityContext.UserId);
+            query = query.Where(log => log.WarehouseId.HasValue && allowed.Contains(log.WarehouseId.Value));
         }
 
         if (!string.IsNullOrWhiteSpace(actionInput))
@@ -74,7 +72,8 @@ public class GetAuditLogsTool : IAssistantTool
                 Entity = log.EntityName,
                 EntityId = log.EntityId,
                 WarehouseId = log.WarehouseId,
-                Details = log.Details
+                // Raw details can contain counterparty warehouse IDs and free text.
+                Details = isAdmin ? log.Details : null
             })
             .ToListAsync(ct);
 

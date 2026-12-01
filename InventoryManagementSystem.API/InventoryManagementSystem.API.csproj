@@ -17,6 +17,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="InventoryManagementSystem.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\InventoryManagementSystem.Business\InventoryManagementSystem.Business.csproj" />
     <ProjectReference Include="..\InventoryManagementSystem.DataAccess\InventoryManagementSystem.DataAccess.csproj" />
   </ItemGroup>

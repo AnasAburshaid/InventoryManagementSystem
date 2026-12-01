@@ -12,7 +12,7 @@ namespace InventoryManagementSystem.API.Controllers;
 
 [ApiController]
 [Route("api/suppliers/{supplierId:guid}/stock")]
-[Authorize]
+[Authorize(Roles = "Admin")]
 public class SupplierStockController : ControllerBase
 {
     private readonly ISupplierStockService _stockService;

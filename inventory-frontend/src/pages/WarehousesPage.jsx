@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import warehouseService from '../services/warehouseService';
@@ -16,7 +17,9 @@ import {
 } from 'lucide-react';
 
 export const WarehousesPage = () => {
-    const [warehouses, setWarehouses] = useState([]);
+    const { permissions } = useAuth();
+    const [availableWarehouses, setWarehouses] = useState([]);
+    const warehouses = permissions.filterWarehouses(availableWarehouses);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [search, setSearch] = useState('');
@@ -100,7 +103,7 @@ export const WarehousesPage = () => {
                         <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-blue-600' : ''}`} />
                         <span>Refresh</span>
                     </button>
-                    <button
+                    {permissions.isAdmin && (<button
                         onClick={() => {
                             setModalError('');
                             setModalSuccess('');
@@ -110,7 +113,7 @@ export const WarehousesPage = () => {
                     >
                         <Plus className="h-4 w-4" />
                         <span>New Warehouse</span>
-                    </button>
+                    </button>)}
                 </div>
             </div>
 
@@ -147,7 +150,7 @@ export const WarehousesPage = () => {
                     <p className="mt-1 text-xs text-slate-500">
                         {search ? 'Try modifying your search filter.' : 'Get started by creating your first warehouse facility.'}
                     </p>
-                    {!search && (
+                    {!search && permissions.isAdmin && (
                         <button
                             onClick={() => setIsModalOpen(true)}
                             className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500"
@@ -219,7 +222,7 @@ export const WarehousesPage = () => {
             )}
 
             {/* Create Warehouse Modal */}
-            {isModalOpen && (
+            {permissions.isAdmin && isModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
                     <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-4">

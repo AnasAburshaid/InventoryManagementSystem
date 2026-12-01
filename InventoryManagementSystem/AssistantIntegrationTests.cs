@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -330,6 +331,7 @@ public class AssistantIntegrationTests : IClassFixture<AssistantTestWebApplicati
             var toolMessage = req.Messages.Find(m => m.Role == "tool" && m.ToolCallId == "call-b");
             Assert.NotNull(toolMessage);
             Assert.Contains("[AUTHORIZATION DENIED]", toolMessage.Content);
+            Assert.DoesNotContain("Warehouse Beta", toolMessage.Content);
 
             return Task.FromResult(new OpenRouterChatResponse
             {
@@ -340,7 +342,7 @@ public class AssistantIntegrationTests : IClassFixture<AssistantTestWebApplicati
                         Message = new OpenRouterMessage
                         {
                             Role = "assistant",
-                            Content = "You are not authorized to view stock for Warehouse Beta."
+                            Content = "No matching authorized warehouse was found."
                         }
                     }
                 }
@@ -355,7 +357,143 @@ public class AssistantIntegrationTests : IClassFixture<AssistantTestWebApplicati
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var result = await response.Content.ReadFromJsonAsync<AssistantChatResponse>(JsonOptions);
         Assert.NotNull(result);
-        Assert.Contains("not authorized", result.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("No matching authorized warehouse", result.Reply, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task WarehouseTools_UseTheMinimumAssignmentRoleForEachRead()
+    {
+        var env = await SeedEnvironmentAsync();
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+        var tools = scope.ServiceProvider.GetRequiredService<IAssistantToolRegistry>();
+        var security = new AssistantSecurityContext
+        {
+            Principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, env.EmployeeUserId)], "Test")),
+            UserId = env.EmployeeUserId
+        };
+
+        var inventory = await tools.ExecuteToolAsync("get_warehouse_inventory", "{}", security);
+        Assert.Contains("Smart Sensor Widget", inventory);
+        Assert.Contains("[AUTHORIZATION NOTICE]", await tools.ExecuteToolAsync("get_stock_movements", "{}", security));
+        Assert.Contains("[AUTHORIZATION NOTICE]", await tools.ExecuteToolAsync("get_audit_logs", "{}", security));
+
+        var assignment = await db.WarehouseAssignments.SingleAsync(a => a.UserId == env.EmployeeUserId);
+        assignment.Role = WarehouseAssignmentRole.Supervisor;
+        db.AuditLogs.AddRange(
+            new AuditLog
+            {
+                Id = Guid.NewGuid(), WarehouseId = env.WarehouseAId, UserId = "test-admin-id",
+                Action = "AssistantAuditTest", EntityName = "StockMovement", CreatedAt = DateTime.UtcNow,
+                Details = JsonSerializer.Serialize(new { DestinationWarehouseId = env.WarehouseBId })
+            },
+            new AuditLog
+            {
+                Id = Guid.NewGuid(), WarehouseId = env.WarehouseBId, UserId = env.EmployeeUserId,
+                Action = "AssistantAuditTest", EntityName = "StockMovement", CreatedAt = DateTime.UtcNow
+            });
+        await db.SaveChangesAsync();
+
+        var movements = await tools.ExecuteToolAsync("get_stock_movements", "{}", security);
+        Assert.Contains("Smart Sensor Widget", movements);
+        Assert.DoesNotContain("Warehouse Beta", movements);
+        var audit = await tools.ExecuteToolAsync("get_audit_logs", "{\"action\":\"AssistantAuditTest\"}", security);
+        using var json = JsonDocument.Parse(audit);
+        var record = Assert.Single(json.RootElement.GetProperty("AuditRecords").EnumerateArray());
+        Assert.Equal(env.WarehouseAId, record.GetProperty("WarehouseId").GetGuid());
+        Assert.Equal(JsonValueKind.Null, record.GetProperty("Details").ValueKind);
+
+        assignment.IsActive = false;
+        await db.SaveChangesAsync();
+        Assert.Contains("[AUTHORIZATION NOTICE]", await tools.ExecuteToolAsync("get_warehouse_inventory", "{}", security));
+    }
+
+    [Fact]
+    public async Task InventoryWarehouseLookupMatchesOnlyAuthorizedActiveWarehouses()
+    {
+        var env = await SeedEnvironmentAsync();
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+        var tools = scope.ServiceProvider.GetRequiredService<IAssistantToolRegistry>();
+        var security = new AssistantSecurityContext
+        {
+            Principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, env.EmployeeUserId)], "Test"))
+        };
+
+        Task<string> LookupAsync(string warehouse) => tools.ExecuteToolAsync("get_warehouse_inventory",
+            JsonSerializer.Serialize(new { warehouse_name_or_id = warehouse }), security);
+
+        var inventory = await LookupAsync("Warehouse");
+        Assert.Contains("Warehouse Alpha", inventory);
+        Assert.DoesNotContain("Warehouse Beta", inventory);
+
+        var unresolved = await LookupAsync(Guid.NewGuid().ToString());
+        Assert.Equal(unresolved, await LookupAsync(env.WarehouseBId.ToString()));
+        Assert.Equal(unresolved, await LookupAsync("Warehouse Beta"));
+
+        var otherWarehouse = await db.Warehouses.SingleAsync(warehouse => warehouse.Id == env.WarehouseBId);
+        db.WarehouseAssignments.Add(new WarehouseAssignment
+        {
+            Id = Guid.NewGuid(), WarehouseId = env.WarehouseBId, UserId = env.EmployeeUserId,
+            Role = WarehouseAssignmentRole.Employee, IsActive = true
+        });
+        await db.SaveChangesAsync();
+
+        Assert.Contains("More than one authorized warehouse", await LookupAsync("Warehouse"));
+        Assert.Contains("Warehouse Beta", await LookupAsync(otherWarehouse.Code));
+
+        otherWarehouse.IsActive = false;
+        await db.SaveChangesAsync();
+        Assert.Equal(unresolved, await LookupAsync(otherWarehouse.Code));
+    }
+
+    [Fact]
+    public async Task TransferMovementReferencesRequireSupervisorAccessToTheLinkedWarehouse()
+    {
+        var env = await SeedEnvironmentAsync();
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+        var tools = scope.ServiceProvider.GetRequiredService<IAssistantToolRegistry>();
+        var security = new AssistantSecurityContext
+        {
+            Principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, env.EmployeeUserId)], "Test"))
+        };
+
+        var primaryAssignment = await db.WarehouseAssignments.SingleAsync(a => a.UserId == env.EmployeeUserId);
+        primaryAssignment.Role = WarehouseAssignmentRole.Supervisor;
+        var linkedAssignment = new WarehouseAssignment
+        {
+            Id = Guid.NewGuid(), WarehouseId = env.WarehouseBId, UserId = env.EmployeeUserId,
+            Role = WarehouseAssignmentRole.Employee, IsActive = true
+        };
+        db.WarehouseAssignments.Add(linkedAssignment);
+        var incomingId = Guid.NewGuid();
+        db.StockMovements.AddRange(
+            new StockMovement
+            {
+                Id = incomingId, WarehouseId = env.WarehouseBId, ProductId = env.ProductId,
+                Type = StockMovementType.TransferIn, Quantity = 3, CreatedByUserId = "test-admin-id", CreatedAt = DateTime.UtcNow
+            },
+            new StockMovement
+            {
+                Id = Guid.NewGuid(), WarehouseId = env.WarehouseAId, ProductId = env.ProductId,
+                Type = StockMovementType.TransferOut, Quantity = 3, CreatedByUserId = "test-admin-id", CreatedAt = DateTime.UtcNow,
+                LinkedMovementId = incomingId, ReferenceId = "Transfer reference", ReferenceType = "Transfer"
+            });
+        await db.SaveChangesAsync();
+
+        async Task<JsonElement> ReadReferenceAsync()
+        {
+            var result = await tools.ExecuteToolAsync("get_stock_movements", "{\"movement_type\":\"TransferOut\"}", security);
+            using var json = JsonDocument.Parse(result);
+            var row = Assert.Single(json.RootElement.GetProperty("Movements").EnumerateArray());
+            return row.GetProperty("Reference").Clone();
+        }
+
+        Assert.Equal(JsonValueKind.Null, (await ReadReferenceAsync()).ValueKind);
+        linkedAssignment.Role = WarehouseAssignmentRole.Supervisor;
+        await db.SaveChangesAsync();
+        Assert.Equal("Transfer reference", (await ReadReferenceAsync()).GetString());
     }
 
     [Fact]

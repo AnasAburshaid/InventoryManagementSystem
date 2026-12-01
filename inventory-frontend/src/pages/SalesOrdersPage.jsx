@@ -1,8 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext';
+import React, { useState, useEffect, useRef } from 'react';
 import salesOrderService from '../services/salesOrderService';
 import customerService from '../services/customerService';
 import warehouseService from '../services/warehouseService';
 import productService from '../services/productService';
+import OrderCreateWorkbench from '../components/orders/OrderCreateWorkbench';
+import SearchableProductSelect from '../components/orders/SearchableProductSelect';
 import {
     getTodayLocalDateString,
     formatDateOnly,
@@ -40,16 +43,20 @@ import {
 
 const STATUS_BADGES = {
     Draft: { label: 'Draft', bg: 'bg-slate-100 text-slate-700 border-slate-200' },
-    Confirmed: { label: 'Confirmed', bg: 'bg-blue-50 text-blue-700 border-blue-200' },
+    Confirmed: { label: 'Ordered', bg: 'bg-blue-50 text-blue-700 border-blue-200' },
     PartiallyFulfilled: { label: 'Partially Fulfilled', bg: 'bg-amber-50 text-amber-700 border-amber-200' },
     Fulfilled: { label: 'Fulfilled', bg: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
     Cancelled: { label: 'Cancelled', bg: 'bg-red-50 text-red-700 border-red-200' }
 };
 
 export const SalesOrdersPage = () => {
-    const [orders, setOrders] = useState([]);
+    const { permissions } = useAuth();
+    const [orderRows, setOrders] = useState([]);
+    const orders = orderRows.filter(order => permissions.canWarehouse(order.warehouseId));
     const [customers, setCustomers] = useState([]);
-    const [warehouses, setWarehouses] = useState([]);
+    const [availableWarehouses, setWarehouses] = useState([]);
+    const warehouses = permissions.filterWarehouses(availableWarehouses);
+    const writableWarehouses = permissions.filterWarehouses(warehouses, 'Supervisor').filter(warehouse => warehouse.isActive);
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -58,7 +65,11 @@ export const SalesOrdersPage = () => {
     // Filter states
     const [statusFilter, setStatusFilter] = useState('');
     const [customerFilter, setCustomerFilter] = useState('');
-    const [warehouseFilter, setWarehouseFilter] = useState('');
+    const [warehouseChoice, setWarehouseFilter] = useState('');
+    const warehouseFilter = permissions.canWarehouse(warehouseChoice) ? warehouseChoice : '';
+    const canCreateOrder = warehouseFilter
+        ? writableWarehouses.some(warehouse => warehouse.id === warehouseFilter)
+        : writableWarehouses.length > 0;
     const [fromDateFilter, setFromDateFilter] = useState('');
     const [toDateFilter, setToDateFilter] = useState('');
 
@@ -81,6 +92,7 @@ export const SalesOrdersPage = () => {
 
     // Detail Drawer / Modal state
     const [selectedOrder, setSelectedOrder] = useState(null);
+    const canWriteOrder = permissions.canWarehouse(selectedOrder?.warehouseId, 'Supervisor');
     const [detailLoading, setDetailLoading] = useState(false);
     const [detailError, setDetailError] = useState('');
     const [detailSuccess, setDetailSuccess] = useState('');
@@ -141,11 +153,17 @@ export const SalesOrdersPage = () => {
         }
     };
 
+    const didMountRef = useRef(false);
+
     useEffect(() => {
         fetchInitialData();
     }, []);
 
     useEffect(() => {
+        if (!didMountRef.current) {
+            didMountRef.current = true;
+            return;
+        }
         fetchOrdersOnly();
         setCurrentPage(1);
     }, [statusFilter, customerFilter, warehouseFilter, fromDateFilter, toDateFilter]);
@@ -168,38 +186,13 @@ export const SalesOrdersPage = () => {
         }
     };
 
-    // Create Line Handlers
-    const handleAddCreateLine = () => {
-        setCreateLines([...createLines, { productId: '', quantityOrdered: 1, unitPrice: 0 }]);
-    };
-
-    const handleRemoveCreateLine = (index) => {
-        if (createLines.length === 1) return;
-        setCreateLines(createLines.filter((_, i) => i !== index));
-    };
-
-    const handleCreateLineChange = (index, field, value) => {
-        const nextLines = [...createLines];
-        nextLines[index] = { ...nextLines[index], [field]: value };
-
-        // When product changes, auto-fill standard selling price
-        if (field === 'productId') {
-            const selectedProduct = products.find((p) => p.id === value);
-            if (selectedProduct && selectedProduct.sellingPrice !== undefined) {
-                nextLines[index].unitPrice = selectedProduct.sellingPrice;
-            }
-        }
-
-        setCreateLines(nextLines);
-    };
-
     const handleCreateOrder = async (e) => {
         e.preventDefault();
         setCreateSubmitting(true);
         setCreateError('');
         setCreateSuccess('');
 
-        if (!createCustomerId || !createWarehouseId) {
+        if (!createCustomerId || !permissions.canWarehouse(createWarehouseId, 'Supervisor')) {
             setCreateError('Please select both a customer and a fulfillment warehouse.');
             setCreateSubmitting(false);
             return;
@@ -406,9 +399,9 @@ export const SalesOrdersPage = () => {
     // Metrics summary
     const totalOrdersCount = orders.length;
     const draftsCount = orders.filter((o) => o.status === 'Draft').length;
-    const readyForFulfillmentCount = orders.filter(
-        (o) => o.status === 'Confirmed' || o.status === 'PartiallyFulfilled'
-    ).length;
+    const confirmedCount = orders.filter((o) => o.status === 'Confirmed').length;
+    const partiallyFulfilledCount = orders.filter((o) => o.status === 'PartiallyFulfilled').length;
+    const readyForFulfillmentCount = confirmedCount + partiallyFulfilledCount;
     const completedCount = orders.filter((o) => o.status === 'Fulfilled').length;
     const cancelledCount = orders.filter((o) => o.status === 'Cancelled').length;
     const totalSales = orders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
@@ -439,7 +432,7 @@ export const SalesOrdersPage = () => {
                         <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                         <span>Refresh</span>
                     </button>
-                    <button
+                    {canCreateOrder && (<button
                         onClick={() => {
                             setIsCreateOpen(true);
                             setCreateError('');
@@ -449,7 +442,7 @@ export const SalesOrdersPage = () => {
                     >
                         <Plus className="h-4 w-4" />
                         <span>Create Sales Order</span>
-                    </button>
+                    </button>)}
                 </div>
             </div>
 
@@ -524,9 +517,10 @@ export const SalesOrdersPage = () => {
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
                 {[
                     { key: '', label: 'All Orders', count: totalOrdersCount },
-                    { key: 'Draft', label: 'Drafts', count: draftsCount },
-                    { key: 'Confirmed', label: 'Ready to Fulfill', count: readyForFulfillmentCount },
-                    { key: 'Fulfilled', label: 'Completed', count: completedCount },
+                    { key: 'Draft', label: 'Draft', count: draftsCount },
+                    { key: 'Confirmed', label: 'Ordered', count: confirmedCount },
+                    { key: 'PartiallyFulfilled', label: 'Partially Fulfilled', count: partiallyFulfilledCount },
+                    { key: 'Fulfilled', label: 'Fulfilled', count: completedCount },
                     { key: 'Cancelled', label: 'Cancelled', count: cancelledCount }
                 ].map((tab) => {
                     const isActive = statusFilter === tab.key;
@@ -576,7 +570,7 @@ export const SalesOrdersPage = () => {
                     >
                         <option value="">All Statuses</option>
                         <option value="Draft">Draft</option>
-                        <option value="Confirmed">Confirmed</option>
+                        <option value="Confirmed">Ordered</option>
                         <option value="PartiallyFulfilled">Partially Fulfilled</option>
                         <option value="Fulfilled">Fulfilled</option>
                         <option value="Cancelled">Cancelled</option>
@@ -838,238 +832,34 @@ export const SalesOrdersPage = () => {
             </div>
 
             {/* Create Sales Order Modal */}
-            {isCreateOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm overflow-y-auto">
-                    <div className="relative w-full max-w-3xl rounded-xl bg-white p-6 shadow-2xl my-8">
-                        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                            <div>
-                                <h2 className="text-lg font-semibold text-slate-900">Create Sales Order</h2>
-                                <p className="text-xs text-slate-500 mt-0.5">
-                                    Initial order is created in Draft status. Physical inventory is only decremented when items are fulfilled.
-                                </p>
-                            </div>
-                            <button
-                                onClick={() => setIsCreateOpen(false)}
-                                className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-                            >
-                                <X className="h-5 w-5" />
-                            </button>
-                        </div>
-
-                        {createError && (
-                            <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 flex items-center gap-2">
-                                <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
-                                <span>{createError}</span>
-                            </div>
-                        )}
-                        {createSuccess && (
-                            <div className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700 flex items-center gap-2">
-                                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                                <span>{createSuccess}</span>
-                            </div>
-                        )}
-
-                        <form onSubmit={handleCreateOrder} className="mt-4 space-y-4">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                                        Customer <span className="text-red-500">*</span>
-                                    </label>
-                                    <select
-                                        required
-                                        value={createCustomerId}
-                                        onChange={(e) => setCreateCustomerId(e.target.value)}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
-                                    >
-                                        <option value="">Select Customer</option>
-                                        {customers.map((c) => (
-                                            <option key={c.id} value={c.id}>
-                                                {c.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                                        Fulfillment Warehouse <span className="text-red-500">*</span>
-                                    </label>
-                                    <select
-                                        required
-                                        value={createWarehouseId}
-                                        onChange={(e) => setCreateWarehouseId(e.target.value)}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
-                                    >
-                                        <option value="">Select Warehouse</option>
-                                        {warehouses.map((w) => (
-                                            <option key={w.id} value={w.id}>
-                                                {w.name} ({w.code})
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                                        Order Date
-                                    </label>
-                                    <input
-                                        type="date"
-                                        value={createOrderDate}
-                                        onChange={(e) => setCreateOrderDate(e.target.value)}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                                        Notes / Order Reference
-                                    </label>
-                                    <input
-                                        type="text"
-                                        placeholder="Customer reference or delivery notes..."
-                                        value={createNotes}
-                                        onChange={(e) => setCreateNotes(e.target.value)}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
-                                    />
-                                </div>
-                            </div>
-
-                            {/* Line Items Editor */}
-                            <div className="pt-2">
-                                <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
-                                    <h3 className="text-sm font-semibold text-slate-900">
-                                        Order Line Items ({createLines.length})
-                                    </h3>
-                                    <button
-                                        type="button"
-                                        onClick={handleAddCreateLine}
-                                        className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
-                                    >
-                                        <Plus className="h-3.5 w-3.5" />
-                                        <span>Add Line</span>
-                                    </button>
-                                </div>
-
-                                <div className="space-y-3">
-                                    {createLines.map((line, index) => {
-                                        const lineTotal =
-                                            (parseFloat(line.quantityOrdered) || 0) * (parseFloat(line.unitPrice) || 0);
-                                        return (
-                                            <div
-                                                key={index}
-                                                className="flex flex-col sm:flex-row items-start sm:items-center gap-3 rounded-lg border border-slate-200 p-3 bg-slate-50/50"
-                                            >
-                                                <span className="text-xs font-mono font-bold text-slate-400 w-6">
-                                                    #{index + 1}
-                                                </span>
-                                                <div className="flex-1 w-full">
-                                                    <select
-                                                        required
-                                                        value={line.productId}
-                                                        onChange={(e) =>
-                                                            handleCreateLineChange(index, 'productId', e.target.value)
-                                                        }
-                                                        className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none bg-white"
-                                                    >
-                                                        <option value="">Select Product</option>
-                                                        {products.map((p) => (
-                                                            <option key={p.id} value={p.id}>
-                                                                {p.name} ({p.sku}) — Standard Price: ${Number(p.sellingPrice || 0).toFixed(2)}
-                                                            </option>
-                                                        ))}
-                                                    </select>
-                                                </div>
-                                                <div className="w-full sm:w-28">
-                                                    <input
-                                                        type="number"
-                                                        min="1"
-                                                        step="1"
-                                                        required
-                                                        placeholder="Quantity"
-                                                        value={line.quantityOrdered}
-                                                        onChange={(e) => {
-                                                            const val = e.target.value;
-                                                            if (val === '') {
-                                                                handleCreateLineChange(index, 'quantityOrdered', '');
-                                                            } else {
-                                                                const intVal = parseInt(val, 10);
-                                                                handleCreateLineChange(index, 'quantityOrdered', isNaN(intVal) ? '' : Math.max(1, intVal));
-                                                            }
-                                                        }}
-                                                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none bg-white font-mono"
-                                                    />
-                                                </div>
-                                                <div className="w-full sm:w-28">
-                                                    <input
-                                                        type="number"
-                                                        min="0"
-                                                        step="0.01"
-                                                        required
-                                                        placeholder="Unit Price ($)"
-                                                        value={line.unitPrice}
-                                                        onChange={(e) =>
-                                                            handleCreateLineChange(index, 'unitPrice', e.target.value)
-                                                        }
-                                                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none bg-white"
-                                                    />
-                                                </div>
-                                                <div className="w-full sm:w-28 text-right font-semibold text-xs text-slate-900">
-                                                    ${lineTotal.toFixed(2)}
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleRemoveCreateLine(index)}
-                                                    disabled={createLines.length === 1}
-                                                    className="p-1 text-slate-400 hover:text-red-600 disabled:opacity-30"
-                                                >
-                                                    <Trash2 className="h-4 w-4" />
-                                                </button>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-
-                                <div className="mt-4 flex justify-end gap-3 text-sm font-semibold text-slate-900 border-t border-slate-100 pt-3">
-                                    <span>Total Order Amount:</span>
-                                    <span className="text-blue-600 font-bold">
-                                        $
-                                        {createLines
-                                            .reduce(
-                                                (acc, l) =>
-                                                    acc +
-                                                    (parseFloat(l.quantityOrdered) || 0) * (parseFloat(l.unitPrice) || 0),
-                                                0
-                                            )
-                                            .toFixed(2)}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-                                <button
-                                    type="button"
-                                    onClick={() => setIsCreateOpen(false)}
-                                    className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={createSubmitting}
-                                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60"
-                                >
-                                    {createSubmitting ? 'Creating Order...' : 'Create Draft Sales Order'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
+            {/* ================= CREATE SALES ORDER WORKBENCH ================= */}
+            {canCreateOrder && (
+                <OrderCreateWorkbench
+                    mode="sales"
+                    isOpen={isCreateOpen}
+                    onClose={() => setIsCreateOpen(false)}
+                    partners={customers}
+                    partnerId={createCustomerId}
+                    onPartnerChange={setCreateCustomerId}
+                    warehouses={writableWarehouses}
+                    warehouseId={createWarehouseId}
+                    onWarehouseChange={setCreateWarehouseId}
+                    orderDate={createOrderDate}
+                    onOrderDateChange={setCreateOrderDate}
+                    notes={createNotes}
+                    onNotesChange={setCreateNotes}
+                    products={products}
+                    lines={createLines}
+                    onLinesChange={setCreateLines}
+                    onSubmit={handleCreateOrder}
+                    submitting={createSubmitting}
+                    error={createError}
+                    success={createSuccess}
+                />
             )}
 
             {/* ================= GORGEOUS COMMERCIAL ORDER & DISPATCH PACKING SLIP ================= */}
-            {selectedOrder && (
+            {selectedOrder && permissions.canWarehouse(selectedOrder.warehouseId) && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm overflow-y-auto">
                     <div className="relative w-full max-w-4xl rounded-3xl bg-white shadow-2xl my-6 border border-slate-200 flex flex-col overflow-hidden">
                         {/* Voucher Document Top Header */}
@@ -1110,10 +900,10 @@ export const SalesOrdersPage = () => {
                         <div className="border-b border-slate-200 bg-slate-50 px-6 py-3.5">
                             <div className="flex items-center justify-between max-w-2xl mx-auto">
                                 {[
-                                    { key: 'Draft', label: '1. Draft Staged' },
-                                    { key: 'Confirmed', label: '2. Confirmed Order' },
-                                    { key: 'PartiallyFulfilled', label: '3. Picking & Packing' },
-                                    { key: 'Fulfilled', label: '4. Dispatched' }
+                                    { key: 'Draft', label: '1. Draft' },
+                                    { key: 'Confirmed', label: '2. Ordered' },
+                                    { key: 'PartiallyFulfilled', label: '3. Partially Fulfilled' },
+                                    { key: 'Fulfilled', label: '4. Fulfilled' }
                                 ].map((step, idx) => {
                                     const isCurrent = selectedOrder.status === step.key;
                                     const isPast =
@@ -1239,7 +1029,7 @@ export const SalesOrdersPage = () => {
                                     <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">
                                         Order Items & Packing List ({selectedOrder.lines ? selectedOrder.lines.length : 0})
                                     </h3>
-                                    {selectedOrder.status === 'Draft' && !isAddingLine && (
+                                    {canWriteOrder && selectedOrder.status === 'Draft' && !isAddingLine && (
                                         <button
                                             onClick={() => setIsAddingLine(true)}
                                             className="inline-flex items-center gap-1 rounded-xl bg-violet-50 border border-violet-200 px-3 py-1.5 text-xs font-bold text-violet-700 hover:bg-violet-100 transition cursor-pointer"
@@ -1251,31 +1041,24 @@ export const SalesOrdersPage = () => {
                                 </div>
 
                                 {/* Add Line Form */}
-                                {isAddingLine && (
+                                {canWriteOrder && isAddingLine && (
                                     <form
                                         onSubmit={handleAddLineToOrder}
                                         className="rounded-2xl border border-violet-200 bg-violet-50/40 p-4 flex flex-wrap items-center gap-3"
                                     >
-                                        <div className="flex-1 min-w-[200px]">
-                                            <select
-                                                required
+                                        <div className="flex-1 min-w-[240px]">
+                                            <SearchableProductSelect
+                                                products={products}
                                                 value={newLineProductId}
-                                                onChange={(e) => {
-                                                    setNewLineProductId(e.target.value);
-                                                    const prod = products.find((prodItem) => prodItem.id === e.target.value);
+                                                onChange={(pid, prod) => {
+                                                    setNewLineProductId(pid);
                                                     if (prod && prod.sellingPrice !== undefined) {
                                                         setNewLineUnitPrice(prod.sellingPrice);
                                                     }
                                                 }}
-                                                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold bg-white"
-                                            >
-                                                <option value="">Select Product to Add</option>
-                                                {products.map((p) => (
-                                                    <option key={p.id} value={p.id}>
-                                                        {p.name} ({p.sku})
-                                                    </option>
-                                                ))}
-                                            </select>
+                                                priceField="sellingPrice"
+                                                accent="violet"
+                                            />
                                         </div>
                                         <div className="w-24">
                                             <input
@@ -1331,7 +1114,7 @@ export const SalesOrdersPage = () => {
                                                 <th className="px-3 py-3 text-center">Remaining</th>
                                                 <th className="px-4 py-3 text-right">Unit Price</th>
                                                 <th className="px-4 py-3 text-right">Line Total</th>
-                                                {selectedOrder.status === 'Draft' && (
+                                                {canWriteOrder && selectedOrder.status === 'Draft' && (
                                                     <th className="px-3 py-3 text-right">Action</th>
                                                 )}
                                             </tr>
@@ -1366,7 +1149,7 @@ export const SalesOrdersPage = () => {
                                                         <td className="px-4 py-3 text-right font-mono font-black text-slate-900">
                                                             ${Number(l.lineTotal).toFixed(2)}
                                                         </td>
-                                                        {selectedOrder.status === 'Draft' && (
+                                                        {canWriteOrder && selectedOrder.status === 'Draft' && (
                                                             <td className="px-3 py-3 text-right">
                                                                 <button
                                                                     onClick={() => handleDeleteLine(l.id)}
@@ -1396,7 +1179,7 @@ export const SalesOrdersPage = () => {
                         {/* Voucher Bottom Action Toolbar */}
                         <div className="border-t border-slate-200 bg-slate-50 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-2">
-                                {selectedOrder.status === 'Draft' && (
+                                {canWriteOrder && selectedOrder.status === 'Draft' && (
                                     <button
                                         onClick={() =>
                                             setConfirmAction({
@@ -1412,7 +1195,7 @@ export const SalesOrdersPage = () => {
                                     </button>
                                 )}
 
-                                {(selectedOrder.status === 'Draft' ||
+                                {canWriteOrder && (selectedOrder.status === 'Draft' ||
                                     (selectedOrder.status === 'Confirmed' && selectedOrder.totalFulfilledQuantity === 0)) && (
                                     <button
                                         onClick={() =>
@@ -1431,7 +1214,7 @@ export const SalesOrdersPage = () => {
                             </div>
 
                             <div className="flex items-center gap-2">
-                                {selectedOrder.status === 'Draft' && (
+                                {canWriteOrder && selectedOrder.status === 'Draft' && (
                                     <button
                                         onClick={() =>
                                             setConfirmAction({
@@ -1447,7 +1230,7 @@ export const SalesOrdersPage = () => {
                                     </button>
                                 )}
 
-                                {(selectedOrder.status === 'Confirmed' ||
+                                {canWriteOrder && (selectedOrder.status === 'Confirmed' ||
                                     selectedOrder.status === 'PartiallyFulfilled') && (
                                     <button
                                         onClick={openFulfillModal}
@@ -1464,7 +1247,7 @@ export const SalesOrdersPage = () => {
             )}
 
             {/* Fulfill Goods Modal */}
-            {isFulfillOpen && selectedOrder && (
+            {canWriteOrder && isFulfillOpen && selectedOrder && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm overflow-y-auto">
                     <div className="relative w-full max-w-2xl rounded-xl bg-white p-6 shadow-2xl">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1574,7 +1357,7 @@ export const SalesOrdersPage = () => {
             )}
 
             {/* Action Confirmation Modal (Confirm, Cancel, Delete) */}
-            {confirmAction && (
+            {confirmAction && canWriteOrder && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
                     <div className="relative w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
                         <h3 className="text-base font-bold text-slate-900 capitalize">

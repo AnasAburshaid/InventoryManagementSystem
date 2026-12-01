@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import supplierService from '../services/supplierService';
@@ -30,6 +31,7 @@ import {
 } from 'lucide-react';
 
 export const SupplierDetailPage = () => {
+    const { permissions } = useAuth();
     const { id } = useParams();
     const navigate = useNavigate();
 
@@ -213,10 +215,10 @@ export const SupplierDetailPage = () => {
     }, [id]);
 
     useEffect(() => {
-        if (activeTab === 'stock') {
+        if (permissions.isAdmin && activeTab === 'stock') {
             fetchStock();
         }
-    }, [activeTab, fetchStock]);
+    }, [activeTab, fetchStock, permissions.isAdmin]);
 
     // Load Analytics
     const fetchAnalytics = useCallback(async () => {
@@ -233,10 +235,10 @@ export const SupplierDetailPage = () => {
     }, [id]);
 
     useEffect(() => {
-        if (activeTab === 'analytics') {
+        if (permissions.isAdmin && activeTab === 'analytics') {
             fetchAnalytics();
         }
-    }, [activeTab, fetchAnalytics]);
+    }, [activeTab, fetchAnalytics, permissions.isAdmin]);
 
     // Load Eligible Products for this Supplier
     const fetchEligibleProducts = useCallback(async () => {
@@ -521,7 +523,7 @@ export const SupplierDetailPage = () => {
                     <span>Product Catalog</span>
                 </button>
 
-                <button
+                {permissions.isAdmin && (<button
                     onClick={() => setActiveTab('stock')}
                     className={`flex items-center gap-2 border-b-2 px-5 py-3 text-xs font-semibold transition ${
                         activeTab === 'stock'
@@ -531,9 +533,9 @@ export const SupplierDetailPage = () => {
                 >
                     <Package className="h-4 w-4" />
                     <span>Supplier Stock & Ledger</span>
-                </button>
+                </button>)}
 
-                <button
+                {permissions.isAdmin && (<button
                     onClick={() => setActiveTab('analytics')}
                     className={`flex items-center gap-2 border-b-2 px-5 py-3 text-xs font-semibold transition ${
                         activeTab === 'analytics'
@@ -543,11 +545,11 @@ export const SupplierDetailPage = () => {
                 >
                     <BarChart3 className="h-4 w-4" />
                     <span>Procurement Analytics</span>
-                </button>
+                </button>)}
             </div>
 
             {/* TAB 1: CAPABILITIES */}
-            {activeTab === 'capabilities' && (
+            {permissions.isAdmin && activeTab === 'capabilities' ? (
                 <div className="max-w-4xl space-y-6">
                     <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
                         <div>
@@ -840,6 +842,14 @@ export const SupplierDetailPage = () => {
                         </div>
                     </div>
                 </div>
+            ) : activeTab === 'capabilities' && (
+                <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-sm">
+                    <h3 className="text-base font-semibold">Supplier capabilities</h3>
+                    <dl className="grid gap-4 sm:grid-cols-2">
+                        <div><dt className="font-medium">Categories</dt><dd className="mt-1 text-slate-600 dark:text-slate-300">{canSupplyAllCategories ? 'All categories' : categories.filter(item => selectedCategoryIds.has(item.id)).map(item => item.name).join(', ') || 'No categories configured'}</dd></div>
+                        <div><dt className="font-medium">Brands</dt><dd className="mt-1 text-slate-600 dark:text-slate-300">{canSupplyAllBrands ? 'All brands' : brands.filter(item => selectedBrandIds.has(item.id)).map(item => item.name).join(', ') || 'No brands configured'}</dd></div>
+                    </dl>
+                </section>
             )}
 
             {/* TAB 2: PRODUCT CATALOG */}
@@ -874,13 +884,13 @@ export const SupplierDetailPage = () => {
                                 <span>Refresh</span>
                             </button>
 
-                            <button
+                            {permissions.isAdmin && (<button
                                 onClick={() => { setAddProdError(''); setIsAddProductModalOpen(true); }}
                                 className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500"
                             >
                                 <Plus className="h-3.5 w-3.5" />
                                 <span>Add Product to Catalog</span>
-                            </button>
+                            </button>)}
                         </div>
                     </div>
 
@@ -936,7 +946,7 @@ export const SupplierDetailPage = () => {
                                                             <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
                                                             <span>Preferred</span>
                                                         </span>
-                                                    ) : (
+                                                    ) : permissions.isAdmin && (
                                                         <button
                                                             type="button"
                                                             onClick={() => handleSetPreferred(sp.id)}
@@ -969,7 +979,7 @@ export const SupplierDetailPage = () => {
             )}
 
             {/* TAB 3: SUPPLIER STOCK & LEDGER */}
-            {activeTab === 'stock' && (
+            {permissions.isAdmin && activeTab === 'stock' && (
                 <div className="space-y-4">
                     {stockError && (
                         <div className="flex items-center gap-2.5 p-3.5 rounded-xl border border-rose-500/30 bg-rose-50 text-xs text-rose-700">
@@ -1082,7 +1092,7 @@ export const SupplierDetailPage = () => {
             )}
 
             {/* TAB 4: ANALYTICS */}
-            {activeTab === 'analytics' && (
+            {permissions.isAdmin && activeTab === 'analytics' && (
                 <div className="space-y-6">
                     {analyticsLoading || !analytics ? (
                         <div className="flex h-64 items-center justify-center bg-white rounded-xl border border-slate-200">
@@ -1137,7 +1147,7 @@ export const SupplierDetailPage = () => {
             )}
 
             {/* MODAL: RECORD REPLENISHMENT */}
-            {isReplenishModalOpen && (
+            {permissions.isAdmin && isReplenishModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
                     <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1291,7 +1301,7 @@ export const SupplierDetailPage = () => {
             )}
 
             {/* MODAL: ADD PRODUCT TO CATALOG */}
-            {isAddProductModalOpen && (
+            {permissions.isAdmin && isAddProductModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
                     <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1416,7 +1426,7 @@ export const SupplierDetailPage = () => {
             )}
 
             {/* MODAL: STOCK LEDGER AUDIT */}
-            {selectedStockProduct && (
+            {permissions.isAdmin && selectedStockProduct && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
                     <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">

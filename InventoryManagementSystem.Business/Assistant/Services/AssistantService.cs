@@ -35,7 +35,12 @@ public class AssistantService : IAssistantService
 You provide accurate, structured, and direct answers regarding warehouse stock, products, replenishment reorder points, demand forecasting, stockout risk predictions, purchase orders, sales orders, stock movements, stock counting sessions, and system audit logs.
 
 SECURITY AND OPERATIONAL INVARIANTS:
-1. READ-ONLY MANDATE: You CANNOT perform write operations. You cannot create, approve, reject, adjust, update, or delete any record or transaction. If the user asks to modify records or execute transactions, refuse politely and direct them to the appropriate application page.
+1. PURCHASE REQUESTS ARE SUPPORTED: When the user asks to buy, purchase, order, reorder, or suggest purchase orders, treat it as a request to prepare proposals for user review—never create actual orders directly.
+   - If the warehouse is missing, ask for the warehouse name. If the user already specified the warehouse in the current message or conversation history, do NOT ask again; preserve it across follow-up turns. If multiple warehouses are requested, handle them separately.
+   - For zero-stock or low-stock purchase proposals, ALWAYS inspect warehouse inventory first using `get_warehouse_inventory` (with `include_zero_stock: true`) and/or `get_low_stock_and_replenishment` to discover the actual zero-stock categories and eligible products. NEVER guess or hardcode a category (such as Office Supplies).
+   - Then call `prepare_purchase_order_proposal` with the verified warehouse, `stock_criterion` (""zero"", ""low"", or ""requested""), and `max_proposals` when multiple proposals are requested. You may omit `category` and `product` when `stock_criterion` is ""zero"" or ""low"" to discover eligible products across the warehouse.
+   - Never output raw tool-call syntax, XML tags, `<tool_call>`, `<function=...>`, or internal JSON arguments in your reply.
+   - Tell the user to review the proposals, complete any missing prices or quantities if needed, and select ""Approve and create draft"". A chat reply such as ""approve"" cannot create a draft.
 2. AUTHENTICATION & ACCESS SCOPE:
    - User: {securityContext.UserEmail ?? securityContext.UserId}
    - Permissions Scope: {warehouseContextDesc}
@@ -104,18 +109,19 @@ CONCISENESS & RESPONSE FORMATTING RULES:
             Content = request.Message.Trim()
         });
 
-        // 3. Multi-turn Tool Calling Loop (maximum 4 iterations)
-        const int maxIterations = 4;
+        // 3. Multi-turn Tool Calling Loop (maximum 6 iterations)
+        const int maxIterations = 6;
         OpenRouterMessage? lastAssistantMessage = null;
 
         for (int iteration = 0; iteration < maxIterations; iteration++)
         {
+            var allowTools = iteration < maxIterations - 1 && toolDefinitions.Count > 0;
             var chatRequest = new OpenRouterChatRequest
             {
                 Model = "nvidia/nemotron-3-ultra-550b-a55b:free",
                 Messages = messages,
-                Tools = toolDefinitions.Count > 0 ? toolDefinitions : null,
-                ToolChoice = "auto"
+                Tools = allowTools ? toolDefinitions : null,
+                ToolChoice = allowTools ? "auto" : null
             };
 
             var chatResponse = await _openRouterClient.SendChatCompletionAsync(chatRequest, ct);
@@ -179,14 +185,27 @@ CONCISENESS & RESPONSE FORMATTING RULES:
                     });
                 }
 
+                if (securityContext.PurchaseOrderProposals.Count > 0)
+                {
+                    return new AssistantChatResponse
+                    {
+                        Reply = DescribePurchaseProposals(securityContext),
+                        ToolsUsed = toolsUsed
+                    };
+                }
+
                 // Continue loop with tool outputs added
                 continue;
             }
 
             // If no tool calls, the model has completed its final grounded response
+            var cleaned = SanitizeAssistantText(lastAssistantMessage.Content);
+            var reply = string.IsNullOrWhiteSpace(cleaned)
+                ? "I reviewed the available inventory data, but the AI provider returned an empty response. Please try again or narrow your request."
+                : cleaned;
             return new AssistantChatResponse
             {
-                Reply = lastAssistantMessage.Content ?? "I have analyzed your request.",
+                Reply = reply,
                 ToolsUsed = toolsUsed,
                 HasError = false
             };
@@ -256,16 +275,18 @@ CONCISENESS & RESPONSE FORMATTING RULES:
             Message = "Analyzing inquiry..."
         };
 
-        const int maxIterations = 4;
+        const int maxIterations = 6;
+        bool emittedAnyOutput = false;
 
         for (int iteration = 0; iteration < maxIterations; iteration++)
         {
+            var allowTools = iteration < maxIterations - 1 && toolDefinitions.Count > 0;
             var chatRequest = new OpenRouterChatRequest
             {
                 Model = "nvidia/nemotron-3-ultra-550b-a55b:free",
                 Messages = messages,
-                Tools = toolDefinitions.Count > 0 ? toolDefinitions : null,
-                ToolChoice = "auto",
+                Tools = allowTools ? toolDefinitions : null,
+                ToolChoice = allowTools ? "auto" : null,
                 Stream = true
             };
 
@@ -325,8 +346,10 @@ CONCISENESS & RESPONSE FORMATTING RULES:
                 {
                     accumulatedContent.Append(delta.Content);
                     // Only stream tokens directly if no tool calls have arrived in this turn
-                    if (toolCallsMap.Count == 0)
+                    // and the chunk does not look like raw XML/tool-call markup
+                    if (toolCallsMap.Count == 0 && !ContainsRawToolCallMarkup(accumulatedContent.ToString()))
                     {
+                        emittedAnyOutput = true;
                         yield return new AssistantStreamEvent
                         {
                             Event = "token",
@@ -408,11 +431,48 @@ CONCISENESS & RESPONSE FORMATTING RULES:
                     });
                 }
 
+                if (securityContext.PurchaseOrderProposals.Count > 0)
+                {
+                    emittedAnyOutput = true;
+                    yield return new AssistantStreamEvent
+                    {
+                        Event = "purchase_order_proposal",
+                        Proposals = securityContext.PurchaseOrderProposals.ToArray(),
+                        Message = DescribePurchaseProposals(securityContext)
+                    };
+                    yield return new AssistantStreamEvent { Event = "done", ToolsUsed = toolsUsed };
+                    yield break;
+                }
+
                 // Continue to next turn to generate final answer or next tool calls
                 continue;
             }
 
-            // If no tool calls occurred, final tokens have already been streamed!
+            // If no tool calls occurred, ensure we never finish with an empty response
+            if (!emittedAnyOutput)
+            {
+                if (securityContext.PurchaseOrderProposals.Count > 0)
+                {
+                    yield return new AssistantStreamEvent
+                    {
+                        Event = "purchase_order_proposal",
+                        Proposals = securityContext.PurchaseOrderProposals.ToArray(),
+                        Message = DescribePurchaseProposals(securityContext)
+                    };
+                }
+                else
+                {
+                    var sanitized = SanitizeAssistantText(accumulatedContent.ToString());
+                    yield return new AssistantStreamEvent
+                    {
+                        Event = "token",
+                        Delta = string.IsNullOrWhiteSpace(sanitized)
+                            ? "I reviewed the available inventory data, but the AI provider returned an empty response. Please try again or narrow your request to a specific warehouse or product."
+                            : sanitized
+                    };
+                }
+            }
+
             yield return new AssistantStreamEvent
             {
                 Event = "done",
@@ -421,11 +481,100 @@ CONCISENESS & RESPONSE FORMATTING RULES:
             yield break;
         }
 
-        // Reached max iterations
+        // Reached max iterations without a final text response
+        if (!emittedAnyOutput)
+        {
+            if (securityContext.PurchaseOrderProposals.Count > 0)
+            {
+                yield return new AssistantStreamEvent
+                {
+                    Event = "purchase_order_proposal",
+                    Proposals = securityContext.PurchaseOrderProposals.ToArray(),
+                    Message = DescribePurchaseProposals(securityContext)
+                };
+            }
+            else
+            {
+                yield return new AssistantStreamEvent
+                {
+                    Event = "token",
+                    Delta = "I gathered data from the inventory tools, but could not complete a final summary within the step limit. Please narrow your request to a specific warehouse or product."
+                };
+            }
+        }
+
         yield return new AssistantStreamEvent
         {
             Event = "done",
             ToolsUsed = toolsUsed
         };
+    }
+
+    private static bool ContainsRawToolCallMarkup(string text) =>
+        text.Contains("<tool_call", StringComparison.OrdinalIgnoreCase)
+        || text.Contains("<function=", StringComparison.OrdinalIgnoreCase)
+        || text.Contains("<|tool_call", StringComparison.OrdinalIgnoreCase);
+
+    public static string SanitizeAssistantText(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return string.Empty;
+
+        var cleaned = System.Text.RegularExpressions.Regex.Replace(
+            text,
+            @"<tool_call>[\s\S]*?</tool_call>|<function=[^>]*>[\s\S]*?</function>|<\|tool_call\|>[\s\S]*?(?:<\|/tool_call\|>|$)",
+            string.Empty,
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return cleaned.Trim();
+    }
+
+    private static string DescribePurchaseProposals(AssistantSecurityContext context)
+    {
+        var proposals = context.PurchaseOrderProposals;
+        var count = proposals.Count;
+        var warehouseNames = string.Join(", ", proposals.Select(p => p.WarehouseName).Distinct());
+        var sb = new StringBuilder();
+
+        sb.AppendLine(count == 1
+            ? $"I inspected the inventory in **{warehouseNames}** and prepared **1 purchase order proposal** for your review."
+            : $"I inspected the inventory in **{warehouseNames}** and prepared **{count} purchase order proposals** for your review.");
+        sb.AppendLine();
+
+        for (int i = 0; i < count; i++)
+        {
+            var proposal = proposals[i];
+            sb.AppendLine($"### Proposal {i + 1} (`{proposal.Id}`)");
+            sb.AppendLine($"- **Warehouse:** {proposal.WarehouseName}");
+            sb.AppendLine($"- **Supplier:** {(proposal.SupplierId == Guid.Empty ? "Manual supplier selection required" : proposal.SupplierName)}");
+            sb.AppendLine();
+            sb.AppendLine("| Product | SKU | Category | Current Stock | Suggested Qty | Unit Price | Line Total |");
+            sb.AppendLine("| :--- | :--- | :--- | ---: | ---: | ---: | ---: |");
+
+            foreach (var line in proposal.Lines)
+            {
+                var cat = string.IsNullOrWhiteSpace(line.CategoryName) ? "—" : line.CategoryName;
+                var qty = line.Quantity.HasValue ? $"{line.QuantityText} {line.UnitCode}" : "Manual input required";
+                var price = line.UnitPrice.HasValue ? $"{line.UnitPrice.Value:N2}" : "Manual input required";
+                var total = line.Total.HasValue ? $"{line.Total.Value:N2}" : "Pending price";
+                sb.AppendLine($"| {line.ProductName} | `{line.Sku}` | {cat} | {line.OnHand:0.###} {line.UnitCode} | {qty} | {price} | {total} |");
+            }
+
+            sb.AppendLine();
+            sb.AppendLine(proposal.EstimatedTotal.HasValue
+                ? $"**Estimated Total:** {proposal.EstimatedTotal.Value:N2}"
+                : "**Estimated Total:** Pending missing unit price(s) — manual price input is required because no historical purchase price was recorded for one or more lines.");
+
+            if (proposal.Warnings.Count > 0)
+            {
+                foreach (var warning in proposal.Warnings.Distinct())
+                {
+                    sb.AppendLine($"- Note: {warning}");
+                }
+            }
+            sb.AppendLine();
+        }
+
+        sb.Append("These are **draft proposals awaiting your review and approval**—no purchase orders have been created yet. Use **Edit proposal** to adjust quantities or missing prices, then select **Approve and create draft**.");
+        return sb.ToString();
     }
 }

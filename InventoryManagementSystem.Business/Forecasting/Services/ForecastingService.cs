@@ -4,6 +4,7 @@ using InventoryManagementSystem.Business.Assistant.DTOs;
 using InventoryManagementSystem.Business.Assistant.Services;
 using InventoryManagementSystem.Business.Forecasting.DTOs;
 using InventoryManagementSystem.Business.SalesOrders;
+using InventoryManagementSystem.Business.WarehouseAssignments.Services;
 using InventoryManagementSystem.DataAccess.Enums;
 using InventoryManagementSystem.DataAccess.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -76,14 +77,10 @@ public class ForecastingService(
         DemandForecastQueryRequest request, ClaimsPrincipal user, CancellationToken ct)
     {
         var warehouses = context.Warehouses.AsNoTracking().Where(w => w.IsActive);
-        var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value;
-        if (!user.IsInRole("Admin") && !user.HasClaim(ClaimTypes.Role, "Admin") && !user.HasClaim("role", "Admin"))
+        if (!WarehouseAccess.IsAdmin(user))
         {
-            if (string.IsNullOrEmpty(userId))
-                return [];
-
-            warehouses = warehouses.Where(w => context.WarehouseAssignments.Any(a =>
-                a.WarehouseId == w.Id && a.UserId == userId && a.IsActive));
+            var assigned = new WarehouseAccess(context).AssignedWarehouseIds(user, WarehouseAssignmentRole.Employee);
+            warehouses = warehouses.Where(w => assigned.Contains(w.Id));
         }
 
         if (request.WarehouseId is { } warehouseId)
@@ -281,11 +278,20 @@ public class ForecastingService(
                     result.ExecutiveSummary = string.Join(" ", topics.Select(topic => explanations[topic]));
                     result.Source = "OpenRouter";
                 }
+                else
+                {
+                    result.Warning = "AI explanation returned an unrecognized format; showing statistical summary instead.";
+                }
+            }
+            else
+            {
+                result.Warning = "AI explanation is temporarily unavailable; showing statistical summary instead.";
             }
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "OpenRouter forecast explanation failed. Using statistical summary.");
+            result.Warning = "AI explanation is temporarily unavailable; showing statistical summary instead.";
         }
 
         return result;

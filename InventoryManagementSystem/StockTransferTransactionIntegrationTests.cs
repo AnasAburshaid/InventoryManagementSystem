@@ -65,17 +65,17 @@ public class StockTransferTransactionIntegrationTests : IAsyncLifetime
     private async Task<(Guid productId, Guid sourceWhId, Guid destWhId)> SeedTransferEnvironmentAsync(InventoryDbContext db)
     {
         var catId = Guid.NewGuid();
-        db.Categories.Add(new Category { Id = catId, Name = "Transfer Category " + Guid.NewGuid().ToString("N")[..6], IsActive = true });
+        db.Categories.Add(new Category { Id = catId, Name = "Transfer Category " + catId.ToString("N"), IsActive = true });
 
         var uomId = Guid.NewGuid();
-        db.UnitOfMeasures.Add(new UnitOfMeasure { Id = uomId, Name = "Piece " + Guid.NewGuid().ToString("N")[..6], Code = "t" + Guid.NewGuid().ToString("N")[..4], IsActive = true });
+        db.UnitOfMeasures.Add(new UnitOfMeasure { Id = uomId, Name = "Piece " + uomId.ToString("N"), Code = "t" + uomId.ToString("N")[..19], IsActive = true });
 
         var prodId = Guid.NewGuid();
         db.Products.Add(new Product
         {
             Id = prodId,
             Name = "Transfer Item",
-            Sku = "TR-" + Guid.NewGuid().ToString("N")[..6],
+            Sku = "TR-" + prodId.ToString("N"),
             CategoryId = catId,
             UnitOfMeasureId = uomId,
             IsActive = true
@@ -86,7 +86,7 @@ public class StockTransferTransactionIntegrationTests : IAsyncLifetime
         {
             Id = sourceWhId,
             Name = "Source Facility",
-            Code = "SRC-" + Guid.NewGuid().ToString("N")[..8],
+            Code = "SRC-" + sourceWhId.ToString("N")[..16],
             Address = "100 Source Way",
             IsActive = true,
             CanAcceptAllCategories = true
@@ -97,7 +97,7 @@ public class StockTransferTransactionIntegrationTests : IAsyncLifetime
         {
             Id = destWhId,
             Name = "Dest Facility",
-            Code = "DST-" + Guid.NewGuid().ToString("N")[..8],
+            Code = "DST-" + destWhId.ToString("N")[..16],
             Address = "200 Dest Way",
             IsActive = true,
             CanAcceptAllCategories = true

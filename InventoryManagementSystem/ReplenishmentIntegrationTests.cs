@@ -220,6 +220,55 @@ public class ReplenishmentIntegrationTests : IClassFixture<CustomWebApplicationF
     }
 
     [Fact]
+    public async Task GetSuggestions_CountsOrderedPurchasesAndConfirmedSales()
+    {
+        var env = await SeedReplenishmentEnvironmentAsync(currentStock: 12m);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+        var customerId = Guid.NewGuid();
+        db.Customers.Add(new Customer { Id = customerId, Name = "Replenishment test customer", IsActive = true });
+        db.WarehouseProductSettings.Add(new WarehouseProductSetting
+        {
+            Id = Guid.NewGuid(), WarehouseId = env.WarehouseId, ProductId = env.ProductId,
+            ReorderPoint = 25m, TargetStockLevel = 80m, MinOrderQuantity = 1m, IsActive = true
+        });
+        foreach (var (status, quantity) in new[] { ("Ordered", 20m), ("Draft", 100m) })
+        {
+            var orderId = Guid.NewGuid();
+            db.PurchaseOrders.Add(new PurchaseOrder
+            {
+                Id = orderId, PurchaseOrderNumber = orderId.ToString("N")[..20],
+                WarehouseId = env.WarehouseId, SupplierId = env.SupplierId, Status = status
+            });
+            db.PurchaseOrderLines.Add(new PurchaseOrderLine
+            {
+                Id = Guid.NewGuid(), PurchaseOrderId = orderId, ProductId = env.ProductId, LineNumber = 1,
+                QuantityOrdered = quantity
+            });
+        }
+        var salesOrderId = Guid.NewGuid();
+        db.SalesOrders.Add(new SalesOrder
+        {
+            Id = salesOrderId, SalesOrderNumber = salesOrderId.ToString("N")[..20],
+            WarehouseId = env.WarehouseId, CustomerId = customerId, Status = "Confirmed"
+        });
+        db.SalesOrderLines.Add(new SalesOrderLine
+        {
+            Id = Guid.NewGuid(), SalesOrderId = salesOrderId, ProductId = env.ProductId, LineNumber = 1,
+            QuantityOrdered = 6m
+        });
+        await db.SaveChangesAsync();
+
+        using var client = _factory.CreateUserClient(env.EmployeeUserId);
+        var rows = await client.GetFromJsonAsync<List<ReplenishmentSuggestionResponse>>(
+            $"/api/warehouses/{env.WarehouseId}/replenishment/suggestions", JsonOptions);
+        var suggestion = Assert.Single(rows!);
+        Assert.Equal(20m, suggestion.OnOrderStock);
+        Assert.Equal(6m, suggestion.ReservedStock);
+        Assert.Equal(54m, suggestion.SuggestedQuantity);
+    }
+
+    [Fact]
     public async Task ConvertToPo_AuthorizedSupervisor_CreatesDraftPurchaseOrder()
     {
         var env = await SeedReplenishmentEnvironmentAsync(currentStock: 5m);

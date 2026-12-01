@@ -38,40 +38,16 @@ public class GetStockMovementsTool : IAssistantTool
         string? typeInput = arguments.TryGetProperty("movement_type", out var t) ? t.GetString() : null;
         int limit = arguments.TryGetProperty("limit", out var l) && l.TryGetInt32(out var lim) ? Math.Clamp(lim, 1, 25) : 15;
 
-        var allWarehouses = await _context.Warehouses.AsNoTracking().ToListAsync(ct);
-        List<Guid> targetWarehouseIds;
+        var scope = AssistantWarehouseScope.Warehouses(_context, securityContext, WarehouseAssignmentRole.Supervisor);
+        var (warehouses, error) = await AssistantWarehouseScope.ResolveAsync(scope, warehouseInput, ct);
+        if (error is not null)
+            return error;
+        if (warehouses.Count == 0 && !AssistantWarehouseScope.IsAdmin(securityContext))
+            return AssistantWarehouseScope.NoWarehouseAssignments;
 
-        if (!string.IsNullOrWhiteSpace(warehouseInput))
-        {
-            var match = allWarehouses.FirstOrDefault(wh =>
-                (Guid.TryParse(warehouseInput, out var wid) && wh.Id == wid) ||
-                wh.Name.Contains(warehouseInput, StringComparison.OrdinalIgnoreCase) ||
-                wh.Code.Equals(warehouseInput, StringComparison.OrdinalIgnoreCase));
-
-            if (match == null)
-            {
-                return $"Warehouse '{warehouseInput}' was not found.";
-            }
-
-            if (!securityContext.HasAccessToWarehouse(match.Id))
-            {
-                var allowedNames = string.Join(", ", securityContext.AssignedWarehouseNames.Values);
-                return $"[AUTHORIZATION DENIED]: You are not authorized to view stock movements for '{match.Name}'. Your authorized warehouses are: {(string.IsNullOrEmpty(allowedNames) ? "None assigned" : allowedNames)}.";
-            }
-
-            targetWarehouseIds = new List<Guid> { match.Id };
-        }
-        else
-        {
-            targetWarehouseIds = securityContext.IsAdmin
-                ? allWarehouses.Select(wh => wh.Id).ToList()
-                : allWarehouses.Where(wh => securityContext.AssignedWarehouseIds.Contains(wh.Id)).Select(wh => wh.Id).ToList();
-
-            if (targetWarehouseIds.Count == 0)
-            {
-                return "[AUTHORIZATION NOTICE]: You have no active warehouse assignments to view stock movements.";
-            }
-        }
+        var targetWarehouseIds = warehouses.Select(warehouse => warehouse.Id).ToList();
+        var supervisorWarehouseIds = scope.Select(warehouse => warehouse.Id);
+        var isAdmin = AssistantWarehouseScope.IsAdmin(securityContext);
 
         var dbQuery = _context.StockMovements
             .AsNoTracking()
@@ -102,8 +78,10 @@ public class GetStockMovementsTool : IAssistantTool
                 SKU = m.Product.Sku,
                 Type = m.Type.ToString(),
                 Quantity = m.Quantity,
-                Reference = m.ReferenceId,
-                ReferenceType = m.ReferenceType
+                m.ReferenceId,
+                m.ReferenceType,
+                CanViewReference = isAdmin || (m.Type != StockMovementType.TransferIn && m.Type != StockMovementType.TransferOut)
+                    || (m.LinkedMovement != null && supervisorWarehouseIds.Contains(m.LinkedMovement.WarehouseId))
             })
             .ToListAsync(ct);
 
@@ -115,7 +93,17 @@ public class GetStockMovementsTool : IAssistantTool
         return JsonSerializer.Serialize(new
         {
             TotalRecords = records.Count,
-            Movements = records
+            Movements = records.Select(record => new
+            {
+                record.Timestamp,
+                record.Warehouse,
+                record.Product,
+                record.SKU,
+                record.Type,
+                record.Quantity,
+                Reference = record.CanViewReference ? record.ReferenceId : null,
+                ReferenceType = record.CanViewReference ? record.ReferenceType : null
+            })
         });
     }
 }

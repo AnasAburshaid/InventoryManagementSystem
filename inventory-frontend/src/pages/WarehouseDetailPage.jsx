@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import warehouseService from '../services/warehouseService';
@@ -47,7 +48,9 @@ const DATE_PRESETS = [
 ];
 
 export const WarehouseDetailPage = () => {
+    const { permissions } = useAuth();
     const { id } = useParams();
+    const canViewHistory = permissions.canWarehouse(id, 'Supervisor');
     const navigate = useNavigate();
 
     const [warehouse, setWarehouse] = useState(null);
@@ -196,10 +199,10 @@ export const WarehouseDetailPage = () => {
     }, [id, historyPage, historyPageSize, histPreset, histFromDate, histToDate, histType, histSearch]);
 
     useEffect(() => {
-        if (activeTab === 'history') {
+        if (canViewHistory && activeTab === 'history') {
             fetchHistory();
         }
-    }, [activeTab, fetchHistory]);
+    }, [activeTab, canViewHistory, fetchHistory]);
 
     // Load Category Restrictions Tab
     const fetchRestrictions = useCallback(async () => {
@@ -389,7 +392,7 @@ export const WarehouseDetailPage = () => {
                     <span>Current Inventory</span>
                 </button>
 
-                <button
+                {canViewHistory && (<button
                     onClick={() => setActiveTab('history')}
                     className={`flex items-center gap-2 border-b-2 px-5 py-3 text-xs font-semibold transition ${
                         activeTab === 'history'
@@ -399,7 +402,7 @@ export const WarehouseDetailPage = () => {
                 >
                     <History className="h-4 w-4" />
                     <span>Movement History</span>
-                </button>
+                </button>)}
 
                 <button
                     onClick={() => setActiveTab('categories')}
@@ -619,13 +622,13 @@ export const WarehouseDetailPage = () => {
                                         </div>
 
                                         <div className="flex items-center gap-2">
-                                            <button
+                                            {canViewHistory && (<button
                                                 onClick={() => handleViewProductHistory(item)}
                                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-blue-600 hover:bg-blue-50 hover:border-blue-300 transition"
                                             >
                                                 <History className="h-3.5 w-3.5" />
                                                 <span>Ledger</span>
-                                            </button>
+                                            </button>)}
                                         </div>
                                     </div>
                                 </div>
@@ -707,13 +710,13 @@ export const WarehouseDetailPage = () => {
                                                     )}
                                                 </td>
                                                 <td className="px-4 py-3.5 text-right">
-                                                    <button
+                                                    {canViewHistory && (<button
                                                         onClick={() => handleViewProductHistory(item)}
                                                         className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-blue-50"
                                                     >
                                                         <History className="h-3.5 w-3.5" />
                                                         <span>Ledger</span>
-                                                    </button>
+                                                    </button>)}
                                                 </td>
                                             </tr>
                                         ))}
@@ -755,7 +758,7 @@ export const WarehouseDetailPage = () => {
             )}
 
             {/* TAB 2: MOVEMENT HISTORY */}
-            {activeTab === 'history' && (
+            {canViewHistory && activeTab === 'history' && (
                 <div className="space-y-4">
                     {/* Date Presets Bar */}
                     <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
@@ -986,7 +989,7 @@ export const WarehouseDetailPage = () => {
             )}
 
             {/* TAB 3: PERMITTED CATEGORIES (RESTRICTIONS) */}
-            {activeTab === 'categories' && (
+            {permissions.isAdmin && activeTab === 'categories' ? (
                 <div className="max-w-3xl space-y-6">
                     <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
                         <div>
@@ -1154,6 +1157,14 @@ export const WarehouseDetailPage = () => {
                         </div>
                     </div>
                 </div>
+            ) : activeTab === 'categories' && (
+                <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
+                    <h3 className="text-base font-semibold">Accepted product categories</h3>
+                    <p className="text-sm text-slate-600 dark:text-slate-300">
+                        {!restrictions ? 'Category information unavailable.' : canAcceptAll ? 'All categories' :
+                            categories.filter(category => selectedCategoryIds.has(category.id)).map(category => category.name).join(', ') || 'No categories configured'}
+                    </p>
+                </section>
             )}
 
             {/* TAB 4: THROUGHPUT ANALYTICS */}
@@ -1377,7 +1388,7 @@ export const WarehouseDetailPage = () => {
             )}
 
             {/* PRODUCT LEDGER AUDIT MODAL */}
-            {selectedProduct && (
+            {canViewHistory && selectedProduct && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
                     <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">

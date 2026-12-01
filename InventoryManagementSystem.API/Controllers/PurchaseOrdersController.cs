@@ -24,6 +24,7 @@ public class PurchaseOrdersController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyCollection<PurchaseOrderResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyCollection<PurchaseOrderResponse>>> GetAll(
         [FromQuery] Guid? warehouseId = null,
         [FromQuery] Guid? supplierId = null,
@@ -32,7 +33,7 @@ public class PurchaseOrdersController : ControllerBase
         [FromQuery] DateTime? toDate = null)
     {
         var result = await _purchaseOrderService.GetAllAsync(warehouseId, supplierId, status, fromDate, toDate);
-        return Ok(result);
+        return result is null ? Forbid() : Ok(result);
     }
 
     [HttpGet("{id:guid}")]
@@ -57,7 +58,7 @@ public class PurchaseOrdersController : ControllerBase
         var result = await _purchaseOrderService.GetByNumberAsync(purchaseOrderNumber);
         if (result is null)
         {
-            return NotFound(new { message = $"Purchase order '{purchaseOrderNumber}' was not found." });
+            return NotFound(new { message = "Purchase order was not found." });
         }
 
         return Ok(result);
@@ -66,6 +67,7 @@ public class PurchaseOrdersController : ControllerBase
     [HttpPost]
     [ProducesResponseType(typeof(PurchaseOrderResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<PurchaseOrderResponse>> Create([FromBody] CreatePurchaseOrderRequest request)
@@ -74,6 +76,9 @@ public class PurchaseOrdersController : ControllerBase
 
         switch (result.Status)
         {
+            case PurchaseOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case PurchaseOrderOperationStatus.Success when result.Data is not null:
                 return CreatedAtAction(nameof(GetById), new { id = result.Data.Id }, result.Data);
 
@@ -102,6 +107,7 @@ public class PurchaseOrdersController : ControllerBase
     [HttpPut("{id:guid}")]
     [ProducesResponseType(typeof(PurchaseOrderResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<PurchaseOrderResponse>> Update(Guid id, [FromBody] UpdatePurchaseOrderRequest request)
@@ -110,6 +116,9 @@ public class PurchaseOrdersController : ControllerBase
 
         switch (result.Status)
         {
+            case PurchaseOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case PurchaseOrderOperationStatus.Success when result.Data is not null:
                 return Ok(result.Data);
 
@@ -134,6 +143,7 @@ public class PurchaseOrdersController : ControllerBase
     [HttpPost("{id:guid}/submit")]
     [ProducesResponseType(typeof(PurchaseOrderResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<PurchaseOrderResponse>> Submit(Guid id)
@@ -142,6 +152,9 @@ public class PurchaseOrdersController : ControllerBase
 
         switch (result.Status)
         {
+            case PurchaseOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case PurchaseOrderOperationStatus.Success when result.Data is not null:
                 return Ok(result.Data);
 
@@ -165,6 +178,7 @@ public class PurchaseOrdersController : ControllerBase
     [HttpPost("{id:guid}/receive")]
     [ProducesResponseType(typeof(PurchaseOrderResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<PurchaseOrderResponse>> ReceiveGoods(Guid id, [FromBody] ReceivePurchaseOrderRequest request)
@@ -173,6 +187,9 @@ public class PurchaseOrdersController : ControllerBase
 
         switch (result.Status)
         {
+            case PurchaseOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case PurchaseOrderOperationStatus.Success when result.Data is not null:
                 return Ok(result.Data);
 
@@ -195,6 +212,7 @@ public class PurchaseOrdersController : ControllerBase
     [HttpPost("{id:guid}/cancel")]
     [ProducesResponseType(typeof(PurchaseOrderResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<PurchaseOrderResponse>> Cancel(Guid id, [FromQuery] string? reason = null)
@@ -203,6 +221,9 @@ public class PurchaseOrdersController : ControllerBase
 
         switch (result.Status)
         {
+            case PurchaseOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case PurchaseOrderOperationStatus.Success when result.Data is not null:
                 return Ok(result.Data);
 
@@ -224,6 +245,7 @@ public class PurchaseOrdersController : ControllerBase
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> Delete(Guid id)
@@ -232,6 +254,9 @@ public class PurchaseOrdersController : ControllerBase
 
         switch (result.Status)
         {
+            case PurchaseOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case PurchaseOrderOperationStatus.Success:
                 return NoContent();
 

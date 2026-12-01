@@ -55,6 +55,12 @@ public class StockMovementsController : ControllerBase
         StockMovementOperationResult<StockMovementResponse> result =
             await _stockMovementService.RecordMovementAsync(request);
 
+        if (result.Status == StockMovementOperationStatus.ForbiddenWarehouse)
+            return Forbid();
+
+        if (result.Status == StockMovementOperationStatus.TransferRequiresPairedOperation)
+            return BadRequest(new { message = "Use the stock transfer operation to record both sides of a transfer." });
+
         if (result.Status == StockMovementOperationStatus.InvalidQuantity)
             return BadRequest(new { message = "Quantity must be greater than zero." });
 
@@ -113,6 +119,9 @@ public class StockMovementsController : ControllerBase
     {
         StockMovementOperationResult<List<StockMovementResponse>> result =
             await _stockMovementService.TransferStockAsync(warehouseId, request);
+
+        if (result.Status == StockMovementOperationStatus.ForbiddenWarehouse)
+            return Forbid();
 
         if (result.Status == StockMovementOperationStatus.InvalidQuantity)
             return BadRequest(new { message = "Quantity must be greater than zero." });

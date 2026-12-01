@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { Menu } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { navigationShortcuts } from '../../context/warehousePermissions';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
 import CommandPalette from '../common/CommandPalette';
 import ShortcutsModal from '../common/ShortcutsModal';
 
 export const Layout = ({ children }) => {
+    const { user, permissions } = useAuth();
     const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
     const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
     const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -64,57 +67,17 @@ export const Layout = ({ children }) => {
 
             if (lastKey === 'g' && now - lastKeyTime < 1000) {
                 lastKey = '';
-                const destKey = e.key.toLowerCase();
-                switch (destKey) {
-                    case 'c':
-                        e.preventDefault();
-                        navigate('/stock-counts');
-                        break;
-                    case 'r':
-                        e.preventDefault();
-                        navigate('/replenishment');
-                        break;
-                    case 'f':
-                        e.preventDefault();
-                        navigate('/forecasting');
-                        break;
-                    case 'a':
-                        e.preventDefault();
-                        navigate('/audit-logs');
-                        break;
-                    case 'w':
-                        e.preventDefault();
-                        navigate('/warehouses');
-                        break;
-                    case 'p':
-                        e.preventDefault();
-                        navigate('/products');
-                        break;
-                    case 'm':
-                        e.preventDefault();
-                        navigate('/stock-movements');
-                        break;
-                    case 'o':
-                        e.preventDefault();
-                        navigate('/purchase-orders');
-                        break;
-                    case 's':
-                        e.preventDefault();
-                        navigate('/sales-orders');
-                        break;
-                    case 'd':
-                        e.preventDefault();
-                        navigate('/');
-                        break;
-                    default:
-                        break;
+                const destination = navigationShortcuts[e.key.toLowerCase()];
+                if (destination && permissions.canVisit(destination)) {
+                    e.preventDefault();
+                    navigate(destination);
                 }
             }
         };
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [commandPaletteOpen, shortcutsModalOpen, mobileNavigationOpen, navigate]);
+    }, [commandPaletteOpen, shortcutsModalOpen, mobileNavigationOpen, navigate, permissions]);
 
     return (
         <div className="min-h-screen bg-slate-50/70 dark:bg-[#0B1120] text-slate-800 dark:text-[#F1F5F9] flex selection:bg-blue-600 selection:text-white transition-colors duration-200 relative overflow-x-hidden">
@@ -140,7 +103,10 @@ export const Layout = ({ children }) => {
                         className="grid size-10 shrink-0 place-items-center rounded-lg border border-slate-200 dark:border-slate-700">
                         <Menu size={20} aria-hidden="true" />
                     </button>
-                    <span className="text-sm font-semibold">Apex Inventory</span>
+                    <NavLink to="/profile" title="My Profile"
+                        className="min-w-0 truncate rounded-md px-2 py-2 text-sm font-semibold hover:text-blue-600 focus-visible:outline-2 focus-visible:outline-blue-600 aria-[current=page]:text-blue-600 dark:hover:text-blue-400 dark:aria-[current=page]:text-blue-400">
+                        {user?.fullName || user?.email || 'My Profile'}
+                    </NavLink>
                     <button type="button" onClick={() => setCommandPaletteOpen(true)}
                         className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">Search</button>
                 </div>

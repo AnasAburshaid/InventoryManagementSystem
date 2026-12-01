@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { useAssistant } from '../context/AssistantContext';
+import { useEffect, useRef } from 'react';
 import {
     Sparkles,
     Send,
@@ -11,212 +13,47 @@ import {
     Square,
     Loader2
 } from 'lucide-react';
-import assistantService from '../services/assistantService';
+import PurchaseOrderProposalCard from '../components/assistant/PurchaseOrderProposalCard';
 
 export const AssistantPage = () => {
-    const [messages, setMessages] = useState([]);
-    const [input, setInput] = useState('');
-    const [loading, setLoading] = useState(false);
-    const [isStreaming, setIsStreaming] = useState(false);
-    const [streamingStatus, setStreamingStatus] = useState('');
-    const [suggestedPrompts, setSuggestedPrompts] = useState([]);
-    const [error, setError] = useState(null);
+    const { permissions } = useAuth();
+    const {
+        messages,
+        input,
+        setInput,
+        loading,
+        isStreaming,
+        streamingStatus,
+        suggestedPrompts,
+        sendMessage,
+        stopGenerating,
+        clearChat,
+        updateProposal,
+        recordDraftReceipt,
+        markProposalCancelled
+    } = useAssistant();
 
     const messagesEndRef = useRef(null);
     const inputRef = useRef(null);
-    const abortControllerRef = useRef(null);
-
-    useEffect(() => {
-        const fetchPrompts = async () => {
-            try {
-                const prompts = await assistantService.getSuggestedPrompts();
-                setSuggestedPrompts(prompts || []);
-            } catch (err) {
-                console.error('Failed to load suggested prompts:', err);
-            }
-        };
-        fetchPrompts();
-
-        return () => {
-            if (abortControllerRef.current) {
-                abortControllerRef.current.abort();
-            }
-        };
-    }, []);
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages, loading, isStreaming, streamingStatus]);
 
-    const handleSend = async (textToSend) => {
-        const prompt = (textToSend || input).trim();
-        if (!prompt || loading || isStreaming) return;
-
-        setError(null);
-        setInput('');
-
-        // 1. Add user message
-        const userMsg = {
-            id: Date.now(),
-            role: 'user',
-            content: prompt,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        };
-
-        const assistantMsgId = Date.now() + 1;
-        const assistantPlaceholder = {
-            id: assistantMsgId,
-            role: 'assistant',
-            content: '',
-            toolsUsed: [],
-            isStreaming: true,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        };
-
-        const newMessages = [...messages, userMsg];
-        setMessages([...newMessages, assistantPlaceholder]);
-        setLoading(true);
-        setIsStreaming(true);
-        setStreamingStatus('Analyzing inquiry...');
-
-        const abortController = new AbortController();
-        abortControllerRef.current = abortController;
-
-        try {
-            // Build history payload for multi-turn context (only role and content)
-            const historyPayload = messages
-                .filter(m => m.content && !m.isError)
-                .map(m => ({
-                    role: m.role,
-                    content: m.content
-                }));
-
-            await assistantService.streamChatMessage(
-                prompt,
-                historyPayload,
-                null,
-                (evt) => {
-                    if (evt.event === 'thinking') {
-                        setStreamingStatus(evt.message || 'Analyzing inquiry...');
-                    } else if (evt.event === 'tool_start') {
-                        setStreamingStatus(evt.message || `Consulting ${evt.tool}...`);
-                        setMessages((prev) =>
-                            prev.map((m) => {
-                                if (m.id !== assistantMsgId) return m;
-                                const tools = m.toolsUsed || [];
-                                return {
-                                    ...m,
-                                    toolsUsed: tools.includes(evt.tool) ? tools : [...tools, evt.tool]
-                                };
-                            })
-                        );
-                    } else if (evt.event === 'tool_complete') {
-                        setStreamingStatus(`Analyzing results from ${evt.tool}...`);
-                    } else if (evt.event === 'token') {
-                        setStreamingStatus('');
-                        setMessages((prev) =>
-                            prev.map((m) =>
-                                m.id === assistantMsgId
-                                    ? { ...m, content: (m.content || '') + (evt.delta || '') }
-                                    : m
-                            )
-                        );
-                    } else if (evt.event === 'done') {
-                        setMessages((prev) =>
-                            prev.map((m) =>
-                                m.id === assistantMsgId
-                                    ? {
-                                          ...m,
-                                          isStreaming: false,
-                                          toolsUsed: evt.toolsUsed || m.toolsUsed || []
-                                      }
-                                    : m
-                            )
-                        );
-                        setIsStreaming(false);
-                        setStreamingStatus('');
-                    } else if (evt.event === 'error') {
-                        const errMsg = evt.error || evt.message || 'Error occurred during generation.';
-                        setError(errMsg);
-                        setMessages((prev) =>
-                            prev.map((m) =>
-                                m.id === assistantMsgId
-                                    ? {
-                                          ...m,
-                                          isStreaming: false,
-                                          isError: true,
-                                          content: m.content ? `${m.content}\n\n⚠️ ${errMsg}` : `⚠️ ${errMsg}`
-                                      }
-                                    : m
-                            )
-                        );
-                        setIsStreaming(false);
-                        setStreamingStatus('');
-                    }
-                },
-                abortController.signal
-            );
-        } catch (err) {
-            if (err.name === 'AbortError') {
-                // User intentionally cancelled stream
-                setMessages((prev) =>
-                    prev.map((m) =>
-                        m.id === assistantMsgId
-                            ? {
-                                  ...m,
-                                  isStreaming: false,
-                                  content: m.content || '(Generation stopped by user)'
-                              }
-                            : m
-                    )
-                );
-            } else {
-                console.error('Assistant streaming error:', err);
-                const errMsg = err.message || 'Unable to communicate with the AI model. Please verify your connection.';
-                setError(errMsg);
-                setMessages((prev) =>
-                    prev.map((m) =>
-                        m.id === assistantMsgId
-                            ? {
-                                  ...m,
-                                  isStreaming: false,
-                                  isError: true,
-                                  content: m.content ? `${m.content}\n\n⚠️ ${errMsg}` : `⚠️ ${errMsg}`
-                              }
-                            : m
-                    )
-                );
-            }
-        } finally {
-            setLoading(false);
-            setIsStreaming(false);
-            setStreamingStatus('');
-            abortControllerRef.current = null;
+    const handleSend = (textToSend) => {
+        void sendMessage(textToSend, () => {
             setTimeout(() => inputRef.current?.focus(), 100);
-        }
+        });
     };
 
     const handleStopGenerating = () => {
-        if (abortControllerRef.current) {
-            abortControllerRef.current.abort();
-            abortControllerRef.current = null;
-        }
-        setIsStreaming(false);
-        setLoading(false);
-        setStreamingStatus('');
+        stopGenerating();
     };
 
     const handleClearChat = () => {
-        if (abortControllerRef.current) {
-            abortControllerRef.current.abort();
-            abortControllerRef.current = null;
-        }
-        setMessages([]);
-        setError(null);
-        setLoading(false);
-        setIsStreaming(false);
-        setStreamingStatus('');
-        setTimeout(() => inputRef.current?.focus(), 100);
+        clearChat(() => {
+            setTimeout(() => inputRef.current?.focus(), 100);
+        });
     };
 
     // ChatGPT-Grade Markdown & Table Formatter
@@ -317,13 +154,35 @@ export const AssistantPage = () => {
             const line = lines[i];
             const trimmed = line.trim();
 
-            // Tables: check if starts and ends with |
-            if (trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.length > 2) {
+            // Fenced code blocks
+            if (trimmed.startsWith('```')) {
+                const codeLines = [];
+                i++;
+                while (i < lines.length && !lines[i].trim().startsWith('```')) {
+                    codeLines.push(lines[i]);
+                    i++;
+                }
+                if (i < lines.length && lines[i].trim().startsWith('```')) {
+                    i++;
+                }
+                elements.push(
+                    <pre
+                        key={`code-${i}`}
+                        className="my-2 overflow-x-auto rounded-xl border border-slate-200 dark:border-[#334155] bg-slate-900 text-slate-100 p-3 font-mono text-[11px] leading-relaxed"
+                    >
+                        <code>{codeLines.join('\n')}</code>
+                    </pre>
+                );
+                continue;
+            }
+
+            // Tables: check if starts and ends with | (or partial table row mid-stream)
+            if (trimmed.startsWith('|') && (trimmed.endsWith('|') || (isCurrentStreaming && i === lines.length - 1)) && trimmed.length > 2) {
                 const tableLines = [trimmed];
                 i++;
                 while (i < lines.length) {
                     const nextTrimmed = lines[i].trim();
-                    if (nextTrimmed.startsWith('|') && nextTrimmed.endsWith('|')) {
+                    if (nextTrimmed.startsWith('|') && (nextTrimmed.endsWith('|') || (isCurrentStreaming && i === lines.length - 1))) {
                         tableLines.push(nextTrimmed);
                         i++;
                     } else {
@@ -597,6 +456,17 @@ export const AssistantPage = () => {
                                         </div>
                                     </div>
 
+                                    {msg.proposals?.filter(proposal => permissions.canWarehouse(proposal.warehouseId, 'Supervisor')).map(proposal => (
+                                        <PurchaseOrderProposalCard
+                                            key={proposal.id}
+                                            initialProposal={proposal}
+                                            initialReceipt={msg.proposalReceipts?.[proposal.id] ?? null}
+                                            initialCancelled={Boolean(msg.cancelledProposals?.[proposal.id])}
+                                            onDraftCreated={draft => recordDraftReceipt(msg.id, proposal.id, draft)}
+                                            onProposalUpdated={updated => updateProposal(msg.id, updated)}
+                                            onProposalCancelled={proposalId => markProposalCancelled(msg.id, proposalId)}
+                                        />
+                                    ))}
                                     <span className="text-[10px] text-slate-400 dark:text-[#94A3B8] mt-1 px-1">
                                         {msg.timestamp}
                                     </span>

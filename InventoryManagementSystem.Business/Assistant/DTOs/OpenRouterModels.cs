@@ -120,6 +120,9 @@ public class OpenRouterError
 
     [JsonPropertyName("code")]
     public object? Code { get; set; }
+
+    [JsonPropertyName("metadata")]
+    public System.Text.Json.JsonElement? Metadata { get; set; }
 }
 
 public class OpenRouterStreamChunk

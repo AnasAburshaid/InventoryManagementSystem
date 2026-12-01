@@ -1,8 +1,11 @@
 using System.Security.Claims;
 using InventoryManagementSystem.Business.AuditLogs.Services;
+using InventoryManagementSystem.Business.SalesOrders;
+using InventoryManagementSystem.Business.SalesOrders.Services;
 using InventoryManagementSystem.Business.StockMovements.DTOs;
 using InventoryManagementSystem.Business.Suppliers.Capabilities.Services;
 using InventoryManagementSystem.Business.Suppliers.Stock.Services;
+using InventoryManagementSystem.Business.WarehouseAssignments.Services;
 using InventoryManagementSystem.Business.Warehouses.Restrictions.Services;
 using InventoryManagementSystem.DataAccess.Entities;
 using InventoryManagementSystem.DataAccess.Enums;
@@ -15,11 +18,13 @@ namespace InventoryManagementSystem.Business.StockMovements.Services;
 public class StockMovementService : IStockMovementService
 {
     private readonly InventoryDbContext _context;
+    private readonly WarehouseAccess _warehouseAccess;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IWarehouseRestrictionService _warehouseRestrictionService;
     private readonly ISupplierCapabilityService _supplierCapabilityService;
     private readonly ISupplierStockService _supplierStockService;
     private readonly IAuditLogService? _auditLogService;
+    private readonly SalesOrderNumberGenerator _salesOrderNumberGenerator;
 
     public StockMovementService(
         InventoryDbContext context,
@@ -27,24 +32,34 @@ public class StockMovementService : IStockMovementService
         IWarehouseRestrictionService warehouseRestrictionService,
         ISupplierCapabilityService supplierCapabilityService,
         ISupplierStockService supplierStockService,
-        IAuditLogService? auditLogService = null)
+        IAuditLogService? auditLogService = null,
+        SalesOrderNumberGenerator? salesOrderNumberGenerator = null)
     {
         _context = context;
+        _warehouseAccess = new WarehouseAccess(context);
         _httpContextAccessor = httpContextAccessor;
         _warehouseRestrictionService = warehouseRestrictionService;
         _supplierCapabilityService = supplierCapabilityService;
         _supplierStockService = supplierStockService;
         _auditLogService = auditLogService;
+        _salesOrderNumberGenerator = salesOrderNumberGenerator ?? new SalesOrderNumberGenerator();
     }
 
     public async Task<StockMovementOperationResult<StockMovementResponse>> RecordMovementAsync(RecordMovementRequest request)
     {
         // Rule 10: Extract actor from JWT
-        string? userId = _httpContextAccessor.HttpContext?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrWhiteSpace(userId))
+        var user = _httpContextAccessor.HttpContext?.User;
+        var userId = user is null ? null : WarehouseAccess.UserId(user);
+        if (user is null || string.IsNullOrWhiteSpace(userId))
         {
             return new StockMovementOperationResult<StockMovementResponse> { Status = StockMovementOperationStatus.UnauthorizedActor };
         }
+
+        if (!await _warehouseAccess.CanAccessAsync(user, request.WarehouseId, WarehouseAssignmentRole.Supervisor))
+            return new StockMovementOperationResult<StockMovementResponse> { Status = StockMovementOperationStatus.ForbiddenWarehouse };
+
+        if (request.Type is StockMovementType.TransferIn or StockMovementType.TransferOut)
+            return new StockMovementOperationResult<StockMovementResponse> { Status = StockMovementOperationStatus.TransferRequiresPairedOperation };
 
         // Rule 1: Quantity > 0
         if (request.Quantity <= 0)
@@ -196,7 +211,7 @@ public class StockMovementService : IStockMovementService
             // Rule 4: Prevent negative physical stock for outgoing movements (evaluated under transaction lock)
             if (isOutbound)
             {
-                decimal currentStock = await GetCurrentStockAsync(request.WarehouseId, request.ProductId);
+                decimal currentStock = await CalculateCurrentStockAsync(request.WarehouseId, request.ProductId);
 
                 if (currentStock - request.Quantity < 0)
                 {
@@ -234,6 +249,69 @@ public class StockMovementService : IStockMovementService
                     1,
                     userId);
 
+                if (transaction != null) await transaction.CommitAsync();
+            }
+            else if (request.Type == StockMovementType.Sale
+                && string.Equals(request.ReferenceType, "Customer", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(request.ReferenceId))
+            {
+                var customerCandidate = request.ReferenceId.Contains('|')
+                    ? request.ReferenceId.Split('|')[0].Trim()
+                    : request.ReferenceId.Trim();
+
+                if (Guid.TryParse(customerCandidate, out var customerId))
+                {
+                    var customerExists = await _context.Customers.AsNoTracking()
+                        .AnyAsync(c => c.Id == customerId && c.IsActive);
+
+                    if (customerExists)
+                    {
+                        var unitPrice = await ResolveSaleUnitPriceAsync(request.ProductId, request.UnitPrice);
+                        var salesOrderId = Guid.NewGuid();
+                        var now = DateTime.UtcNow;
+                        var salesOrderNumber = await GenerateUniqueSalesOrderNumberAsync();
+                        var noteSuffix = request.ReferenceId.Contains('|')
+                            ? request.ReferenceId[(request.ReferenceId.IndexOf('|') + 1)..].Trim()
+                            : null;
+                        var notes = string.IsNullOrWhiteSpace(noteSuffix)
+                            ? "Direct sale recorded via Stock Movements (immediate dispatch)."
+                            : $"Direct sale recorded via Stock Movements (immediate dispatch). Ref: {noteSuffix}";
+
+                        var salesOrder = new SalesOrder
+                        {
+                            Id = salesOrderId,
+                            SalesOrderNumber = salesOrderNumber,
+                            CustomerId = customerId,
+                            WarehouseId = request.WarehouseId,
+                            OrderDate = now,
+                            Status = SalesOrderStatuses.Fulfilled,
+                            Notes = notes.Length > 1000 ? notes[..1000] : notes,
+                            CreatedByUserId = userId,
+                            CreatedAt = now,
+                            SalesOrderLines =
+                            [
+                                new SalesOrderLine
+                                {
+                                    Id = Guid.NewGuid(),
+                                    SalesOrderId = salesOrderId,
+                                    LineNumber = 1,
+                                    ProductId = request.ProductId,
+                                    QuantityOrdered = request.Quantity,
+                                    QuantityFulfilled = request.Quantity,
+                                    UnitPrice = unitPrice,
+                                    CreatedAt = now
+                                }
+                            ]
+                        };
+
+                        movement.ReferenceType = "SalesOrder";
+                        movement.ReferenceId = salesOrderNumber;
+                        _context.SalesOrders.Add(salesOrder);
+                    }
+                }
+
+                _context.StockMovements.Add(movement);
+                await _context.SaveChangesAsync();
                 if (transaction != null) await transaction.CommitAsync();
             }
             else
@@ -285,30 +363,90 @@ public class StockMovementService : IStockMovementService
         }
     }
 
+    private async Task<string> GenerateUniqueSalesOrderNumberAsync()
+    {
+        string orderNumber;
+        do
+        {
+            orderNumber = _salesOrderNumberGenerator.Generate();
+        } while (await _context.SalesOrders.AsNoTracking().AnyAsync(so => so.SalesOrderNumber == orderNumber));
+        return orderNumber;
+    }
+
+    private async Task<decimal> ResolveSaleUnitPriceAsync(Guid productId, decimal? requestedUnitPrice)
+    {
+        if (requestedUnitPrice is > 0m)
+            return decimal.Round(requestedUnitPrice.Value, 2);
+
+        var productPrice = await _context.Products.AsNoTracking()
+            .Where(p => p.Id == productId)
+            .Select(p => p.SellingPrice)
+            .FirstOrDefaultAsync();
+        if (productPrice > 0m)
+            return productPrice;
+
+        var recentSalePrice = await _context.SalesOrderLines.AsNoTracking()
+            .Where(l => l.ProductId == productId && l.UnitPrice > 0m)
+            .OrderByDescending(l => l.CreatedAt)
+            .Select(l => (decimal?)l.UnitPrice)
+            .FirstOrDefaultAsync();
+        if (recentSalePrice is > 0m)
+            return recentSalePrice.Value;
+
+        var supplierPrice = await _context.SupplierProducts.AsNoTracking()
+            .Where(sp => sp.ProductId == productId && sp.IsActive && sp.LastPurchasePrice > 0m)
+            .OrderByDescending(sp => sp.IsPreferred)
+            .ThenBy(sp => sp.SupplierId)
+            .Select(sp => sp.LastPurchasePrice)
+            .FirstOrDefaultAsync();
+        return supplierPrice is > 0m ? supplierPrice.Value : 0m;
+    }
+
     public async Task<IReadOnlyCollection<StockMovementResponse>> GetHistoryAsync(Guid warehouseId, Guid productId)
     {
+        var user = _httpContextAccessor.HttpContext?.User;
+        if (user is null || !await _warehouseAccess.CanAccessAsync(user, warehouseId, WarehouseAssignmentRole.Supervisor))
+            return [];
+
+        var isAdmin = WarehouseAccess.IsAdmin(user);
+        var allowed = _warehouseAccess.AssignedWarehouseIds(user, WarehouseAssignmentRole.Supervisor);
         return await _context.StockMovements
             .AsNoTracking()
             .Where(sm => sm.WarehouseId == warehouseId && sm.ProductId == productId)
             .OrderByDescending(sm => sm.CreatedAt)
-            .Select(sm => new StockMovementResponse
+            .Select(sm => new
             {
-                Id = sm.Id,
-                ProductId = sm.ProductId,
-                WarehouseId = sm.WarehouseId,
-                Quantity = sm.Quantity,
-                Type = sm.Type,
-                AdjustmentReasonId = sm.AdjustmentReasonId,
-                AdjustmentReasonName = sm.AdjustmentReason != null ? sm.AdjustmentReason.Name : null,
-                ReferenceType = sm.ReferenceType,
-                ReferenceId = sm.ReferenceId,
-                CreatedByUserId = sm.CreatedByUserId,
-                CreatedAt = sm.CreatedAt
+                Movement = sm,
+                ShowReference = isAdmin || (sm.Type != StockMovementType.TransferIn && sm.Type != StockMovementType.TransferOut)
+                    || (sm.LinkedMovement != null && allowed.Contains(sm.LinkedMovement.WarehouseId))
+            })
+            .Select(row => new StockMovementResponse
+            {
+                Id = row.Movement.Id,
+                ProductId = row.Movement.ProductId,
+                WarehouseId = row.Movement.WarehouseId,
+                Quantity = row.Movement.Quantity,
+                Type = row.Movement.Type,
+                AdjustmentReasonId = row.Movement.AdjustmentReasonId,
+                AdjustmentReasonName = row.Movement.AdjustmentReason != null ? row.Movement.AdjustmentReason.Name : null,
+                ReferenceType = row.ShowReference ? row.Movement.ReferenceType : null,
+                ReferenceId = row.ShowReference ? row.Movement.ReferenceId : null,
+                CreatedByUserId = row.Movement.CreatedByUserId,
+                CreatedAt = row.Movement.CreatedAt
             })
             .ToListAsync();
     }
 
     public async Task<decimal> GetCurrentStockAsync(Guid warehouseId, Guid productId)
+    {
+        var user = _httpContextAccessor.HttpContext?.User;
+        if (user is null || !await _warehouseAccess.CanAccessAsync(user, warehouseId, WarehouseAssignmentRole.Employee))
+            return 0m;
+
+        return await CalculateCurrentStockAsync(warehouseId, productId);
+    }
+
+    private async Task<decimal> CalculateCurrentStockAsync(Guid warehouseId, Guid productId)
     {
         return await _context.StockMovements
             .AsNoTracking()
@@ -325,11 +463,15 @@ public class StockMovementService : IStockMovementService
 
     public async Task<StockMovementOperationResult<List<StockMovementResponse>>> TransferStockAsync(Guid sourceWarehouseId, TransferStockRequest request)
     {
-        string? userId = _httpContextAccessor.HttpContext?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ??
-                         _httpContextAccessor.HttpContext?.User.FindFirst("sub")?.Value;
+        var user = _httpContextAccessor.HttpContext?.User;
+        var userId = user is null ? null : WarehouseAccess.UserId(user);
 
-        if (string.IsNullOrWhiteSpace(userId))
+        if (user is null || string.IsNullOrWhiteSpace(userId))
             return new StockMovementOperationResult<List<StockMovementResponse>> { Status = StockMovementOperationStatus.UnauthorizedActor };
+
+        if (!await _warehouseAccess.CanAccessAsync(user, sourceWarehouseId, WarehouseAssignmentRole.Supervisor) ||
+            !await _warehouseAccess.CanAccessAsync(user, request.DestinationWarehouseId, WarehouseAssignmentRole.Supervisor))
+            return new StockMovementOperationResult<List<StockMovementResponse>> { Status = StockMovementOperationStatus.ForbiddenWarehouse };
 
         if (request.Quantity <= 0)
             return new StockMovementOperationResult<List<StockMovementResponse>> { Status = StockMovementOperationStatus.InvalidQuantity };
@@ -368,7 +510,7 @@ public class StockMovementService : IStockMovementService
             }
 
             // Rule 4: Check if source has enough physical stock (evaluated under lock)
-            decimal currentStock = await GetCurrentStockAsync(sourceWarehouseId, request.ProductId);
+            decimal currentStock = await CalculateCurrentStockAsync(sourceWarehouseId, request.ProductId);
             if (currentStock - request.Quantity < 0)
             {
                 if (transaction != null) await transaction.RollbackAsync();

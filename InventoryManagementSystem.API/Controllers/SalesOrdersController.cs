@@ -24,6 +24,7 @@ public class SalesOrdersController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyCollection<SalesOrderResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyCollection<SalesOrderResponse>>> GetAll(
         [FromQuery] Guid? warehouseId = null,
         [FromQuery] Guid? customerId = null,
@@ -32,7 +33,7 @@ public class SalesOrdersController : ControllerBase
         [FromQuery] DateTime? toDate = null)
     {
         var result = await _salesOrderService.GetAllAsync(warehouseId, customerId, status, fromDate, toDate);
-        return Ok(result);
+        return result is null ? Forbid() : Ok(result);
     }
 
     [HttpGet("{id:guid}")]
@@ -57,7 +58,7 @@ public class SalesOrdersController : ControllerBase
         var result = await _salesOrderService.GetByNumberAsync(salesOrderNumber);
         if (result is null)
         {
-            return NotFound(new { message = $"Sales order '{salesOrderNumber}' was not found." });
+            return NotFound(new { message = "Sales order was not found." });
         }
 
         return Ok(result);
@@ -66,6 +67,7 @@ public class SalesOrdersController : ControllerBase
     [HttpPost]
     [ProducesResponseType(typeof(SalesOrderResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<SalesOrderResponse>> Create([FromBody] CreateSalesOrderRequest request)
@@ -74,6 +76,9 @@ public class SalesOrdersController : ControllerBase
 
         switch (result.Status)
         {
+            case SalesOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case SalesOrderOperationStatus.Success when result.Data is not null:
                 return CreatedAtAction(nameof(GetById), new { id = result.Data.Id }, result.Data);
 
@@ -99,6 +104,7 @@ public class SalesOrdersController : ControllerBase
     [HttpPut("{id:guid}")]
     [ProducesResponseType(typeof(SalesOrderResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<SalesOrderResponse>> Update(Guid id, [FromBody] UpdateSalesOrderRequest request)
@@ -107,6 +113,9 @@ public class SalesOrdersController : ControllerBase
 
         switch (result.Status)
         {
+            case SalesOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case SalesOrderOperationStatus.Success when result.Data is not null:
                 return Ok(result.Data);
 
@@ -130,6 +139,7 @@ public class SalesOrdersController : ControllerBase
     [HttpPost("{id:guid}/confirm")]
     [ProducesResponseType(typeof(SalesOrderResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<SalesOrderResponse>> Confirm(Guid id)
@@ -138,6 +148,9 @@ public class SalesOrdersController : ControllerBase
 
         switch (result.Status)
         {
+            case SalesOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case SalesOrderOperationStatus.Success when result.Data is not null:
                 return Ok(result.Data);
 
@@ -156,6 +169,7 @@ public class SalesOrdersController : ControllerBase
     [HttpPost("{id:guid}/fulfill")]
     [ProducesResponseType(typeof(SalesOrderResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<SalesOrderResponse>> FulfillGoods(Guid id, [FromBody] FulfillSalesOrderRequest request)
@@ -164,6 +178,9 @@ public class SalesOrdersController : ControllerBase
 
         switch (result.Status)
         {
+            case SalesOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case SalesOrderOperationStatus.Success when result.Data is not null:
                 return Ok(result.Data);
 
@@ -187,6 +204,7 @@ public class SalesOrdersController : ControllerBase
     [HttpPost("{id:guid}/cancel")]
     [ProducesResponseType(typeof(SalesOrderResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<SalesOrderResponse>> Cancel(Guid id, [FromQuery] string? reason = null)
@@ -195,6 +213,9 @@ public class SalesOrdersController : ControllerBase
 
         switch (result.Status)
         {
+            case SalesOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case SalesOrderOperationStatus.Success when result.Data is not null:
                 return Ok(result.Data);
 
@@ -213,6 +234,7 @@ public class SalesOrdersController : ControllerBase
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> Delete(Guid id)
@@ -221,6 +243,9 @@ public class SalesOrdersController : ControllerBase
 
         switch (result.Status)
         {
+            case SalesOrderOperationStatus.UnauthorizedActor:
+                return Forbid();
+
             case SalesOrderOperationStatus.Success:
                 return NoContent();
 

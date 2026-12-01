@@ -2,6 +2,7 @@ namespace InventoryManagementSystem.Business.Assistant.DTOs;
 
 public class AssistantStreamEvent
 {
+    public IReadOnlyList<InventoryManagementSystem.Business.PurchaseOrders.Agent.PurchaseOrderProposal>? Proposals { get; set; }
     public string Event { get; set; } = "token"; // "thinking", "tool_start", "tool_complete", "token", "done", "error"
     public string? Delta { get; set; }
     public string? Tool { get; set; }
