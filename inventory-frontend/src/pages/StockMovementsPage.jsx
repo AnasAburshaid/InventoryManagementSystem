@@ -1117,7 +1117,9 @@ export const StockMovementsPage = () => {
 
                         <div>
                             <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-[#CBD5E1] mb-1.5 block">
-                                Reference # (PO / Invoice / Note)
+                                {movementType === 'AdjustmentIn' || movementType === 'AdjustmentOut'
+                                    ? 'Reference / Audit Note (Required if no Reason)'
+                                    : 'Reference # (PO / Invoice / Receipt — Optional)'}
                             </label>
                             <input
                                 type="text"

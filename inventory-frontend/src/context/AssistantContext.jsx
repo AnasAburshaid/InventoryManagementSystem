@@ -88,11 +88,16 @@ export const AssistantProvider = ({ children }) => {
         };
 
         const historySnapshot = messages
-            .filter(m => (m.content || m.draftReceipts?.length) && !m.isError)
+            .filter(m => (m.content || m.draftReceipts?.length || m.salesDraftReceipts?.length) && !m.isError)
             .map(m => ({
                 role: m.role,
-                content: [m.content, ...(m.draftReceipts || []).map(draft =>
-                    'Draft purchase order created: ' + draft.purchaseOrderNumber + ' (' + draft.id + ').')].filter(Boolean).join('\n')
+                content: [
+                    m.content,
+                    ...(m.draftReceipts || []).map(draft =>
+                        'Draft purchase order created: ' + draft.purchaseOrderNumber + ' (' + draft.id + ').'),
+                    ...(m.salesDraftReceipts || []).map(draft =>
+                        'Draft sales order created: ' + draft.salesOrderNumber + ' (' + draft.id + ').')
+                ].filter(Boolean).join('\n')
             }));
 
         setMessages(prev => [...prev, userMsg, assistantPlaceholder]);
@@ -102,6 +107,11 @@ export const AssistantProvider = ({ children }) => {
 
         const abortController = new AbortController();
         abortControllerRef.current = abortController;
+        let timedOut = false;
+        const timeoutId = setTimeout(() => {
+            timedOut = true;
+            abortController.abort();
+        }, 90000);
 
         try {
             await assistantService.streamChatMessage(
@@ -110,9 +120,9 @@ export const AssistantProvider = ({ children }) => {
                 null,
                 (evt) => {
                     if (evt.event === 'thinking') {
-                        setStreamingStatus(evt.message || 'Analyzing inquiry...');
+                        setStreamingStatus('Thinking...');
                     } else if (evt.event === 'tool_start') {
-                        setStreamingStatus(evt.message || `Consulting ${evt.tool}...`);
+                        setStreamingStatus('Checking inventory and order records...');
                         setMessages((prev) =>
                             prev.map((m) => {
                                 if (m.id !== assistantMsgId) return m;
@@ -124,10 +134,18 @@ export const AssistantProvider = ({ children }) => {
                             })
                         );
                     } else if (evt.event === 'tool_complete') {
-                        setStreamingStatus(`Analyzing results from ${evt.tool}...`);
+                        setStreamingStatus('Preparing response...');
                     } else if (evt.event === 'purchase_order_proposal') {
                         setMessages(prev => prev.map(message => message.id === assistantMsgId
                             ? { ...message, content: evt.message || message.content, proposals: [...(message.proposals || []), ...evt.proposals] }
+                            : message));
+                    } else if (evt.event === 'sales_order_proposal') {
+                        setMessages(prev => prev.map(message => message.id === assistantMsgId
+                            ? {
+                                ...message,
+                                content: evt.message || message.content,
+                                salesOrderProposals: [...(message.salesOrderProposals || []), ...(evt.salesOrderProposals || [])]
+                            }
                             : message));
                     } else if (evt.event === 'token') {
                         setStreamingStatus('');
@@ -162,7 +180,7 @@ export const AssistantProvider = ({ children }) => {
                                         ...m,
                                         isStreaming: false,
                                         isError: true,
-                                        content: m.content ? `${m.content}\n\n⚠️ ${errMsg}` : `⚠️ ${errMsg}`
+                                        content: m.content ? `${m.content}\n\n${errMsg}` : errMsg
                                     }
                                     : m
                             )
@@ -174,7 +192,7 @@ export const AssistantProvider = ({ children }) => {
                 abortController.signal
             );
         } catch (err) {
-            if (err.name === 'AbortError') {
+            if (err.name === 'AbortError' && !timedOut) {
                 setMessages((prev) =>
                     prev.map((m) =>
                         m.id === assistantMsgId
@@ -188,7 +206,9 @@ export const AssistantProvider = ({ children }) => {
                 );
             } else {
                 console.error('Assistant streaming error:', err);
-                const errMsg = err.message || 'Unable to communicate with the AI model. Please verify your connection.';
+                const errMsg = timedOut
+                    ? 'The AI assistant timed out waiting for a response. Please try again.'
+                    : (err.message || 'Unable to communicate with the AI model. Please verify your connection.');
                 setError(errMsg);
                 setMessages((prev) =>
                     prev.map((m) =>
@@ -197,13 +217,25 @@ export const AssistantProvider = ({ children }) => {
                                 ...m,
                                 isStreaming: false,
                                 isError: true,
-                                content: m.content ? `${m.content}\n\n⚠️ ${errMsg}` : `⚠️ ${errMsg}`
+                                content: m.content ? `${m.content}\n\n${errMsg}` : errMsg
                             }
                             : m
                     )
                 );
             }
         } finally {
+            clearTimeout(timeoutId);
+            setMessages((prev) =>
+                prev.map((m) =>
+                    m.id === assistantMsgId && m.isStreaming
+                        ? {
+                            ...m,
+                            isStreaming: false,
+                            content: m.content || (m.proposals?.length ? m.content : 'The assistant did not return a response. Please try again.')
+                        }
+                        : m
+                )
+            );
             setLoading(false);
             setIsStreaming(false);
             setStreamingStatus('');
@@ -263,6 +295,34 @@ export const AssistantProvider = ({ children }) => {
             : message));
     }, []);
 
+    const updateSalesProposal = useCallback((messageId, updatedProposal) => {
+        setMessages(previous => previous.map(message => message.id === messageId
+            ? {
+                ...message,
+                salesOrderProposals: (message.salesOrderProposals || []).map(p => p.id === updatedProposal.id ? updatedProposal : p)
+            }
+            : message));
+    }, []);
+
+    const recordSalesDraftReceipt = useCallback((messageId, proposalId, draft) => {
+        setMessages(previous => previous.map(message => message.id === messageId
+            ? {
+                ...message,
+                salesDraftReceipts: [...(message.salesDraftReceipts || []), draft],
+                salesProposalReceipts: { ...(message.salesProposalReceipts || {}), [proposalId]: draft }
+            }
+            : message));
+    }, []);
+
+    const markSalesProposalCancelled = useCallback((messageId, proposalId) => {
+        setMessages(previous => previous.map(message => message.id === messageId
+            ? {
+                ...message,
+                cancelledSalesProposals: { ...(message.cancelledSalesProposals || {}), [proposalId]: true }
+            }
+            : message));
+    }, []);
+
     return (
         <AssistantContext.Provider value={{
             messages,
@@ -278,7 +338,10 @@ export const AssistantProvider = ({ children }) => {
             clearChat,
             updateProposal,
             recordDraftReceipt,
-            markProposalCancelled
+            markProposalCancelled,
+            updateSalesProposal,
+            recordSalesDraftReceipt,
+            markSalesProposalCancelled
         }}>
             {children}
         </AssistantContext.Provider>

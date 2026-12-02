@@ -1,0 +1,17 @@
+.git/
+.github/
+.vs/
+.idea/
+**/bin/
+**/obj/
+**/node_modules/
+inventory-frontend/
+InventoryManagementSystem/
+Database/
+.env
+.env.*
+*.user
+*.suo
+*.log
+*.md
+*.sql

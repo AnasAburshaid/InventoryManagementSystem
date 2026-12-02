@@ -16,8 +16,23 @@ export const warehouseService = {
         return response.data;
     },
 
+    async update(id, data) {
+        const response = await api.put(`/warehouses/${id}`, data);
+        return response.data;
+    },
+
     async changeStatus(id, isActive) {
         const response = await api.patch(`/warehouses/${id}/status`, { isActive });
+        return response.data;
+    },
+
+    async getDeleteCheck(id) {
+        const response = await api.get(`/warehouses/${id}/delete-check`);
+        return response.data;
+    },
+
+    async remove(id) {
+        const response = await api.delete(`/warehouses/${id}`);
         return response.data;
     },
 
@@ -59,6 +74,11 @@ export const warehouseService = {
 
     async getEligibleProducts(warehouseId) {
         const response = await api.get(`/warehouses/${warehouseId}/eligible-products`);
+        return response.data;
+    },
+
+    async updateSellingPrice(warehouseId, productId, sellingPrice) {
+        const response = await api.put(`/warehouses/${warehouseId}/selling-prices/${productId}`, { sellingPrice });
         return response.data;
     }
 };

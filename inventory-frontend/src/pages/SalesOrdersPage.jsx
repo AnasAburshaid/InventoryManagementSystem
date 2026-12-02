@@ -1,5 +1,6 @@
 import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import salesOrderService from '../services/salesOrderService';
 import customerService from '../services/customerService';
 import warehouseService from '../services/warehouseService';
@@ -51,6 +52,8 @@ const STATUS_BADGES = {
 
 export const SalesOrdersPage = () => {
     const { permissions } = useAuth();
+    const [searchParams] = useSearchParams();
+    const lastDeepLinkIdRef = useRef(null);
     const [orderRows, setOrders] = useState([]);
     const orders = orderRows.filter(order => permissions.canWarehouse(order.warehouseId));
     const [customers, setCustomers] = useState([]);
@@ -185,6 +188,14 @@ export const SalesOrdersPage = () => {
             setDetailLoading(false);
         }
     };
+
+    useEffect(() => {
+        const deepLinkId = searchParams.get('id');
+        if (deepLinkId && lastDeepLinkIdRef.current !== deepLinkId) {
+            lastDeepLinkIdRef.current = deepLinkId;
+            refreshSelectedOrder(deepLinkId);
+        }
+    }, [searchParams]);
 
     const handleCreateOrder = async (e) => {
         e.preventDefault();

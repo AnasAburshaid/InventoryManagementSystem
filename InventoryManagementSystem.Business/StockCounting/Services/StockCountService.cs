@@ -103,10 +103,31 @@ public class StockCountService : IStockCountService
             CreatedAt = DateTime.UtcNow
         };
 
-        // Snapshot current system stock per product from the immutable ledger
+        // Snapshot current system stock per product from the immutable ledger in one grouped query
+        var productIds = productsToCount.Select(p => p.Id).ToList();
+
+        var stockByProduct = productIds.Count == 0
+            ? new Dictionary<Guid, decimal>()
+            : await _context.StockMovements
+                .AsNoTracking()
+                .Where(m => m.WarehouseId == request.WarehouseId && productIds.Contains(m.ProductId))
+                .GroupBy(m => m.ProductId)
+                .Select(g => new
+                {
+                    ProductId = g.Key,
+                    Stock = g.Sum(m =>
+                        (m.Type == StockMovementType.Purchase ||
+                         m.Type == StockMovementType.AdjustmentIn ||
+                         m.Type == StockMovementType.TransferIn) ? m.Quantity :
+                        (m.Type == StockMovementType.Sale ||
+                         m.Type == StockMovementType.AdjustmentOut ||
+                         m.Type == StockMovementType.TransferOut) ? -m.Quantity : 0m)
+                })
+                .ToDictionaryAsync(x => x.ProductId, x => x.Stock, cancellationToken);
+
         foreach (var product in productsToCount)
         {
-            decimal systemQuantity = await GetCurrentSystemStockAsync(request.WarehouseId, product.Id, cancellationToken);
+            decimal systemQuantity = stockByProduct.GetValueOrDefault(product.Id);
 
             session.Items.Add(new StockCountItem
             {
@@ -166,6 +187,7 @@ public class StockCountService : IStockCountService
     {
         IQueryable<StockCountSession> query = _context.StockCountSessions
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(s => s.Warehouse)
             .Include(s => s.Items)
                 .ThenInclude(i => i.Product)

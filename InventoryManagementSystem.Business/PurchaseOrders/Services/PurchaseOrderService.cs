@@ -64,10 +64,7 @@ public class PurchaseOrderService : IPurchaseOrderService
 
         var query = _warehouseScope.PurchaseOrders()
             .AsNoTracking()
-            .Include(po => po.Supplier)
-            .Include(po => po.Warehouse)
-            .Include(po => po.PurchaseOrderLines)
-                .ThenInclude(pol => pol.Product)
+            .AsSplitQuery()
             .AsQueryable();
 
         if (warehouseId.HasValue)
@@ -99,12 +96,43 @@ public class PurchaseOrderService : IPurchaseOrderService
             query = query.Where(po => po.OrderDate <= endBoundary);
         }
 
-        var list = await query
-            .OrderByDescending(po => po.OrderDate)
+        return await query
+            .OrderByDescending(po => po.UpdatedAt ?? po.CreatedAt)
             .ThenByDescending(po => po.CreatedAt)
+            .Select(po => new PurchaseOrderResponse
+            {
+                Id = po.Id,
+                PurchaseOrderNumber = po.PurchaseOrderNumber,
+                SupplierId = po.SupplierId,
+                SupplierName = po.Supplier != null ? po.Supplier.Name : string.Empty,
+                WarehouseId = po.WarehouseId,
+                WarehouseName = po.Warehouse != null ? po.Warehouse.Name : string.Empty,
+                WarehouseCode = po.Warehouse != null ? po.Warehouse.Code : string.Empty,
+                OrderDate = po.OrderDate,
+                ExpectedDeliveryDate = po.ExpectedDeliveryDate,
+                Status = po.Status,
+                Notes = po.Notes,
+                CreatedByUserId = po.CreatedByUserId,
+                CreatedAt = po.CreatedAt,
+                UpdatedAt = po.UpdatedAt,
+                Lines = po.PurchaseOrderLines
+                    .OrderBy(l => l.LineNumber)
+                    .Select(l => new PurchaseOrderLineResponse
+                    {
+                        Id = l.Id,
+                        PurchaseOrderId = l.PurchaseOrderId,
+                        LineNumber = l.LineNumber,
+                        ProductId = l.ProductId,
+                        ProductName = l.Product != null ? l.Product.Name : string.Empty,
+                        ProductSku = l.Product != null ? l.Product.Sku : string.Empty,
+                        QuantityOrdered = l.QuantityOrdered,
+                        QuantityReceived = l.QuantityReceived,
+                        UnitCost = l.UnitCost,
+                        CreatedAt = l.CreatedAt
+                    })
+                    .ToList()
+            })
             .ToListAsync();
-
-        return list.Select(MapToResponse).ToList();
     }
 
     public Task<PurchaseOrderResponse?> GetByIdAsync(Guid id) =>
@@ -335,7 +363,22 @@ public class PurchaseOrderService : IPurchaseOrderService
                 "PurchaseOrder",
                 createdPo.Id.ToString(),
                 createdPo.WarehouseId,
-                new { createdPo.PurchaseOrderNumber, createdPo.SupplierId, TotalLines = createdPo.Lines.Count });
+                new
+                {
+                    createdPo.PurchaseOrderNumber,
+                    createdPo.WarehouseName,
+                    createdPo.SupplierName,
+                    createdPo.TotalAmount,
+                    TotalLines = createdPo.Lines.Count,
+                    Items = createdPo.Lines.Select(l => new
+                    {
+                        l.ProductName,
+                        l.ProductSku,
+                        Quantity = l.QuantityOrdered,
+                        UnitPrice = l.UnitCost,
+                        l.LineTotal
+                    }).ToList()
+                });
         }
 
         return new PurchaseOrderOperationResult<PurchaseOrderResponse>

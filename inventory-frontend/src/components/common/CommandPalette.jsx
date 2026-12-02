@@ -20,7 +20,6 @@ import {
     ArrowLeftRight,
     Plus,
     SlidersHorizontal,
-    Keyboard,
     CornerDownLeft,
     Sparkles,
     ShieldAlert,
@@ -28,7 +27,7 @@ import {
     Moon
 } from 'lucide-react';
 
-export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
+export const CommandPalette = ({ isOpen, onClose }) => {
     const [query, setQuery] = useState('');
     const [selectedIndex, setSelectedIndex] = useState(0);
     const inputRef = useRef(null);
@@ -205,17 +204,6 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
                 setTimeout(() => window.dispatchEvent(new CustomEvent('open-configure-threshold')), 150);
             }
         },
-        {
-            category: 'Quick Actions',
-            name: 'View Keyboard Shortcuts',
-            description: 'Show full cheat sheet of navigation and action shortcuts',
-            icon: Keyboard,
-            color: 'text-slate-700 bg-slate-100',
-            shortcut: '?',
-            action: () => {
-                if (onOpenShortcuts) onOpenShortcuts();
-            }
-        }
     ];
 
     // Filter items
@@ -227,8 +215,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
         return (
             item.name.toLowerCase().includes(q) ||
             item.description.toLowerCase().includes(q) ||
-            item.category.toLowerCase().includes(q) ||
-            item.shortcut?.toLowerCase().includes(q)
+            item.category.toLowerCase().includes(q)
         );
     });
 
@@ -284,7 +271,7 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
                         type="text"
                         value={query}
                         onChange={(e) => { setQuery(e.target.value); setSelectedIndex(0); }}
-                        placeholder="Search pages, actions, or type a shortcut... (e.g. stock, reorder, audit)"
+                        placeholder="Search pages or actions... (e.g. stock, reorder, audit)"
                         className="w-full bg-transparent text-sm font-medium text-slate-900 dark:text-[#F1F5F9] placeholder-slate-400 focus:outline-none"
                     />
                     {query && (
@@ -340,11 +327,6 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
                                     </div>
 
                                     <div className="flex items-center gap-2 shrink-0 ml-4">
-                                        {item.shortcut && (
-                                            <span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-[#94A3B8] bg-white dark:bg-[#111827] border border-slate-200 dark:border-[#334155] px-2 py-0.5 rounded shadow-2xs">
-                                                {item.shortcut}
-                                            </span>
-                                        )}
                                         {isSelected && (
                                             <CornerDownLeft className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                                         )}
@@ -366,10 +348,6 @@ export const CommandPalette = ({ isOpen, onClose, onOpenShortcuts }) => {
                         <span className="flex items-center gap-1">
                             <kbd className="rounded border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] px-1.5 py-0.5 font-mono text-[10px]">↵</kbd>
                             Select
-                        </span>
-                        <span className="flex items-center gap-1">
-                            <kbd className="rounded border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] px-1.5 py-0.5 font-mono text-[10px]">?</kbd>
-                            Shortcuts Guide
                         </span>
                     </div>
                     <span className="font-semibold text-slate-600 dark:text-[#94A3B8]">Inventory Management Portal</span>

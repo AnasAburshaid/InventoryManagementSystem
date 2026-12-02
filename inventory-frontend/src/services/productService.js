@@ -16,6 +16,26 @@ export const productService = {
         return response.data;
     },
 
+    async update(id, data) {
+        const response = await api.put(`/products/${id}`, data);
+        return response.data;
+    },
+
+    async changeStatus(id, isActive) {
+        const response = await api.patch(`/products/${id}/status`, { isActive });
+        return response.data;
+    },
+
+    async getDeleteCheck(id) {
+        const response = await api.get(`/products/${id}/delete-check`);
+        return response.data;
+    },
+
+    async remove(id) {
+        const response = await api.delete(`/products/${id}`);
+        return response.data;
+    },
+
     async getCategories() {
         const response = await api.get('/categories');
         return response.data;

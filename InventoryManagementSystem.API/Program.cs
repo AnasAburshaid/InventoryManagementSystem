@@ -30,11 +30,15 @@ using InventoryManagementSystem.DataAccess.Identity.Seeding;
 using InventoryManagementSystem.DataAccess.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using System.Security.Claims;
 using System.Text;
+using System.Threading.RateLimiting;
 
 var seedDevelopmentUsers = args.Contains(DevelopmentTestUserCommand.Flag, StringComparer.Ordinal);
 var rollback = false;
@@ -71,8 +75,12 @@ if (seedDevelopmentUsers)
     builder.Logging.ClearProviders();
 }
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "Connection string 'DefaultConnection' was not configured. Set ConnectionStrings__DefaultConnection via environment variables or Development configuration.");
+}
 
 builder.Services.AddDbContext<ApplicationIdentityDbContext>(options =>
     options.UseSqlServer(connectionString));
@@ -104,7 +112,12 @@ builder.Services.Configure<JwtSettings>(
     builder.Configuration.GetSection(JwtSettings.SectionName));
 
 JwtSettings jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName)
-    .Get<JwtSettings>()?? throw new InvalidOperationException("JWT settings were not configured.");
+    .Get<JwtSettings>() ?? throw new InvalidOperationException("JWT settings were not configured.");
+if (string.IsNullOrWhiteSpace(jwtSettings.SigningKey))
+{
+    throw new InvalidOperationException(
+        "JWT SigningKey was not configured. Set Jwt__SigningKey via user secrets or environment variables.");
+}
 
 builder.Services.AddAuthentication(options =>
     {
@@ -180,9 +193,12 @@ builder.Services.AddScoped<IAssistantTool, GetStockCountsTool>();
 builder.Services.AddScoped<IAssistantTool, GetAuditLogsTool>();
 builder.Services.AddScoped<IAssistantTool, GetDemandForecastsTool>();
 builder.Services.AddScoped<IAssistantTool, PreparePurchaseOrderProposalTool>();
+builder.Services.AddScoped<IAssistantTool, PrepareSalesOrderProposalTool>();
 builder.Services.AddScoped<InventoryManagementSystem.Business.PurchaseOrders.Agent.PurchaseOrderProposalService>();
 builder.Services.AddScoped<InventoryManagementSystem.Business.PurchaseOrders.Agent.PurchaseOrderProposalPlanner>();
+builder.Services.AddScoped<InventoryManagementSystem.Business.SalesOrders.Agent.SalesOrderProposalService>();
 builder.Services.AddScoped<InventoryManagementSystem.Business.WarehouseAssignments.Services.WarehouseAccess>();
+builder.Services.AddScoped<InventoryManagementSystem.Business.Users.Services.UserManagementService>();
 builder.Services.AddDataProtection();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IAssistantToolRegistry, AssistantToolRegistry>();
@@ -191,13 +207,67 @@ builder.Services.AddScoped<IForecastingService, ForecastingService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuthorizationHandler, WarehouseRoleHandler>();
 
-builder.Services.AddControllers();
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
         // This makes Swagger and Postman show "Manager" instead of 2
         options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
     });
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+});
+builder.Services.AddHealthChecks();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+int authPermitPerMinute = builder.Configuration.GetValue<int?>("RateLimiting:AuthPermitPerMinute") ?? 20;
+int aiPermitPerMinute = builder.Configuration.GetValue<int?>("RateLimiting:AiPermitPerMinute") ?? 15;
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, token) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(new
+        {
+            status = StatusCodes.Status429TooManyRequests,
+            message = "Too many requests. Please wait a moment and try again."
+        }, token);
+    };
+
+    options.AddPolicy("auth", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = authPermitPerMinute,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy("ai", httpContext =>
+    {
+        string? userId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? httpContext.User.FindFirst("sub")?.Value;
+        string key = !string.IsNullOrWhiteSpace(userId)
+            ? $"user:{userId}"
+            : $"ip:{httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: key,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = aiPermitPerMinute,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            });
+    });
+});
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(options =>
@@ -240,15 +310,40 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAuthenticatedUser().AddRequirements(new WarehouseRoleRequirement(WarehouseAssignmentRole.Employee)));
 });
 
-// Allow our React frontend to communicate with the API
+var configuredOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins")
+    .GetChildren()
+    .Select(c => c.Value)
+    .Where(v => !string.IsNullOrWhiteSpace(v))
+    .Select(v => v!.Trim().TrimEnd('/'))
+    .ToList();
+
+string? rawOrigins = builder.Configuration["Cors:AllowedOrigins"];
+if (!string.IsNullOrWhiteSpace(rawOrigins))
+{
+    configuredOrigins.AddRange(
+        rawOrigins.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(o => o.TrimEnd('/')));
+}
+
+if (configuredOrigins.Count == 0 && builder.Environment.IsDevelopment())
+{
+    configuredOrigins.Add("http://localhost:5173");
+    configuredOrigins.Add("http://localhost:3000");
+}
+
+string[] allowedOrigins = configuredOrigins.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowReactFrontend", policy =>
     {
-        policy.SetIsOriginAllowed(_ => true)
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
+        if (allowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedOrigins)
+                  .AllowAnyHeader()
+                  .AllowAnyMethod()
+                  .AllowCredentials();
+        }
     });
 });
 
@@ -290,12 +385,32 @@ using (IServiceScope scope = app.Services.CreateScope())
         adminFullName);
 }
 
+app.UseForwardedHeaders();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+else
+{
+    app.UseExceptionHandler(errorApp =>
+    {
+        errorApp.Run(async context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            context.Response.ContentType = "application/problem+json";
+            await context.Response.WriteAsJsonAsync(new
+            {
+                status = StatusCodes.Status500InternalServerError,
+                title = "An unexpected error occurred."
+            });
+        });
+    });
+    app.UseHsts();
+}
 
+app.UseResponseCompression();
 app.UseCors("AllowReactFrontend");
 
 if (!app.Environment.IsDevelopment())
@@ -305,7 +420,9 @@ if (!app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
+app.MapHealthChecks("/health").AllowAnonymous();
 app.MapControllers();
 app.Run();
 public partial class Program { }

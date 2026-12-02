@@ -8,6 +8,12 @@ export const assistantService = {
         const response = action === 'edit' ? await api.put(path, body) : await api.post(path + '/' + action, body);
         return response.data;
     },
+    async actOnSalesOrderProposal(proposal, action, changes) {
+        const path = '/warehouses/' + proposal.warehouseId + '/sales-order-proposals/' + proposal.id;
+        const body = { token: proposal.token, ...changes };
+        const response = action === 'edit' ? await api.put(path, body) : await api.post(path + '/' + action, body);
+        return response.data;
+    },
     async sendMessage(message, history = [], activeWarehouseId = null) {
         const response = await api.post('/assistant/chat', {
             message,
@@ -48,6 +54,7 @@ export const assistantService = {
         const reader = response.body.getReader();
         const decoder = new TextDecoder('utf-8');
         let buffer = '';
+        let receivedTerminalEvent = false;
 
         try {
             while (true) {
@@ -71,17 +78,26 @@ export const assistantService = {
                     } else if (trimmed.startsWith('data:')) {
                         const dataPayload = trimmed.substring(5).trim();
                         if (dataPayload === '[DONE]') {
+                            receivedTerminalEvent = true;
                             onEvent?.({ event: 'done' });
                         } else {
                             try {
                                 const parsed = JSON.parse(dataPayload);
-                                onEvent?.({ ...parsed, event: parsed.event || currentEvent });
+                                const eventName = parsed.event || currentEvent;
+                                if (eventName === 'done' || eventName === 'error') {
+                                    receivedTerminalEvent = true;
+                                }
+                                onEvent?.({ ...parsed, event: eventName });
                             } catch (err) {
                                 console.warn('Failed to process an assistant event:', err);
                             }
                         }
                     }
                 }
+            }
+
+            if (!receivedTerminalEvent) {
+                throw new Error('The assistant response was interrupted before completing. Please try again.');
             }
         } finally {
             reader.releaseLock();

@@ -1,4 +1,4 @@
-import React from 'react';
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { AssistantProvider } from './context/AssistantContext';
@@ -6,23 +6,31 @@ import { ThemeProvider } from './context/ThemeContext';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import Layout from './components/layout/Layout';
 import LoginPage from './pages/LoginPage';
-import DashboardPage from './pages/DashboardPage';
-import WarehousesPage from './pages/WarehousesPage';
-import WarehouseDetailPage from './pages/WarehouseDetailPage';
-import ProductsPage from './pages/ProductsPage';
-import StockMovementsPage from './pages/StockMovementsPage';
-import SuppliersPage from './pages/SuppliersPage';
-import SupplierDetailPage from './pages/SupplierDetailPage';
-import CustomersPage from './pages/CustomersPage';
-import SupplierProductsPage from './pages/SupplierProductsPage';
-import PurchaseOrdersPage from './pages/PurchaseOrdersPage';
-import SalesOrdersPage from './pages/SalesOrdersPage';
-import StockCountsPage from './pages/StockCountsPage';
-import ReplenishmentPage from './pages/ReplenishmentPage';
-import AuditLogsPage from './pages/AuditLogsPage';
-import AssistantPage from './pages/AssistantPage';
-import DemandForecastingPage from './pages/DemandForecastingPage';
-import ProfilePage from './pages/ProfilePage';
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const WarehousesPage = lazy(() => import('./pages/WarehousesPage'));
+const WarehouseDetailPage = lazy(() => import('./pages/WarehouseDetailPage'));
+const ProductsPage = lazy(() => import('./pages/ProductsPage'));
+const StockMovementsPage = lazy(() => import('./pages/StockMovementsPage'));
+const SuppliersPage = lazy(() => import('./pages/SuppliersPage'));
+const SupplierDetailPage = lazy(() => import('./pages/SupplierDetailPage'));
+const CustomersPage = lazy(() => import('./pages/CustomersPage'));
+const SupplierProductsPage = lazy(() => import('./pages/SupplierProductsPage'));
+const PurchaseOrdersPage = lazy(() => import('./pages/PurchaseOrdersPage'));
+const SalesOrdersPage = lazy(() => import('./pages/SalesOrdersPage'));
+const StockCountsPage = lazy(() => import('./pages/StockCountsPage'));
+const ReplenishmentPage = lazy(() => import('./pages/ReplenishmentPage'));
+const AuditLogsPage = lazy(() => import('./pages/AuditLogsPage'));
+const AssistantPage = lazy(() => import('./pages/AssistantPage'));
+const DemandForecastingPage = lazy(() => import('./pages/DemandForecastingPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const UsersPage = lazy(() => import('./pages/UsersPage'));
+
+const PageLoader = () => (
+    <div className="flex min-h-[40vh] items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" aria-label="Loading page" />
+    </div>
+);
 
 function App() {
     return (
@@ -30,6 +38,7 @@ function App() {
             <AuthProvider>
                 <AssistantProvider>
                 <BrowserRouter>
+                    <Suspense fallback={<PageLoader />}>
                     <Routes>
                     {/* Public Login Route */}
                     <Route path="/login" element={<LoginPage />} />
@@ -202,8 +211,14 @@ function App() {
                             <Layout><DemandForecastingPage /></Layout>
                         </ProtectedRoute>
                     } />
+                    <Route path="/users" element={
+                        <ProtectedRoute>
+                            <Layout><UsersPage /></Layout>
+                        </ProtectedRoute>
+                    } />
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
+                </Suspense>
             </BrowserRouter>
                 </AssistantProvider>
         </AuthProvider>

@@ -41,7 +41,10 @@ SECURITY AND OPERATIONAL INVARIANTS:
    - Then call `prepare_purchase_order_proposal` with the verified warehouse, `stock_criterion` (""zero"", ""low"", or ""requested""), and `max_proposals` when multiple proposals are requested. You may omit `category` and `product` when `stock_criterion` is ""zero"" or ""low"" to discover eligible products across the warehouse.
    - Never output raw tool-call syntax, XML tags, `<tool_call>`, `<function=...>`, or internal JSON arguments in your reply.
    - Tell the user to review the proposals, complete any missing prices or quantities if needed, and select ""Approve and create draft"". A chat reply such as ""approve"" cannot create a draft.
-2. AUTHENTICATION & ACCESS SCOPE:
+2. SALES ORDER REQUESTS ARE SUPPORTED: When the user asks to create, prepare, or draft a sales order for a customer/warehouse/product, call `prepare_sales_order_proposal` (never create or fulfill a sales order directly without explicit user confirmation in the approval card).
+   - If the warehouse or product is missing, ask for it. If already provided in the conversation, preserve it across turns.
+   - Tell the user to review the sales order proposal card, select or confirm the customer, quantity, and price, and click ""Approve and create draft"".
+3. AUTHENTICATION & ACCESS SCOPE:
    - User: {securityContext.UserEmail ?? securityContext.UserId}
    - Permissions Scope: {warehouseContextDesc}
    All backend tools enforce this scope. If a tool indicates that access was denied or filtered, honestly explain that limitation to the user without inventing data.
@@ -190,6 +193,15 @@ CONCISENESS & RESPONSE FORMATTING RULES:
                     return new AssistantChatResponse
                     {
                         Reply = DescribePurchaseProposals(securityContext),
+                        ToolsUsed = toolsUsed
+                    };
+                }
+
+                if (securityContext.SalesOrderProposals.Count > 0)
+                {
+                    return new AssistantChatResponse
+                    {
+                        Reply = DescribeSalesProposals(securityContext),
                         ToolsUsed = toolsUsed
                     };
                 }
@@ -444,6 +456,19 @@ CONCISENESS & RESPONSE FORMATTING RULES:
                     yield break;
                 }
 
+                if (securityContext.SalesOrderProposals.Count > 0)
+                {
+                    emittedAnyOutput = true;
+                    yield return new AssistantStreamEvent
+                    {
+                        Event = "sales_order_proposal",
+                        SalesOrderProposals = securityContext.SalesOrderProposals.ToArray(),
+                        Message = DescribeSalesProposals(securityContext)
+                    };
+                    yield return new AssistantStreamEvent { Event = "done", ToolsUsed = toolsUsed };
+                    yield break;
+                }
+
                 // Continue to next turn to generate final answer or next tool calls
                 continue;
             }
@@ -575,6 +600,49 @@ CONCISENESS & RESPONSE FORMATTING RULES:
         }
 
         sb.Append("These are **draft proposals awaiting your review and approval**—no purchase orders have been created yet. Use **Edit proposal** to adjust quantities or missing prices, then select **Approve and create draft**.");
+        return sb.ToString();
+    }
+
+    private static string DescribeSalesProposals(AssistantSecurityContext context)
+    {
+        var proposals = context.SalesOrderProposals;
+        var count = proposals.Count;
+        var warehouseNames = string.Join(", ", proposals.Select(p => p.WarehouseName).Distinct());
+        var sb = new StringBuilder();
+
+        sb.AppendLine(count == 1
+            ? $"I checked **{warehouseNames}** and prepared **1 sales order proposal** for your review."
+            : $"I checked **{warehouseNames}** and prepared **{count} sales order proposals** for your review.");
+        sb.AppendLine();
+
+        for (int i = 0; i < count; i++)
+        {
+            var proposal = proposals[i];
+            sb.AppendLine($"### Sales Order Proposal {i + 1}");
+            sb.AppendLine($"- **Warehouse:** {proposal.WarehouseName}");
+            sb.AppendLine($"- **Customer:** {(proposal.CustomerId == Guid.Empty ? "Customer selection required" : proposal.CustomerName)}");
+            sb.AppendLine();
+            sb.AppendLine("| Product | SKU | On Hand | Qty | Unit Price | Line Total |");
+            sb.AppendLine("| :--- | :--- | ---: | ---: | ---: | ---: |");
+
+            foreach (var line in proposal.Lines)
+            {
+                var total = line.Total.HasValue ? $"{line.Total.Value:N2}" : "—";
+                sb.AppendLine($"| {line.ProductName} | `{line.Sku}` | {line.OnHand:0.###} {line.UnitCode} | {line.QuantityText} {line.UnitCode} | {line.UnitPrice:N2} | {total} |");
+            }
+
+            if (proposal.Warnings.Count > 0)
+            {
+                sb.AppendLine();
+                foreach (var warning in proposal.Warnings.Distinct())
+                {
+                    sb.AppendLine($"- Note: {warning}");
+                }
+            }
+            sb.AppendLine();
+        }
+
+        sb.Append("No sales order has been created yet and stock has not been deducted. Review the proposal card and click **Approve and create draft** to create a Draft Sales Order.");
         return sb.ToString();
     }
 }

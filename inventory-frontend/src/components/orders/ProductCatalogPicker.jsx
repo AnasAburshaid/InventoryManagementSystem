@@ -13,6 +13,7 @@ export default function ProductCatalogPicker({
     warehouseId = '',
     warehouseName = '',
     warehouseStockMap = {},
+    warehousePriceMap = {},
     loadingStock = false,
     supplierPricesMap = {}, // { [productId]: { price, isPreferred, leadTimeDays } }
     addedQuantities = {}, // { [productId]: number }
@@ -167,8 +168,9 @@ export default function ProductCatalogPicker({
                         const addedQty = addedQuantities[p.id] || 0;
                         const isAdded = addedQty > 0;
                         const supplierMeta = supplierPricesMap[p.id];
+                        const whPriceMeta = warehousePriceMap[p.id];
                         const displayPrice = isSales
-                            ? (p.sellingPrice || 0)
+                            ? (whPriceMeta?.sellingPrice ?? p.sellingPrice ?? 0)
                             : (supplierMeta?.price ?? p.sellingPrice ?? 0);
                         const isZeroStock = warehouseId && onHand <= 0;
                         const exceedsStock = isSales && warehouseId && addedQty > onHand;
@@ -221,7 +223,9 @@ export default function ProductCatalogPicker({
                                                 <span className="text-[11px] text-slate-400">Stock: —</span>
                                             )}
                                             <span className="font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
-                                                {displayPrice > 0 ? formatCurrency(displayPrice) : 'Price unset'}
+                                                {displayPrice > 0
+                                                    ? `${isSales ? (whPriceMeta?.hasWarehouseSellingPrice ? 'Warehouse selling price: ' : 'Selling price: ') : 'Supplier price: '}${formatCurrency(displayPrice)}`
+                                                    : (isSales ? 'Selling price not configured' : 'Supplier price not recorded')}
                                             </span>
                                             {exceedsStock && (
                                                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">

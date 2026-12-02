@@ -1,0 +1,51 @@
+name: CI Build & Docker Verification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  verify-backend-and-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore & Build Backend
+        run: dotnet build InventoryManagementSystem.API/InventoryManagementSystem.API.csproj -c Release
+
+      - name: Build Docker Image (Verification Only)
+        run: docker build -t inventory-api:ci-check .
+
+      - name: Verify Non-Root Runtime User in Docker Image
+        run: |
+          UID_VAL=$(docker run --rm --entrypoint id inventory-api:ci-check -u)
+          echo "Container UID: $UID_VAL"
+          test "$UID_VAL" != "0"
+
+  verify-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: inventory-frontend/package-lock.json
+
+      - name: Install & Build Frontend
+        working-directory: inventory-frontend
+        run: |
+          npm ci
+          npm run build
+          node --test src/routes.smoke.test.js
+          test -f dist/staticwebapp.config.json

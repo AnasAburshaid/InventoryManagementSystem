@@ -6,6 +6,7 @@ using InventoryManagementSystem.Business.Forecasting.DTOs;
 using InventoryManagementSystem.Business.Forecasting.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace InventoryManagementSystem.API.Controllers;
 
@@ -65,6 +66,7 @@ public class ForecastingController : ControllerBase
         return Ok(result);
     }
 
+    [EnableRateLimiting("ai")]
     [HttpPost("ai-insights")]
     public async Task<ActionResult<ForecastingAiInsightResponse>> GenerateAiInsights(
         [FromBody] ForecastingAiInsightRequest request,

@@ -1,83 +1,38 @@
-import React, { useState, useEffect } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { NavLink } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { navigationShortcuts } from '../../context/warehousePermissions';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
 import CommandPalette from '../common/CommandPalette';
-import ShortcutsModal from '../common/ShortcutsModal';
+import AssistantDrawer from '../assistant/AssistantDrawer';
 
 export const Layout = ({ children }) => {
-    const { user, permissions } = useAuth();
+    const { user } = useAuth();
     const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-    const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
     const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-    const navigate = useNavigate();
 
-    // Global keyboard shortcut listeners
     useEffect(() => {
-        let lastKey = '';
-        let lastKeyTime = 0;
-
         const handleKeyDown = (e) => {
-            // Check if user is typing inside an input, textarea, or contentEditable element
-            const tag = e.target.tagName?.toLowerCase();
-            const isTyping = tag === 'input' || tag === 'textarea' || e.target.isContentEditable;
-
-            // 1. Ctrl+K or Cmd+K: Open Command Palette
-            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-                e.preventDefault();
-                setCommandPaletteOpen((prev) => !prev);
-                return;
-            }
-
-            // 2. Escape: Close modals
             if (e.key === 'Escape') {
                 if (commandPaletteOpen) {
                     e.preventDefault();
                     setCommandPaletteOpen(false);
-                } else if (shortcutsModalOpen) {
-                    e.preventDefault();
-                    setShortcutsModalOpen(false);
                 } else if (mobileNavigationOpen) {
                     e.preventDefault();
                     setMobileNavigationOpen(false);
                 }
-                return;
-            }
-
-            // If user is currently typing in an input, do not trigger sequence navigation shortcuts
-            if (isTyping) return;
-
-            // 3. Question mark '?': Open Shortcuts Guide
-            if (e.key === '?' && !e.ctrlKey && !e.metaKey) {
-                e.preventDefault();
-                setShortcutsModalOpen(true);
-                return;
-            }
-
-            // 4. G-sequences (e.g. 'g' then 'c' for Stock Counts)
-            const now = Date.now();
-            if (e.key.toLowerCase() === 'g') {
-                lastKey = 'g';
-                lastKeyTime = now;
-                return;
-            }
-
-            if (lastKey === 'g' && now - lastKeyTime < 1000) {
-                lastKey = '';
-                const destination = navigationShortcuts[e.key.toLowerCase()];
-                if (destination && permissions.canVisit(destination)) {
-                    e.preventDefault();
-                    navigate(destination);
-                }
             }
         };
 
+        const handleToggleCommandPalette = () => setCommandPaletteOpen((prev) => !prev);
         window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [commandPaletteOpen, shortcutsModalOpen, mobileNavigationOpen, navigate, permissions]);
+        window.addEventListener('toggle-command-palette', handleToggleCommandPalette);
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+            window.removeEventListener('toggle-command-palette', handleToggleCommandPalette);
+        };
+    }, [commandPaletteOpen, mobileNavigationOpen]);
 
     return (
         <div className="min-h-screen bg-slate-50/70 dark:bg-[#0B1120] text-slate-800 dark:text-[#F1F5F9] flex selection:bg-blue-600 selection:text-white transition-colors duration-200 relative overflow-x-hidden">
@@ -89,10 +44,6 @@ export const Layout = ({ children }) => {
                 onOpenCommandPalette={() => {
                     setMobileNavigationOpen(false);
                     setCommandPaletteOpen(true);
-                }}
-                onOpenShortcuts={() => {
-                    setMobileNavigationOpen(false);
-                    setShortcutsModalOpen(true);
                 }} />
 
             {/* Main Content Area */}
@@ -113,7 +64,6 @@ export const Layout = ({ children }) => {
                 <div className="sticky top-0 z-20 hidden lg:block">
                     <Navbar
                         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-                        onOpenShortcuts={() => setShortcutsModalOpen(true)}
                     />
                 </div>
                 <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto min-w-0">
@@ -125,17 +75,10 @@ export const Layout = ({ children }) => {
             <CommandPalette
                 isOpen={commandPaletteOpen}
                 onClose={() => setCommandPaletteOpen(false)}
-                onOpenShortcuts={() => {
-                    setCommandPaletteOpen(false);
-                    setShortcutsModalOpen(true);
-                }}
             />
 
-            {/* Keyboard Shortcuts Cheatsheet Modal */}
-            <ShortcutsModal
-                isOpen={shortcutsModalOpen}
-                onClose={() => setShortcutsModalOpen(false)}
-            />
+            {/* Floating Inventory Assistant Drawer */}
+            <AssistantDrawer />
         </div>
     );
 };

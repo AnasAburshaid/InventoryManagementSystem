@@ -182,59 +182,107 @@ public class ReplenishmentService : IReplenishmentService
         bool onlyBelowReorderPoint = true,
         CancellationToken cancellationToken = default)
     {
-        var warehouse = await _context.Warehouses
+        var warehouseName = await _context.Warehouses
             .AsNoTracking()
-            .FirstOrDefaultAsync(w => w.Id == warehouseId, cancellationToken);
+            .Where(w => w.Id == warehouseId)
+            .Select(w => w.Name)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (warehouse == null) return Array.Empty<ReplenishmentSuggestionResponse>();
+        if (warehouseName == null) return Array.Empty<ReplenishmentSuggestionResponse>();
 
         var settings = await _context.WarehouseProductSettings
             .AsNoTracking()
-            .Include(s => s.Product)
-                .ThenInclude(p => p.UnitOfMeasure)
             .Where(s => s.WarehouseId == warehouseId && s.IsActive && s.Product.IsActive)
+            .Select(s => new
+            {
+                s.ProductId,
+                ProductName = s.Product.Name,
+                ProductSku = s.Product.Sku,
+                UnitOfMeasureName = s.Product.UnitOfMeasure != null ? s.Product.UnitOfMeasure.Name : null,
+                s.ReorderPoint,
+                s.TargetStockLevel,
+                s.MinOrderQuantity
+            })
             .ToListAsync(cancellationToken);
 
-        var inboundTypes = new[] { StockMovementType.Purchase, StockMovementType.AdjustmentIn, StockMovementType.TransferIn };
-        var outboundTypes = new[] { StockMovementType.Sale, StockMovementType.AdjustmentOut, StockMovementType.TransferOut };
+        if (settings.Count == 0) return Array.Empty<ReplenishmentSuggestionResponse>();
+
+        var productIds = settings.Select(s => s.ProductId).Distinct().ToList();
 
         var openPoStatuses = new[] { PurchaseOrderStatuses.Ordered, PurchaseOrderStatuses.PartiallyReceived };
         var openSoStatuses = new[] { SalesOrderStatuses.Confirmed, SalesOrderStatuses.PartiallyFulfilled };
+
+        var stockByProduct = await _context.StockMovements
+            .AsNoTracking()
+            .Where(m => m.WarehouseId == warehouseId && productIds.Contains(m.ProductId))
+            .GroupBy(m => m.ProductId)
+            .Select(g => new
+            {
+                ProductId = g.Key,
+                Stock = g.Sum(m =>
+                    (m.Type == StockMovementType.Purchase ||
+                     m.Type == StockMovementType.AdjustmentIn ||
+                     m.Type == StockMovementType.TransferIn) ? m.Quantity :
+                    (m.Type == StockMovementType.Sale ||
+                     m.Type == StockMovementType.AdjustmentOut ||
+                     m.Type == StockMovementType.TransferOut) ? -m.Quantity : 0m)
+            })
+            .ToDictionaryAsync(x => x.ProductId, x => x.Stock, cancellationToken);
+
+        var onOrderByProduct = await _context.PurchaseOrderLines
+            .AsNoTracking()
+            .Where(l => l.PurchaseOrder.WarehouseId == warehouseId
+                        && productIds.Contains(l.ProductId)
+                        && openPoStatuses.Contains(l.PurchaseOrder.Status))
+            .GroupBy(l => l.ProductId)
+            .Select(g => new
+            {
+                ProductId = g.Key,
+                Qty = g.Sum(l => l.QuantityOrdered - l.QuantityReceived)
+            })
+            .ToDictionaryAsync(x => x.ProductId, x => x.Qty, cancellationToken);
+
+        var reservedByProduct = await _context.SalesOrderLines
+            .AsNoTracking()
+            .Where(l => l.SalesOrder.WarehouseId == warehouseId
+                        && productIds.Contains(l.ProductId)
+                        && openSoStatuses.Contains(l.SalesOrder.Status))
+            .GroupBy(l => l.ProductId)
+            .Select(g => new
+            {
+                ProductId = g.Key,
+                Qty = g.Sum(l => l.QuantityOrdered - l.QuantityFulfilled)
+            })
+            .ToDictionaryAsync(x => x.ProductId, x => x.Qty, cancellationToken);
+
+        var supplierProducts = await _context.SupplierProducts
+            .AsNoTracking()
+            .Where(sp => productIds.Contains(sp.ProductId) && sp.IsActive && sp.Supplier.IsActive)
+            .Select(sp => new
+            {
+                sp.ProductId,
+                sp.SupplierId,
+                SupplierName = sp.Supplier.Name,
+                sp.IsPreferred,
+                sp.LastPurchasePrice,
+                sp.SupplierProductCode
+            })
+            .ToListAsync(cancellationToken);
+
+        var preferredSupplierByProduct = supplierProducts
+            .GroupBy(sp => sp.ProductId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderByDescending(sp => sp.IsPreferred).ThenBy(sp => sp.LastPurchasePrice).First());
 
         var suggestions = new List<ReplenishmentSuggestionResponse>();
 
         foreach (var setting in settings)
         {
-            // 1. Current On-Hand Stock from Ledger
-            decimal inbound = await _context.StockMovements
-                .AsNoTracking()
-                .Where(m => m.WarehouseId == warehouseId && m.ProductId == setting.ProductId && inboundTypes.Contains(m.Type))
-                .SumAsync(m => (decimal?)m.Quantity, cancellationToken) ?? 0m;
+            decimal currentStock = stockByProduct.GetValueOrDefault(setting.ProductId);
+            decimal onOrderStock = onOrderByProduct.GetValueOrDefault(setting.ProductId);
+            decimal reservedStock = reservedByProduct.GetValueOrDefault(setting.ProductId);
 
-            decimal outbound = await _context.StockMovements
-                .AsNoTracking()
-                .Where(m => m.WarehouseId == warehouseId && m.ProductId == setting.ProductId && outboundTypes.Contains(m.Type))
-                .SumAsync(m => (decimal?)m.Quantity, cancellationToken) ?? 0m;
-
-            decimal currentStock = inbound - outbound;
-
-            // 2. On-Order Stock from Open Purchase Orders
-            decimal onOrderStock = await _context.PurchaseOrderLines
-                .AsNoTracking()
-                .Where(l => l.PurchaseOrder.WarehouseId == warehouseId
-                            && l.ProductId == setting.ProductId
-                            && openPoStatuses.Contains(l.PurchaseOrder.Status))
-                .SumAsync(l => (decimal?)(l.QuantityOrdered - l.QuantityReceived), cancellationToken) ?? 0m;
-
-            // 3. Reserved Stock from Open Sales Orders
-            decimal reservedStock = await _context.SalesOrderLines
-                .AsNoTracking()
-                .Where(l => l.SalesOrder.WarehouseId == warehouseId
-                            && l.ProductId == setting.ProductId
-                            && openSoStatuses.Contains(l.SalesOrder.Status))
-                .SumAsync(l => (decimal?)(l.QuantityOrdered - l.QuantityFulfilled), cancellationToken) ?? 0m;
-
-            // 4. Effective Stock & Suggestions
             decimal effectiveStock = currentStock + onOrderStock - reservedStock;
             bool needsReplenishment = (effectiveStock <= setting.ReorderPoint) || (currentStock <= setting.ReorderPoint);
 
@@ -251,23 +299,16 @@ public class ReplenishmentService : IReplenishmentService
                 suggestedQty = setting.MinOrderQuantity;
             }
 
-            // Find preferred / available supplier
-            var preferredSupplierProduct = await _context.SupplierProducts
-                .AsNoTracking()
-                .Include(sp => sp.Supplier)
-                .Where(sp => sp.ProductId == setting.ProductId && sp.IsActive && sp.Supplier.IsActive)
-                .OrderByDescending(sp => sp.IsPreferred)
-                .ThenBy(sp => sp.LastPurchasePrice)
-                .FirstOrDefaultAsync(cancellationToken);
+            preferredSupplierByProduct.TryGetValue(setting.ProductId, out var preferredSupplierProduct);
 
             suggestions.Add(new ReplenishmentSuggestionResponse
             {
                 WarehouseId = warehouseId,
-                WarehouseName = warehouse.Name,
+                WarehouseName = warehouseName,
                 ProductId = setting.ProductId,
-                ProductName = setting.Product.Name,
-                ProductSku = setting.Product.Sku,
-                UnitOfMeasureName = setting.Product.UnitOfMeasure?.Name,
+                ProductName = setting.ProductName,
+                ProductSku = setting.ProductSku,
+                UnitOfMeasureName = setting.UnitOfMeasureName,
                 CurrentStock = currentStock,
                 OnOrderStock = onOrderStock,
                 ReservedStock = reservedStock,
@@ -276,7 +317,7 @@ public class ReplenishmentService : IReplenishmentService
                 TargetStockLevel = setting.TargetStockLevel,
                 SuggestedQuantity = suggestedQty,
                 PreferredSupplierId = preferredSupplierProduct?.SupplierId,
-                PreferredSupplierName = preferredSupplierProduct?.Supplier?.Name,
+                PreferredSupplierName = preferredSupplierProduct?.SupplierName,
                 PreferredSupplierUnitPrice = preferredSupplierProduct?.LastPurchasePrice,
                 SupplierProductCode = preferredSupplierProduct?.SupplierProductCode,
                 IsCriticallyLow = currentStock <= 0m

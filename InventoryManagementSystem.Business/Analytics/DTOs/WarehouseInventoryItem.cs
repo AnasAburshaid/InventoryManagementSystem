@@ -19,6 +19,21 @@ public class WarehouseInventoryItem
     public decimal CurrentStock { get; set; }
 
     /// <summary>
+    /// Warehouse-specific selling price if configured; otherwise falls back to product standard selling price (if > 0).
+    /// </summary>
+    public decimal? SellingPrice { get; set; }
+
+    /// <summary>
+    /// True when a warehouse-specific selling price is explicitly configured on WarehouseProductSetting.
+    /// </summary>
+    public bool HasWarehouseSellingPrice { get; set; }
+
+    /// <summary>
+    /// Weighted average inventory cost derived from actual received purchase order lines in this warehouse.
+    /// </summary>
+    public decimal? AverageInventoryCost { get; set; }
+
+    /// <summary>
     /// True if the warehouse category restrictions permit stocking this product's category.
     /// </summary>
     public bool IsPermitted { get; set; }

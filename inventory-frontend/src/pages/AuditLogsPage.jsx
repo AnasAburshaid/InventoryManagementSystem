@@ -18,8 +18,6 @@ import {
     PlusCircle,
     CheckCircle2,
     AlertCircle,
-    Copy,
-    Check,
     Boxes,
     FileSpreadsheet,
     ShoppingCart,
@@ -27,7 +25,6 @@ import {
     Clock,
     Lock,
     ExternalLink,
-    Code,
     Activity,
     Layers,
     Share2,
@@ -39,7 +36,32 @@ import {
 } from 'lucide-react';
 import warehouseService from '../services/warehouseService';
 import auditLogService from '../services/auditLogService';
+import { formatDateTime } from '../utils/dateUtils';
 import { useAuth } from '../context/AuthContext';
+
+const SUPPORTED_AUDIT_ACTIONS = [
+    { value: 'CreatePurchaseOrder', label: 'Create Purchase Order' },
+    { value: 'UpdatePurchaseOrder', label: 'Update Purchase Order' },
+    { value: 'SubmitPurchaseOrder', label: 'Submit / Confirm Purchase Order' },
+    { value: 'ReceivePurchaseOrder', label: 'Receive Purchase Order' },
+    { value: 'CancelPurchaseOrder', label: 'Cancel Purchase Order' },
+    { value: 'CreateSalesOrder', label: 'Create Sales Order' },
+    { value: 'UpdateSalesOrder', label: 'Update Sales Order' },
+    { value: 'ConfirmSalesOrder', label: 'Confirm Sales Order' },
+    { value: 'FulfillSalesOrder', label: 'Fulfill / Dispatch Sales Order' },
+    { value: 'CancelSalesOrder', label: 'Cancel Sales Order' },
+    { value: 'RecordStockMovement', label: 'Record Stock Movement' },
+    { value: 'TransferStock', label: 'Transfer Stock' },
+    { value: 'CreateStockCountSession', label: 'Create Stock Count Session' },
+    { value: 'RecordStockCounts', label: 'Record Stock Counts' },
+    { value: 'SubmitStockCountForReview', label: 'Submit Stock Count for Review' },
+    { value: 'ApproveStockCountSession', label: 'Approve Stock Count Session' },
+    { value: 'RejectStockCountSession', label: 'Reject Stock Count Session' },
+    { value: 'CancelStockCountSession', label: 'Cancel Stock Count Session' },
+    { value: 'UpsertWarehouseProductSetting', label: 'Update Reorder Threshold' },
+    { value: 'UpdateWarehouseSellingPrice', label: 'Update Warehouse Selling Price' },
+    { value: 'ConvertReplenishmentSuggestionToPO', label: 'Convert Replenishment to PO' }
+];
 
 export const AuditLogsPage = () => {
     const { permissions } = useAuth();
@@ -63,8 +85,6 @@ export const AuditLogsPage = () => {
     const [pageSize] = useState(24); // 24 items divides evenly into 2, 3, and 4-column card grids
     const [loading, setLoading] = useState(false);
     const [selectedLog, setSelectedLog] = useState(null);
-    const [inspectorTab, setInspectorTab] = useState('summary'); // 'summary' or 'raw'
-    const [copiedJson, setCopiedJson] = useState(false);
 
     // Initial warehouse load
     useEffect(() => {
@@ -163,11 +183,27 @@ export const AuditLogsPage = () => {
         if (!log.details) return null;
         try {
             const data = JSON.parse(log.details);
-            if (data.sessionNumber) return `Session #${data.sessionNumber} — ${data.reconciledItemsCount ?? 0} items reconciled`;
-            if (data.orderNumber) return `Order #${data.orderNumber}`;
-            if (data.reorderPoint !== undefined) return `Trigger Point: ${data.reorderPoint} units (Max: ${data.reorderQuantity || 'Dynamic'})`;
-            if (data.quantity !== undefined && data.productSku) return `${data.productSku} — ${data.quantity} units (${data.movementType || 'Movement'})`;
-            if (data.reason) return `Reason: ${data.reason}`;
+            const parts = [];
+            if (data.sessionNumber) parts.push(`Session #${data.sessionNumber}`);
+            if (data.purchaseOrderNumber) parts.push(`PO #${data.purchaseOrderNumber}`);
+            if (data.salesOrderNumber) parts.push(`SO #${data.salesOrderNumber}`);
+            if (data.orderNumber) parts.push(`Order #${data.orderNumber}`);
+            if (data.supplierName) parts.push(`Supplier: ${data.supplierName}`);
+            if (data.customerName) parts.push(`Customer: ${data.customerName}`);
+            if (data.sourceWarehouseName && data.destinationWarehouseName) {
+                parts.push(`${data.sourceWarehouseName} -> ${data.destinationWarehouseName}`);
+            }
+            if (data.productName || data.productSku) {
+                parts.push(data.productName ? `${data.productName}${data.productSku ? ` (${data.productSku})` : ''}` : data.productSku);
+            }
+            if (data.quantity !== undefined) {
+                parts.push(`${data.quantity}${data.unitCode ? ` ${data.unitCode}` : ' units'}`);
+            }
+            if (data.totalAmount !== undefined) parts.push(`Total: $${Number(data.totalAmount).toFixed(2)}`);
+            if (data.reconciledItemsCount !== undefined) parts.push(`${data.reconciledItemsCount} items reconciled`);
+            if (data.reorderPoint !== undefined) parts.push(`Trigger Point: ${data.reorderPoint} units`);
+            if (data.reason) parts.push(`Reason: ${data.reason}`);
+            if (parts.length > 0) return parts.join(' · ');
             if (data.notes) return data.notes;
             return null;
         } catch {
@@ -225,12 +261,6 @@ export const AuditLogsPage = () => {
         );
     };
 
-    const copyJsonPayload = (jsonText) => {
-        navigator.clipboard.writeText(jsonText);
-        setCopiedJson(true);
-        setTimeout(() => setCopiedJson(false), 2000);
-    };
-
     // Parse JSON details safely into key-value pairs
     const parsedPayload = useMemo(() => {
         if (!selectedLog?.details) return null;
@@ -245,12 +275,14 @@ export const AuditLogsPage = () => {
     const handleJumpToEntity = () => {
         if (!selectedLog) return;
         const name = selectedLog.entityName;
+        const targetId = selectedLog.entityId ? encodeURIComponent(selectedLog.entityId) : '';
+        const whParam = selectedLog.warehouseId ? `&warehouseId=${encodeURIComponent(selectedLog.warehouseId)}` : '';
         if (name === 'StockCountSession') {
-            navigate('/stock-counts');
+            navigate(targetId ? `/stock-counts?id=${targetId}${whParam}` : '/stock-counts');
         } else if (name === 'PurchaseOrder') {
-            navigate('/purchase-orders');
+            navigate(targetId ? `/purchase-orders?id=${targetId}` : '/purchase-orders');
         } else if (name === 'SalesOrder') {
-            navigate('/sales-orders');
+            navigate(targetId ? `/sales-orders?id=${targetId}` : '/sales-orders');
         } else if (name === 'StockMovement') {
             navigate('/stock-movements');
         } else if (name === 'WarehouseProductSetting') {
@@ -437,13 +469,18 @@ export const AuditLogsPage = () => {
 
                     <div>
                         <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Action Type</label>
-                        <input
-                            type="text"
+                        <select
                             value={actionFilter}
                             onChange={(e) => { setActionFilter(e.target.value); setPageIndex(1); }}
-                            placeholder="e.g. Approve, Create, Reconcile..."
-                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-xs text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-                        />
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-xs text-slate-800 dark:text-slate-200 font-semibold focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 cursor-pointer"
+                        >
+                            <option value="">All Action Types</option>
+                            {SUPPORTED_AUDIT_ACTIONS.map((act) => (
+                                <option key={act.value} value={act.value}>
+                                    {act.label}
+                                </option>
+                            ))}
+                        </select>
                     </div>
 
                     <div className="flex gap-2">
@@ -736,102 +773,85 @@ export const AuditLogsPage = () => {
                                     <span className="block text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Active Warehouse Scope</span>
                                 </div>
                                 <div>
-                                    <span className="text-slate-400 dark:text-slate-500 block text-[10px] uppercase font-bold">Timestamp (UTC)</span>
-                                    <span className="font-mono text-slate-700 dark:text-slate-300">{new Date(selectedLog.createdAt).toUTCString()}</span>
+                                    <span className="text-slate-400 dark:text-slate-500 block text-[10px] uppercase font-bold">Date &amp; Time (Local)</span>
+                                    <span className="text-slate-800 dark:text-slate-200 font-semibold">
+                                        {formatDateTime(selectedLog.createdAt)}
+                                    </span>
                                 </div>
                                 <div>
-                                    <span className="text-slate-400 dark:text-slate-500 block text-[10px] uppercase font-bold">Client IP Address</span>
-                                    <span className="font-mono text-slate-700 dark:text-slate-300">{selectedLog.ipAddress || '127.0.0.1'}</span>
+                                    <span className="text-slate-400 dark:text-slate-500 block text-[10px] uppercase font-bold">Operation</span>
+                                    <span className="text-slate-800 dark:text-slate-200 font-semibold">
+                                        {SUPPORTED_AUDIT_ACTIONS.find(a => a.value === selectedLog.action)?.label || selectedLog.action}
+                                    </span>
                                 </div>
                             </div>
 
-                            {/* View Switcher Tabs */}
-                            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
-                                <div className="flex gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => setInspectorTab('summary')}
-                                        className={`flex items-center gap-1.5 py-2 px-3 text-xs font-bold border-b-2 cursor-pointer transition ${
-                                            inspectorTab === 'summary'
-                                                ? 'border-teal-600 text-teal-700 dark:text-teal-400'
-                                                : 'border-transparent text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
-                                        }`}
-                                    >
-                                        <Activity className="h-3.5 w-3.5" />
-                                        <span>Change Summary</span>
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        onClick={() => setInspectorTab('raw')}
-                                        className={`flex items-center gap-1.5 py-2 px-3 text-xs font-bold border-b-2 cursor-pointer transition ${
-                                            inspectorTab === 'raw'
-                                                ? 'border-teal-600 text-teal-700 dark:text-teal-400'
-                                                : 'border-transparent text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
-                                        }`}
-                                    >
-                                        <Code className="h-3.5 w-3.5" />
-                                        <span>Raw Audit Payload</span>
-                                    </button>
-                                </div>
-
-                                <button
-                                    onClick={() => copyJsonPayload(selectedLog.details || '{}')}
-                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 dark:text-teal-400 hover:text-teal-900 cursor-pointer"
-                                >
-                                    {copiedJson ? (
-                                        <>
-                                            <Check className="h-3.5 w-3.5 text-emerald-600" />
-                                            <span className="text-emerald-600">Copied Payload!</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Copy className="h-3.5 w-3.5" />
-                                            <span>Copy JSON</span>
-                                        </>
-                                    )}
-                                </button>
+                            {/* Business Summary Header */}
+                            <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 text-xs font-bold text-teal-700 dark:text-teal-400">
+                                <Activity className="h-3.5 w-3.5" />
+                                <span>Business Event Details</span>
                             </div>
 
-                            {/* TAB 1: Structured Change Summary */}
-                            {inspectorTab === 'summary' ? (
-                                <div className="space-y-3">
-                                    {parsedPayload && typeof parsedPayload === 'object' ? (
+                            {getChangeSummary(selectedLog) && (
+                                <div className="rounded-xl border border-teal-200/70 dark:border-teal-900/50 bg-teal-50/50 dark:bg-teal-950/30 px-3.5 py-2.5 text-xs font-medium text-slate-800 dark:text-slate-200">
+                                    {getChangeSummary(selectedLog)}
+                                </div>
+                            )}
+
+                            <div className="space-y-3">
+                                {parsedPayload && typeof parsedPayload === 'object' ? (
+                                    <>
                                         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
                                             {Object.entries(parsedPayload)
-                                                .filter(([key]) => !key.toLowerCase().includes('id') || key === 'sessionNumber' || key === 'orderNumber')
+                                                .filter(([key, value]) => value !== null && value !== '' && !Array.isArray(value) && (!key.toLowerCase().endsWith('id') || key === 'referenceId' || key === 'sessionNumber' || key === 'orderNumber'))
                                                 .map(([key, value]) => (
-                                                    <div key={key} className="flex items-center justify-between p-3 text-xs">
+                                                    <div key={key} className="flex items-center justify-between gap-4 p-3 text-xs">
                                                         <span className="font-bold text-slate-600 dark:text-slate-400 capitalize">
                                                             {key.replace(/([A-Z])/g, ' $1').trim()}
                                                         </span>
-                                                        <span className="font-mono text-slate-900 dark:text-slate-100 font-semibold bg-slate-50 dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                                                        <span className="text-slate-900 dark:text-slate-100 font-semibold text-right break-words max-w-[60%]">
                                                             {typeof value === 'object' ? JSON.stringify(value) : String(value)}
                                                         </span>
                                                     </div>
                                                 ))}
                                         </div>
-                                    ) : (
-                                        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 text-xs text-slate-600 dark:text-slate-300 font-mono">
-                                            {selectedLog.details || 'No additional change details recorded.'}
-                                        </div>
-                                    )}
-                                </div>
-                            ) : (
-                                /* TAB 2: Raw Code JSON */
-                                <div>
-                                    <pre className="max-h-64 overflow-y-auto rounded-2xl bg-slate-950 p-4 font-mono text-xs text-teal-300 leading-relaxed border border-slate-800 shadow-inner">
-                                        {(() => {
-                                            try {
-                                                const parsed = JSON.parse(selectedLog.details);
-                                                return JSON.stringify(parsed, null, 2);
-                                            } catch {
-                                                return selectedLog.details;
-                                            }
-                                        })()}
-                                    </pre>
-                                </div>
-                            )}
+                                        {Array.isArray(parsedPayload.Items || parsedPayload.items) && (parsedPayload.Items || parsedPayload.items).length > 0 && (
+                                            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+                                                <div className="bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+                                                    Items in Operation
+                                                </div>
+                                                <table className="w-full text-left text-xs">
+                                                    <thead className="border-b border-slate-100 dark:border-slate-800 text-[11px] text-slate-500">
+                                                        <tr>
+                                                            <th className="px-3 py-2">Product</th>
+                                                            <th className="px-3 py-2 text-right">Qty</th>
+                                                            <th className="px-3 py-2 text-right">Unit Price</th>
+                                                            <th className="px-3 py-2 text-right">Total</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                                        {(parsedPayload.Items || parsedPayload.items).map((it, idx) => (
+                                                            <tr key={idx}>
+                                                                <td className="px-3 py-2">
+                                                                    <span className="font-semibold text-slate-900 dark:text-white block">{it.ProductName || it.productName || 'Item'}</span>
+                                                                    <span className="font-mono text-[10px] text-slate-400">{it.ProductSku || it.productSku || ''}</span>
+                                                                </td>
+                                                                <td className="px-3 py-2 text-right font-mono">{it.Quantity ?? it.quantity ?? '—'}</td>
+                                                                <td className="px-3 py-2 text-right font-mono">{(it.UnitPrice ?? it.unitPrice ?? it.UnitCost ?? it.unitCost) != null ? `$${Number(it.UnitPrice ?? it.unitPrice ?? it.UnitCost ?? it.unitCost).toFixed(2)}` : '—'}</td>
+                                                                <td className="px-3 py-2 text-right font-mono font-semibold">{(it.LineTotal ?? it.lineTotal) != null ? `$${Number(it.LineTotal ?? it.lineTotal).toFixed(2)}` : '—'}</td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        )}
+                                    </>
+                                ) : (
+                                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 text-xs text-slate-600 dark:text-slate-300">
+                                        {selectedLog.details || 'No additional change details recorded.'}
+                                    </div>
+                                )}
+                            </div>
 
                             {/* Action Buttons */}
                             <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">

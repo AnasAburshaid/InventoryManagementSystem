@@ -2,6 +2,7 @@ import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import warehouseService from '../services/warehouseService';
+import DeleteIntegrityModal from '../components/common/DeleteIntegrityModal';
 import {
     Warehouse,
     Plus,
@@ -13,7 +14,10 @@ import {
     AlertCircle,
     CheckCircle2,
     ArrowRight,
-    X
+    X,
+    Pencil,
+    Trash2,
+    Power
 } from 'lucide-react';
 
 export const WarehousesPage = () => {
@@ -24,13 +28,21 @@ export const WarehousesPage = () => {
     const [error, setError] = useState('');
     const [search, setSearch] = useState('');
 
-    // Modal state
+    // Modal state (Create / Edit)
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [editingWarehouse, setEditingWarehouse] = useState(null);
     const [modalName, setModalName] = useState('');
     const [modalAddress, setModalAddress] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [modalError, setModalError] = useState('');
     const [modalSuccess, setModalSuccess] = useState('');
+
+    // Delete integrity modal state
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [deleteCheckLoading, setDeleteCheckLoading] = useState(false);
+    const [deleteReport, setDeleteReport] = useState(null);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState('');
 
     const fetchWarehouses = async () => {
         setLoading(true);
@@ -50,31 +62,123 @@ export const WarehousesPage = () => {
         fetchWarehouses();
     }, []);
 
-    const handleCreateWarehouse = async (e) => {
+    const handleSaveWarehouse = async (e) => {
         e.preventDefault();
         setSubmitting(true);
         setModalError('');
         setModalSuccess('');
 
         try {
-            const newWarehouse = await warehouseService.create({
-                name: modalName.trim(),
-                address: modalAddress.trim() || null
-            });
-            setModalSuccess(`Warehouse "${newWarehouse.name}" created successfully with code ${newWarehouse.code}!`);
-            setModalName('');
-            setModalAddress('');
-            fetchWarehouses();
+            if (editingWarehouse) {
+                const updated = await warehouseService.update(editingWarehouse.id, {
+                    name: modalName.trim(),
+                    address: modalAddress.trim() || null,
+                    canAcceptAllCategories: editingWarehouse.canAcceptAllCategories ?? true
+                });
+                setModalSuccess(`Warehouse "${updated.name}" updated successfully!`);
+            } else {
+                const newWarehouse = await warehouseService.create({
+                    name: modalName.trim(),
+                    address: modalAddress.trim() || null
+                });
+                setModalSuccess(`Warehouse "${newWarehouse.name}" created successfully with code ${newWarehouse.code}!`);
+                setModalName('');
+                setModalAddress('');
+            }
+            await fetchWarehouses();
             setTimeout(() => {
                 setIsModalOpen(false);
+                setEditingWarehouse(null);
                 setModalSuccess('');
-            }, 1500);
+            }, 1000);
         } catch (err) {
-            console.error('Create warehouse error:', err);
-            const msg = err.response?.data?.message || err.response?.data?.title || 'Failed to create warehouse.';
+            console.error('Save warehouse error:', err);
+            const msg = err.response?.data?.message || err.response?.data?.title || `Failed to ${editingWarehouse ? 'update' : 'create'} warehouse.`;
             setModalError(msg);
         } finally {
             setSubmitting(false);
+        }
+    };
+
+    const openCreateModal = () => {
+        setEditingWarehouse(null);
+        setModalName('');
+        setModalAddress('');
+        setModalError('');
+        setModalSuccess('');
+        setIsModalOpen(true);
+    };
+
+    const openEditModal = (e, wh) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setEditingWarehouse(wh);
+        setModalName(wh.name || '');
+        setModalAddress(wh.address || '');
+        setModalError('');
+        setModalSuccess('');
+        setIsModalOpen(true);
+    };
+
+    const openDeleteModal = async (e, wh) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setDeleteTarget(wh);
+        setDeleteReport(null);
+        setDeleteError('');
+        setDeleteCheckLoading(true);
+        try {
+            const report = await warehouseService.getDeleteCheck(wh.id);
+            setDeleteReport(report);
+        } catch (err) {
+            setDeleteError(err.response?.data?.message || 'Failed to check warehouse dependencies.');
+        } finally {
+            setDeleteCheckLoading(false);
+        }
+    };
+
+    const handleConfirmDelete = async () => {
+        if (!deleteTarget) return;
+        setDeleting(true);
+        setDeleteError('');
+        try {
+            await warehouseService.remove(deleteTarget.id);
+            setDeleteTarget(null);
+            await fetchWarehouses();
+        } catch (err) {
+            if (err.response?.status === 409 && err.response?.data?.blockers) {
+                setDeleteReport(err.response.data);
+            } else {
+                setDeleteError(err.response?.data?.message || 'Failed to delete warehouse.');
+            }
+        } finally {
+            setDeleting(false);
+        }
+    };
+
+    const handleDeactivateInstead = async () => {
+        if (!deleteTarget) return;
+        setDeleting(true);
+        setDeleteError('');
+        try {
+            await warehouseService.changeStatus(deleteTarget.id, false);
+            setDeleteTarget(null);
+            await fetchWarehouses();
+        } catch (err) {
+            setDeleteError(err.response?.data?.message || 'Failed to deactivate warehouse.');
+        } finally {
+            setDeleting(false);
+        }
+    };
+
+    const handleReactivateWarehouse = async (e, wh) => {
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+            await warehouseService.changeStatus(wh.id, true);
+            await fetchWarehouses();
+        } catch (err) {
+            setError(err.response?.data?.message || 'Failed to activate warehouse.');
         }
     };
 
@@ -104,11 +208,7 @@ export const WarehousesPage = () => {
                         <span>Refresh</span>
                     </button>
                     {permissions.isAdmin && (<button
-                        onClick={() => {
-                            setModalError('');
-                            setModalSuccess('');
-                            setIsModalOpen(true);
-                        }}
+                        onClick={openCreateModal}
                         className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-500 shadow-blue-500/20"
                     >
                         <Plus className="h-4 w-4" />
@@ -163,18 +263,19 @@ export const WarehousesPage = () => {
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                     {filteredWarehouses.map((wh) => (
-                        <div
+                        <Link
                             key={wh.id}
-                            className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm transition hover:shadow-md"
+                            to={`/warehouses/${wh.id}`}
+                            className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm transition hover:border-blue-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                         >
                             <div>
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="flex items-center gap-3">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition">
                                             <Warehouse className="h-5 w-5" />
                                         </div>
                                         <div>
-                                            <h3 className="text-base font-semibold text-slate-900">{wh.name}</h3>
+                                            <h3 className="text-base font-semibold text-slate-900 group-hover:text-blue-700 transition">{wh.name}</h3>
                                             <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5">
                                                 <Hash className="h-3 w-3 text-slate-400" />
                                                 <span className="font-mono font-medium text-slate-700">{wh.code}</span>
@@ -204,19 +305,45 @@ export const WarehousesPage = () => {
                                 </div>
                             </div>
 
-                            <div className="mt-5 border-t border-slate-100 pt-4 flex items-center justify-between text-xs">
-                                <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-mono font-bold text-blue-700 border border-blue-200">
-                                    {wh.code}
-                                </span>
-                                <Link
-                                    to={`/warehouses/${wh.id}`}
-                                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition"
-                                >
+                            <div className="mt-5 border-t border-slate-100 pt-4 flex items-center justify-between gap-2 text-xs">
+                                <div className="flex items-center gap-1.5">
+                                    {permissions.isAdmin && (
+                                        <>
+                                            {!wh.isActive && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => handleReactivateWarehouse(e, wh)}
+                                                    title="Activate warehouse"
+                                                    className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 transition"
+                                                >
+                                                    <Power className="h-3.5 w-3.5" />
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={(e) => openEditModal(e, wh)}
+                                                title="Edit warehouse"
+                                                className="rounded-lg p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-600 transition"
+                                            >
+                                                <Pencil className="h-3.5 w-3.5" />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => openDeleteModal(e, wh)}
+                                                title="Delete warehouse"
+                                                className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 transition"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
+                                <span className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 group-hover:bg-blue-100 transition">
                                     <span>View Inventory & Details</span>
                                     <ArrowRight className="h-3.5 w-3.5" />
-                                </Link>
+                                </span>
                             </div>
-                        </div>
+                        </Link>
                     ))}
                 </div>
             )}
@@ -228,10 +355,12 @@ export const WarehousesPage = () => {
                         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                             <div className="flex items-center gap-2">
                                 <Warehouse className="h-5 w-5 text-blue-600" />
-                                <h3 className="text-base font-semibold text-slate-900">Create New Warehouse</h3>
+                                <h3 className="text-base font-semibold text-slate-900">
+                                    {editingWarehouse ? `Edit Warehouse (${editingWarehouse.code})` : 'Create New Warehouse'}
+                                </h3>
                             </div>
                             <button
-                                onClick={() => setIsModalOpen(false)}
+                                onClick={() => { setIsModalOpen(false); setEditingWarehouse(null); }}
                                 className="text-slate-400 hover:text-slate-600 transition"
                             >
                                 <X className="h-5 w-5" />
@@ -252,7 +381,7 @@ export const WarehousesPage = () => {
                             </div>
                         )}
 
-                        <form onSubmit={handleCreateWarehouse} className="mt-4 space-y-4">
+                        <form onSubmit={handleSaveWarehouse} className="mt-4 space-y-4">
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                                     Warehouse Name *
@@ -302,7 +431,7 @@ export const WarehousesPage = () => {
                                     {submitting ? (
                                         <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                                     ) : (
-                                        <span>Create Warehouse</span>
+                                        <span>{editingWarehouse ? 'Save Changes' : 'Create Warehouse'}</span>
                                     )}
                                 </button>
                             </div>
@@ -310,6 +439,20 @@ export const WarehousesPage = () => {
                     </div>
                 </div>
             )}
+
+            <DeleteIntegrityModal
+                isOpen={Boolean(deleteTarget)}
+                entityLabel="Warehouse"
+                itemName={deleteTarget?.name}
+                itemCode={deleteTarget?.code}
+                loadingCheck={deleteCheckLoading}
+                report={deleteReport}
+                deleting={deleting}
+                error={deleteError}
+                onClose={() => setDeleteTarget(null)}
+                onConfirmDelete={handleConfirmDelete}
+                onDeactivateInstead={handleDeactivateInstead}
+            />
         </div>
     );
 };

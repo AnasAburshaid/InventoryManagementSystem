@@ -14,6 +14,8 @@ public class WarehouseProductSetting
     public decimal ReorderPoint { get; set; }
     public decimal TargetStockLevel { get; set; }
     public decimal MinOrderQuantity { get; set; } = 1m;
+    [Column(TypeName = "decimal(18, 2)")]
+    public decimal? SellingPrice { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }

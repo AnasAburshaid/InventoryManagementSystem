@@ -138,6 +138,8 @@ public class WarehouseAssignmentsController : ControllerBase
             Conflict(new { message = "This user is already assigned to this warehouse." }),
         WarehouseAssignmentOperationStatus.InvalidRole =>
             BadRequest(new { message = "Warehouse assignment role must be Employee, Supervisor, or Manager." }),
+        WarehouseAssignmentOperationStatus.ProtectedDemoAccount =>
+            BadRequest(new { message = "Permissions for shared demo accounts cannot be modified." }),
         _ => StatusCode(StatusCodes.Status500InternalServerError, new { message = "An unexpected error occurred." })
     };
 }

@@ -31,6 +31,7 @@ export function createWarehousePermissions(profile) {
     const canVisit = (path) => {
         if (!profile) return false;
         const [section, warehouseId] = path.split(/[?#]/)[0].toLowerCase().split('/').slice(1);
+        if (section === 'users') return isAdmin;
         const minimum = warehousePages[section];
         if (section === 'warehouses' && warehouseId) return canWarehouse(warehouseId);
         return !minimum || hasWarehouseRole(minimum);

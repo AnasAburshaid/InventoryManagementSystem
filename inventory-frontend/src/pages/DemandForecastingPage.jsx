@@ -1,7 +1,8 @@
 import { useAuth } from '../context/AuthContext';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, ChartNoAxesCombined, CircleAlert, PackageSearch, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, ChartNoAxesCombined, CircleAlert, Gauge, PackageSearch, Sparkles, TrendingUp, Trophy, X } from 'lucide-react';
 import forecastingService from '../services/forecastingService';
+import SearchableProductSelect from '../components/orders/SearchableProductSelect';
 
 const panel = 'min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900';
 const field = 'w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800';
@@ -23,12 +24,25 @@ const key = (row) => row.productId + '/' + row.warehouseId;
 const modeled = (row) => row.forecastConfidence !== 'InsufficientData';
 const pageSize = 12;
 
-function Stat({ name, value, caption }) {
+function Stat({ name, value, caption, icon: Icon, accent = 'indigo' }) {
+    const accents = {
+        indigo: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400',
+        amber: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400',
+        emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400',
+        violet: 'bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400',
+    };
     return (
-        <div className={panel + ' p-4'}>
-            <p className={muted}>{name}</p>
-            <p className="mt-2 break-words text-xl font-bold tabular-nums">{value}</p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{caption}</p>
+        <div className={panel + ' p-4 shadow-xs transition hover:shadow-md'}>
+            <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{name}</p>
+                {Icon && (
+                    <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${accents[accent] || accents.indigo}`}>
+                        <Icon size={16} aria-hidden="true" />
+                    </span>
+                )}
+            </div>
+            <p className="mt-2 break-words text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 dark:text-white">{value}</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{caption}</p>
         </div>
     );
 }
@@ -120,7 +134,7 @@ export default function DemandForecastingPage() {
     const [warehouseChoice, setWarehouseId] = useState('');
     const warehouseId = permissions.canWarehouse(warehouseChoice) ? warehouseChoice : '';
     const [categoryId, setCategoryId] = useState('');
-    const [search, setSearch] = useState('');
+    const [selectedProductId, setSelectedProductId] = useState('');
     const [riskLevel, setRiskLevel] = useState('');
     const [page, setPage] = useState(0);
     const [retry, setRetry] = useState(0);
@@ -145,12 +159,21 @@ export default function DemandForecastingPage() {
     const rows = (current?.rows ?? []).filter(row => permissions.canWarehouse(row.warehouseId));
     const warehouses = [...new Map(rows.map(row => [row.warehouseId, row.warehouseName]))].sort((a, b) => a[1].localeCompare(b[1]));
     const categories = [...new Map(rows.map(row => [row.categoryId, row.categoryName]))].sort((a, b) => a[1].localeCompare(b[1]));
-    const needle = search.trim().toLowerCase();
+    const scopedRows = rows.filter(row =>
+        (!warehouseId || row.warehouseId === warehouseId) &&
+        (!categoryId || row.categoryId === categoryId));
+    const pickerProducts = [...new Map(scopedRows.map(row => [row.productId, {
+        id: row.productId,
+        name: row.productName,
+        sku: row.productSku,
+        categoryName: row.categoryName,
+        sellingPrice: row.currentStock
+    }])).values()].sort((a, b) => a.name.localeCompare(b.name));
     const filtered = rows.filter(row =>
         (!warehouseId || row.warehouseId === warehouseId) &&
         (!categoryId || row.categoryId === categoryId) &&
-        (!riskLevel || row.stockoutRisk === riskLevel) &&
-        (!needle || row.productName.toLowerCase().includes(needle) || row.productSku.toLowerCase().includes(needle)));
+        (!selectedProductId || row.productId === selectedProductId) &&
+        (!riskLevel || row.stockoutRisk === riskLevel));
     const available = filtered.filter(modeled);
     const top = available.reduce((best, row) => !best || row.predictedDemand > best.predictedDemand ? row : best, null);
     const urgent = available.filter(row => row.stockoutRisk === 'Critical' || row.stockoutRisk === 'High').length;
@@ -190,8 +213,6 @@ export default function DemandForecastingPage() {
             const result = await forecastingService.generateAiInsights({
                 warehouseId: warehouseId || undefined,
                 categoryId: categoryId || undefined,
-                search: search.trim() || undefined,
-                riskLevel: riskLevel || undefined,
                 horizonDays: horizon,
             }, controller.signal);
             if (!controller.signal.aborted) setInsight({ result });
@@ -223,18 +244,36 @@ export default function DemandForecastingPage() {
                 </div>
             </header>
 
-            <section aria-label="Forecast filters" className={panel + ' grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4'}>
-                <label className="space-y-1 text-sm font-semibold">Product<input className={field} placeholder="Search name or SKU" value={search} onChange={event => changeFilter(setSearch, event.target.value)} /></label>
-                <label className="space-y-1 text-sm font-semibold">Warehouse<select className={field} value={warehouseId} onChange={event => changeFilter(setWarehouseId, event.target.value)}>
+            <section aria-label="Forecast filters" className={panel + ' grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-5'}>
+                <div className="space-y-1 text-sm font-semibold xl:col-span-2">
+                    <span>Product picker</span>
+                    <SearchableProductSelect
+                        products={pickerProducts}
+                        value={selectedProductId}
+                        onChange={(pid) => {
+                            changeFilter(setSelectedProductId, pid);
+                            if (pid) {
+                                const match = scopedRows.find(r => r.productId === pid);
+                                if (match) setSelected(key(match));
+                            }
+                        }}
+                        priceField="sellingPrice"
+                        accent="violet"
+                    />
+                </div>
+                <label className="space-y-1 text-sm font-semibold">Warehouse<select className={field} value={warehouseId} onChange={event => { changeFilter(setWarehouseId, event.target.value); setSelectedProductId(''); }}>
                     <option value="">All authorized warehouses</option>{warehouses.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                 </select></label>
-                <label className="space-y-1 text-sm font-semibold">Category<select className={field} value={categoryId} onChange={event => changeFilter(setCategoryId, event.target.value)}>
+                <label className="space-y-1 text-sm font-semibold">Category<select className={field} value={categoryId} onChange={event => { changeFilter(setCategoryId, event.target.value); setSelectedProductId(''); }}>
                     <option value="">All categories</option>{categories.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                 </select></label>
                 <label className="space-y-1 text-sm font-semibold">Stockout risk<select className={field} value={riskLevel} onChange={event => changeFilter(setRiskLevel, event.target.value)}>
                     <option value="">All risks</option>{Object.entries(risks).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                 </select></label>
             </section>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+                Select a forecast horizon (7, 30, or 90 days) and pick a product or warehouse to review projected units needed, estimated stockout dates, and suggested replenishment quantities.
+            </p>
 
             {!current && <p role="status" className={panel + ' p-6 ' + muted}>Loading forecasts…</p>}
             {current?.error && <div role="alert" className={panel + ' flex flex-wrap items-center justify-between gap-3 p-5'}><p>Forecasts could not be loaded.</p><button type="button" className={button} onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
@@ -242,11 +281,11 @@ export default function DemandForecastingPage() {
 
             {!!filtered.length && (
                 <>
-                    <section aria-label="Forecast overview" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                        <Stat name="Projected demand" value={available.length ? fmt(available.reduce((sum, row) => sum + row.predictedDemand, 0)) : '—'} caption={'Total units across modeled pairs · ' + horizon + ' days'} />
-                        <Stat name="Stockout attention" value={available.length ? fmt(urgent) : '—'} caption="Pairs projected to stock out within 30 days" />
-                        <Stat name="Average confidence" value={available.length ? fmt(available.reduce((sum, row) => sum + row.confidenceScore, 0) / available.length) + '%' : '—'} caption={fmt(filtered.length - available.length) + ' pairs with insufficient history'} />
-                        <Stat name="Highest projected demand" value={top?.productName || '—'} caption={top ? top.warehouseName + ' · ' + fmt(top.predictedDemand) + ' units' : 'No modeled products'} />
+                    <section aria-label="Forecast overview" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+                        <Stat name="Projected demand" icon={TrendingUp} accent="indigo" value={available.length ? fmt(available.reduce((sum, row) => sum + row.predictedDemand, 0)) : '—'} caption={'Total units across modeled pairs · ' + horizon + ' days'} />
+                        <Stat name="Stockout attention" icon={AlertTriangle} accent="amber" value={available.length ? fmt(urgent) : '—'} caption="Pairs projected to stock out within 30 days" />
+                        <Stat name="Average confidence" icon={Gauge} accent="emerald" value={available.length ? fmt(available.reduce((sum, row) => sum + row.confidenceScore, 0) / available.length) + '%' : '—'} caption={fmt(filtered.length - available.length) + ' pairs with insufficient history'} />
+                        <Stat name="Top demand item" icon={Trophy} accent="violet" value={top?.productName || '—'} caption={top ? top.warehouseName + ' · ' + fmt(top.predictedDemand) + ' units' : 'No modeled products'} />
                     </section>
                     <section aria-labelledby="forecast-review" className={panel + ' p-4 sm:p-5'}>
                         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -291,7 +330,11 @@ export default function DemandForecastingPage() {
                                 <thead className={muted}><tr>{['Product', 'Warehouse', 'Available', 'Demand', 'Trend', 'Risk', 'Est. stockout', 'Confidence'].map((heading) => <th key={heading} scope="col" className="px-4 py-3 font-semibold">{heading}</th>)}</tr></thead>
                                 <tbody className="divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-700 dark:border-slate-700">
                                     {filtered.slice(displayedPage * pageSize, (displayedPage + 1) * pageSize).map(row => (
-                                        <tr key={key(row)} className={selectedRow === row ? 'bg-indigo-50 dark:bg-indigo-950/40' : ''}>
+                                        <tr
+                                            key={key(row)}
+                                            onClick={() => setSelected(key(row))}
+                                            className={`cursor-pointer transition ${selectedRow === row ? 'bg-indigo-50/80 dark:bg-indigo-950/40' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'}`}
+                                        >
                                             <th scope="row" className="px-4 py-3 font-semibold">
                                                 <button type="button" onClick={() => { setSelected(key(row)); setModal(true); }} className="inline-flex items-center gap-1 text-left text-indigo-700 hover:underline dark:text-indigo-300">
                                                     {row.productName}<ArrowUpRight size={13} className="shrink-0" aria-hidden="true" />

@@ -191,6 +191,10 @@ public partial class InventoryDbContext : DbContext
             entity.Property(e => e.Type)
                 .HasConversion<string>()
                 .HasColumnName("MovementType");
+
+            entity.HasIndex(e => new { e.WarehouseId, e.CreatedAt }, "IX_StockMovement_WarehouseId_CreatedAt");
+            entity.HasIndex(e => new { e.WarehouseId, e.ProductId }, "IX_StockMovement_WarehouseId_ProductId_Covering")
+                .IncludeProperties(e => new { e.Type, e.Quantity, e.CreatedAt });
         });
 
         modelBuilder.Entity<PurchaseOrder>(entity =>
@@ -210,6 +214,8 @@ public partial class InventoryDbContext : DbContext
                 .HasForeignKey(d => d.WarehouseId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("FK_PurchaseOrder_Warehouse");
+
+            entity.HasIndex(e => new { e.WarehouseId, e.OrderDate }, "IX_PurchaseOrder_WarehouseId_OrderDate");
         });
 
         modelBuilder.Entity<PurchaseOrderLine>(entity =>
@@ -248,6 +254,8 @@ public partial class InventoryDbContext : DbContext
                 .HasForeignKey(d => d.WarehouseId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("FK_SalesOrder_Warehouse");
+
+            entity.HasIndex(e => new { e.WarehouseId, e.OrderDate }, "IX_SalesOrder_WarehouseId_OrderDate");
         });
 
         modelBuilder.Entity<SalesOrderLine>(entity =>
@@ -378,6 +386,9 @@ public partial class InventoryDbContext : DbContext
                 .HasForeignKey(p => p.StockCountSessionId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("FK_StockCountItem_StockCountSession");
+
+            entity.HasIndex(e => new { e.WarehouseId, e.CreatedAt }, "IX_StockCountSession_WarehouseId_CreatedAt");
+            entity.HasIndex(e => e.Status, "IX_StockCountSession_Status");
         });
 
         modelBuilder.Entity<StockCountItem>(entity =>
@@ -393,6 +404,9 @@ public partial class InventoryDbContext : DbContext
                 .HasForeignKey(d => d.ProductId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("FK_StockCountItem_Product");
+
+            entity.HasIndex(e => e.StockCountSessionId, "IX_StockCountItem_StockCountSessionId");
+            entity.HasIndex(e => e.ProductId, "IX_StockCountItem_ProductId");
         });
 
         // Reorder Points & Replenishment
@@ -437,6 +451,10 @@ public partial class InventoryDbContext : DbContext
                 .HasForeignKey(d => d.WarehouseId)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("FK_AuditLog_Warehouse");
+
+            entity.HasIndex(e => e.CreatedAt, "IX_AuditLog_CreatedAt");
+            entity.HasIndex(e => new { e.WarehouseId, e.CreatedAt }, "IX_AuditLog_WarehouseId_CreatedAt");
+            entity.HasIndex(e => new { e.EntityName, e.CreatedAt }, "IX_AuditLog_EntityName_CreatedAt");
         });
 
         OnModelCreatingPartial(modelBuilder);

@@ -7,11 +7,13 @@ using InventoryManagementSystem.DataAccess.Enums;
 using InventoryManagementSystem.DataAccess.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace InventoryManagementSystem.API.Controllers;
 
 [Authorize]
+[EnableRateLimiting("ai")]
 [ApiController]
 [Route("api/[controller]")]
 public class AssistantController : ControllerBase
@@ -38,6 +40,7 @@ public class AssistantController : ControllerBase
         var securityContext = await GetSecurityContextAsync(ct);
         var response = await _assistantService.ProcessMessageAsync(request, securityContext, ct);
         response.Proposals = securityContext.PurchaseOrderProposals;
+        response.SalesOrderProposals = securityContext.SalesOrderProposals;
         Response.Headers.CacheControl = "no-store";
 
         if (response.HasError)
@@ -83,12 +86,12 @@ public class AssistantController : ControllerBase
         {
             // Client closed stream or aborted
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             var errEvent = new AssistantStreamEvent
             {
                 Event = "error",
-                Error = ex.Message
+                Error = "An unexpected error occurred while generating the response. Please try again."
             };
             var json = System.Text.Json.JsonSerializer.Serialize(errEvent, new System.Text.Json.JsonSerializerOptions
             {

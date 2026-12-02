@@ -14,6 +14,7 @@ import {
     Loader2
 } from 'lucide-react';
 import PurchaseOrderProposalCard from '../components/assistant/PurchaseOrderProposalCard';
+import SalesOrderProposalCard from '../components/assistant/SalesOrderProposalCard';
 
 export const AssistantPage = () => {
     const { permissions } = useAuth();
@@ -30,7 +31,10 @@ export const AssistantPage = () => {
         clearChat,
         updateProposal,
         recordDraftReceipt,
-        markProposalCancelled
+        markProposalCancelled,
+        updateSalesProposal,
+        recordSalesDraftReceipt,
+        markSalesProposalCancelled
     } = useAssistant();
 
     const messagesEndRef = useRef(null);
@@ -325,24 +329,11 @@ export const AssistantPage = () => {
                         <Sparkles className="h-5 w-5" />
                     </div>
                     <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <h1 className="text-lg font-extrabold text-slate-900 dark:text-[#F1F5F9]">
-                                AI Inventory Assistant
-                            </h1>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
-                                <Database className="h-3 w-3" /> Live Data
-                            </span>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-[#111827] px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-[#CBD5E1] border border-slate-200 dark:border-[#334155]">
-                                <Shield className="h-3 w-3 text-emerald-600 dark:text-emerald-400" /> Read-Only
-                            </span>
-                            {isStreaming && (
-                                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 animate-pulse">
-                                    <Loader2 className="h-3 w-3 animate-spin" /> Streaming
-                                </span>
-                            )}
-                        </div>
+                        <h1 className="text-lg font-extrabold text-slate-900 dark:text-[#F1F5F9]">
+                            Inventory Assistant
+                        </h1>
                         <p className="text-[11px] text-slate-500 dark:text-[#94A3B8] mt-0.5">
-                            Grounded intelligence powered by <code className="font-mono text-[11px] text-indigo-600 dark:text-indigo-400 font-bold">nvidia/nemotron-3-ultra-550b-a55b:free</code>
+                            Ask about warehouse stock, replenishment needs, forecasts, or draft order proposals
                         </p>
                     </div>
                 </div>
@@ -424,23 +415,6 @@ export const AssistantPage = () => {
                                                 : 'border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] text-slate-800 dark:text-[#F1F5F9] rounded-tl-none'
                                         }`}
                                     >
-                                        {/* Tools Used Badge (Transparency of retrieved facts) */}
-                                        {!isUser && msg.toolsUsed && msg.toolsUsed.length > 0 && (
-                                            <div className="flex items-center gap-1.5 pb-2 mb-2 border-b border-slate-100 dark:border-[#334155] flex-wrap">
-                                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-[#94A3B8] flex items-center gap-1">
-                                                    <Database className="h-2.5 w-2.5 text-indigo-500" /> Tools consulted:
-                                                </span>
-                                                {msg.toolsUsed.map((tool, tIdx) => (
-                                                    <span
-                                                        key={tIdx}
-                                                        className="font-mono text-[10px] font-semibold bg-slate-100 dark:bg-[#111827] text-indigo-700 dark:text-indigo-400 px-1.5 py-0.5 rounded border border-slate-200 dark:border-[#334155]"
-                                                    >
-                                                        {tool}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        )}
-
                                         {/* Message Content */}
                                         <div className="space-y-1 min-w-0 max-w-full">
                                             {isUser ? (
@@ -465,6 +439,17 @@ export const AssistantPage = () => {
                                             onDraftCreated={draft => recordDraftReceipt(msg.id, proposal.id, draft)}
                                             onProposalUpdated={updated => updateProposal(msg.id, updated)}
                                             onProposalCancelled={proposalId => markProposalCancelled(msg.id, proposalId)}
+                                        />
+                                    ))}
+                                    {msg.salesOrderProposals?.filter(proposal => permissions.canWarehouse(proposal.warehouseId, 'Supervisor')).map(proposal => (
+                                        <SalesOrderProposalCard
+                                            key={proposal.id}
+                                            initialProposal={proposal}
+                                            initialReceipt={msg.salesProposalReceipts?.[proposal.id] ?? null}
+                                            initialCancelled={Boolean(msg.cancelledSalesProposals?.[proposal.id])}
+                                            onDraftCreated={draft => recordSalesDraftReceipt(msg.id, proposal.id, draft)}
+                                            onProposalUpdated={updated => updateSalesProposal(msg.id, updated)}
+                                            onProposalCancelled={proposalId => markSalesProposalCancelled(msg.id, proposalId)}
                                         />
                                     ))}
                                     <span className="text-[10px] text-slate-400 dark:text-[#94A3B8] mt-1 px-1">

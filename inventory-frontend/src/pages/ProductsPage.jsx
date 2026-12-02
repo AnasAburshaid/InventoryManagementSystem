@@ -1,8 +1,8 @@
 import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect, useMemo } from 'react';
-import PermissionLink from '../components/common/PermissionLink';
 import productService from '../services/productService';
 import supplierProductService from '../services/supplierProductService';
+import DeleteIntegrityModal from '../components/common/DeleteIntegrityModal';
 import { formatMoneyK, formatCurrency } from '../utils/formatUtils';
 import {
     Package,
@@ -21,9 +21,11 @@ import {
     List,
     Truck,
     TrendingUp,
-    ArrowLeftRight,
     Sparkles,
-    ShieldCheck
+    ShieldCheck,
+    Pencil,
+    Trash2,
+    Power
 } from 'lucide-react';
 
 export const ProductsPage = () => {
@@ -39,8 +41,9 @@ export const ProductsPage = () => {
     const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('ALL');
     const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
 
-    // Modal state for product
+    // Modal state for product (Create / Edit)
     const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+    const [editingProduct, setEditingProduct] = useState(null);
     const [name, setName] = useState('');
     const [unitOfMeasureId, setUnitOfMeasureId] = useState('');
     const [reorderThreshold, setReorderThreshold] = useState(10);
@@ -50,6 +53,13 @@ export const ProductsPage = () => {
     const [submitting, setSubmitting] = useState(false);
     const [modalError, setModalError] = useState('');
     const [modalSuccess, setModalSuccess] = useState('');
+
+    // Delete integrity modal state
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [deleteCheckLoading, setDeleteCheckLoading] = useState(false);
+    const [deleteReport, setDeleteReport] = useState(null);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState('');
 
     // Quick category creation state
     const [showQuickCategory, setShowQuickCategory] = useState(false);
@@ -95,26 +105,41 @@ export const ProductsPage = () => {
         const map = {};
         supplierProducts.forEach((sp) => {
             if (!sp.productId || !sp.isActive) return;
-            const price = parseFloat(sp.lastPurchasePrice);
-            if (isNaN(price) || price <= 0) return;
+            const rawPrice = parseFloat(sp.lastPurchasePrice);
+            const offeredPrice = !isNaN(rawPrice) && rawPrice > 0 ? rawPrice : null;
 
             if (!map[sp.productId]) {
                 map[sp.productId] = {
                     prices: [],
                     suppliers: [],
-                    minPrice: price,
-                    maxPrice: price,
+                    supplierQuotes: [],
+                    minPrice: null,
+                    maxPrice: null,
                     preferredSupplier: null,
                     preferredPrice: null
                 };
             }
-            map[sp.productId].prices.push(price);
             map[sp.productId].suppliers.push(sp.supplierName || 'Authorized Vendor');
-            map[sp.productId].minPrice = Math.min(map[sp.productId].minPrice, price);
-            map[sp.productId].maxPrice = Math.max(map[sp.productId].maxPrice, price);
+            map[sp.productId].supplierQuotes.push({
+                id: sp.id,
+                supplierId: sp.supplierId,
+                supplierName: sp.supplierName || 'Authorized Vendor',
+                offeredPrice,
+                isPreferred: Boolean(sp.isPreferred),
+                leadTimeDays: sp.leadTimeDays
+            });
+            if (offeredPrice !== null) {
+                map[sp.productId].prices.push(offeredPrice);
+                map[sp.productId].minPrice = map[sp.productId].minPrice === null
+                    ? offeredPrice
+                    : Math.min(map[sp.productId].minPrice, offeredPrice);
+                map[sp.productId].maxPrice = map[sp.productId].maxPrice === null
+                    ? offeredPrice
+                    : Math.max(map[sp.productId].maxPrice, offeredPrice);
+            }
             if (sp.isPreferred) {
                 map[sp.productId].preferredSupplier = sp.supplierName;
-                map[sp.productId].preferredPrice = price;
+                map[sp.productId].preferredPrice = offeredPrice;
             }
         });
 
@@ -123,7 +148,7 @@ export const ProductsPage = () => {
             const item = map[prodId];
             const sum = item.prices.reduce((a, b) => a + b, 0);
             item.avgPrice = item.prices.length > 0 ? (sum / item.prices.length) : null;
-            item.supplierCount = item.prices.length;
+            item.supplierCount = item.supplierQuotes.length;
         });
 
         return map;
@@ -172,23 +197,112 @@ export const ProductsPage = () => {
                 brandId: brandId || null
             };
 
-            const created = await productService.create(payload);
-            setModalSuccess(`Product "${created.name}" created with SKU: ${created.sku}!`);
-
-            setName('');
-            setSellingPrice(0);
-            setReorderThreshold(10);
+            if (editingProduct) {
+                const updated = await productService.update(editingProduct.id, payload);
+                setModalSuccess(`Product "${updated.name}" updated successfully!`);
+            } else {
+                const created = await productService.create(payload);
+                setModalSuccess(`Product "${created.name}" created with SKU: ${created.sku}!`);
+                setName('');
+                setSellingPrice(0);
+                setReorderThreshold(10);
+            }
             await fetchData();
 
             setTimeout(() => {
                 setIsProductModalOpen(false);
+                setEditingProduct(null);
                 setModalSuccess('');
-            }, 1200);
+            }, 1000);
         } catch (err) {
-            console.error('Error creating product:', err);
-            setModalError(err.response?.data?.message || 'Failed to create product.');
+            console.error('Error saving product:', err);
+            setModalError(err.response?.data?.message || `Failed to ${editingProduct ? 'update' : 'create'} product.`);
         } finally {
             setSubmitting(false);
+        }
+    };
+
+    const openCreateModal = () => {
+        setEditingProduct(null);
+        setName('');
+        setSellingPrice(0);
+        setReorderThreshold(10);
+        if (categories.length > 0) setCategoryId(categories[0].id);
+        if (unitsOfMeasure.length > 0) setUnitOfMeasureId(unitsOfMeasure[0].id);
+        setBrandId('');
+        setModalError('');
+        setModalSuccess('');
+        setIsProductModalOpen(true);
+    };
+
+    const openEditModal = (prod) => {
+        setEditingProduct(prod);
+        setName(prod.name || '');
+        setUnitOfMeasureId(prod.unitOfMeasureId || (unitsOfMeasure[0]?.id ?? ''));
+        setReorderThreshold(prod.reorderThreshold ?? 0);
+        setSellingPrice(prod.sellingPrice ?? 0);
+        setCategoryId(prod.categoryId || (categories[0]?.id ?? ''));
+        setBrandId(prod.brandId || '');
+        setModalError('');
+        setModalSuccess('');
+        setIsProductModalOpen(true);
+    };
+
+    const openDeleteModal = async (prod) => {
+        setDeleteTarget(prod);
+        setDeleteReport(null);
+        setDeleteError('');
+        setDeleteCheckLoading(true);
+        try {
+            const report = await productService.getDeleteCheck(prod.id);
+            setDeleteReport(report);
+        } catch (err) {
+            setDeleteError(err.response?.data?.message || 'Failed to check product dependencies.');
+        } finally {
+            setDeleteCheckLoading(false);
+        }
+    };
+
+    const handleConfirmDelete = async () => {
+        if (!deleteTarget) return;
+        setDeleting(true);
+        setDeleteError('');
+        try {
+            await productService.remove(deleteTarget.id);
+            setDeleteTarget(null);
+            await fetchData();
+        } catch (err) {
+            if (err.response?.status === 409 && err.response?.data?.blockers) {
+                setDeleteReport(err.response.data);
+            } else {
+                setDeleteError(err.response?.data?.message || 'Failed to delete product.');
+            }
+        } finally {
+            setDeleting(false);
+        }
+    };
+
+    const handleDeactivateInstead = async () => {
+        if (!deleteTarget) return;
+        setDeleting(true);
+        setDeleteError('');
+        try {
+            await productService.changeStatus(deleteTarget.id, false);
+            setDeleteTarget(null);
+            await fetchData();
+        } catch (err) {
+            setDeleteError(err.response?.data?.message || 'Failed to deactivate product.');
+        } finally {
+            setDeleting(false);
+        }
+    };
+
+    const handleReactivateProduct = async (prod) => {
+        try {
+            await productService.changeStatus(prod.id, true);
+            await fetchData();
+        } catch (err) {
+            setError(err.response?.data?.message || 'Failed to activate product.');
         }
     };
 
@@ -230,11 +344,7 @@ export const ProductsPage = () => {
                         <span>Refresh</span>
                     </button>
                     {permissions.isAdmin && (<button
-                        onClick={() => {
-                            setModalError('');
-                            setModalSuccess('');
-                            setIsProductModalOpen(true);
-                        }}
+                        onClick={openCreateModal}
                         className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-500 shadow-blue-500/20"
                     >
                         <Plus className="h-4 w-4" />
@@ -325,7 +435,7 @@ export const ProductsPage = () => {
                     </p>
                     {!search && permissions.isAdmin && (
                         <button
-                            onClick={() => setIsProductModalOpen(true)}
+                            onClick={openCreateModal}
                             className="mt-4 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500"
                         >
                             <Plus className="h-3.5 w-3.5" />
@@ -399,50 +509,81 @@ export const ProductsPage = () => {
                                             </span>
                                         </div>
 
-                                        {/* Average Supplier Procurement Benchmark */}
-                                        <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs">
-                                            <div className="flex items-center gap-1.5 text-slate-600 font-medium">
-                                                <Truck className="h-3.5 w-3.5 text-blue-500 shrink-0" />
-                                                <span>Avg Vendor Cost:</span>
+                                        {/* Linked Suppliers & Offered Prices */}
+                                        <div className="pt-2 border-t border-slate-200/60 space-y-1.5 text-xs">
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-1.5 text-slate-600 font-medium">
+                                                    <Truck className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                                                    <span>Linked Suppliers:</span>
+                                                </div>
+                                                {hasAvgPrice ? (
+                                                    <span className="font-bold text-blue-700 font-mono text-xs" title={formatCurrency(intel.avgPrice)}>
+                                                        Avg ${intel.avgPrice.toFixed(2)}
+                                                    </span>
+                                                ) : null}
                                             </div>
-                                            {hasAvgPrice ? (
-                                                <div className="text-right">
-                                                    <span className="font-bold text-blue-700 font-mono text-sm" title={formatCurrency(intel.avgPrice)}>
-                                                        ${intel.avgPrice.toFixed(2)}
-                                                    </span>
-                                                    <span className="text-[10px] text-slate-400 block">
-                                                        from {intel.supplierCount} {intel.supplierCount === 1 ? 'supplier' : 'suppliers'}
-                                                    </span>
+                                            {intel?.supplierQuotes?.length > 0 ? (
+                                                <div className="space-y-1">
+                                                    {intel.supplierQuotes.slice(0, 3).map((q) => (
+                                                        <div key={q.id} className="flex items-center justify-between gap-2 text-[11px] bg-white rounded-md px-2 py-1 border border-slate-200/70">
+                                                            <span className="truncate font-medium text-slate-700">
+                                                                {q.supplierName}{q.isPreferred ? ' (Preferred)' : ''}
+                                                            </span>
+                                                            <span className={`font-mono font-semibold shrink-0 ${q.offeredPrice != null ? 'text-slate-900' : 'text-amber-700 font-sans'}`}>
+                                                                {q.offeredPrice != null ? formatCurrency(q.offeredPrice) : 'Price not configured'}
+                                                            </span>
+                                                        </div>
+                                                    ))}
+                                                    {intel.supplierQuotes.length > 3 && (
+                                                        <span className="block text-[10px] text-slate-500">
+                                                            +{intel.supplierQuotes.length - 3} more supplier(s)
+                                                        </span>
+                                                    )}
                                                 </div>
                                             ) : (
-                                                <span className="text-slate-400 text-[11px] italic">No vendor quotes</span>
+                                                <span className="block text-slate-400 text-[11px] italic">No linked supplier</span>
                                             )}
                                         </div>
-
-                                        {/* Range or Margin Highlight */}
-                                        {hasAvgPrice && intel.minPrice !== intel.maxPrice && (
-                                            <div className="text-[10px] text-slate-500 flex items-center justify-between pt-1">
-                                                <span>Vendor Range:</span>
-                                                <span className="font-mono font-medium text-slate-700">
-                                                    ${intel.minPrice.toFixed(2)} - ${intel.maxPrice.toFixed(2)}
-                                                </span>
-                                            </div>
-                                        )}
                                     </div>
                                 </div>
 
                                 {/* Card Footer */}
-                                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
                                     <div className="text-[11px] font-medium text-slate-400">
                                         Unit: <span className="font-semibold text-slate-700">{prod.unitOfMeasureName || prod.unitOfMeasure || 'Piece'}</span>
+                                        <span className="mx-1.5">·</span>
+                                        <span className="font-mono">Reorder: {prod.reorderThreshold ?? 0}</span>
                                     </div>
-                                    <PermissionLink
-                                        to={`/stock-movements?productId=${prod.id}`}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-blue-600 hover:bg-blue-50 hover:border-blue-300 transition"
-                                    >
-                                        <ArrowLeftRight className="h-3 w-3" />
-                                        <span>Move Stock</span>
-                                    </PermissionLink>
+                                    {permissions.isAdmin && (
+                                        <div className="flex items-center gap-1">
+                                            {!prod.isActive && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleReactivateProduct(prod)}
+                                                    title="Activate product"
+                                                    className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 transition"
+                                                >
+                                                    <Power className="h-3.5 w-3.5" />
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => openEditModal(prod)}
+                                                title="Edit product"
+                                                className="rounded-lg p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-600 transition"
+                                            >
+                                                <Pencil className="h-3.5 w-3.5" />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => openDeleteModal(prod)}
+                                                title="Delete product"
+                                                className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 transition"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         );
@@ -462,7 +603,7 @@ export const ProductsPage = () => {
                                     <th className="px-5 py-3.5 text-right">Selling Price</th>
                                     <th className="px-5 py-3.5 text-right">Avg Supplier Cost</th>
                                     <th className="px-5 py-3.5 text-center">Status</th>
-                                    <th className="px-5 py-3.5 text-right">Action</th>
+                                    {permissions.isAdmin && <th className="px-5 py-3.5 text-right">Actions</th>}
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
@@ -512,15 +653,38 @@ export const ProductsPage = () => {
                                                     {prod.isActive ? 'Active' : 'Inactive'}
                                                 </span>
                                             </td>
-                                            <td className="px-5 py-4 text-right">
-                                                <PermissionLink
-                                                    to={`/stock-movements?productId=${prod.id}`}
-                                                    className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-blue-50"
-                                                >
-                                                    <ArrowLeftRight className="h-3 w-3" />
-                                                    <span>Move</span>
-                                                </PermissionLink>
-                                            </td>
+                                            {permissions.isAdmin && (
+                                                <td className="px-5 py-4 text-right">
+                                                    <div className="inline-flex items-center justify-end gap-1">
+                                                        {!prod.isActive && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleReactivateProduct(prod)}
+                                                                title="Activate product"
+                                                                className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 transition"
+                                                            >
+                                                                <Power className="h-3.5 w-3.5" />
+                                                            </button>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openEditModal(prod)}
+                                                            title="Edit product"
+                                                            className="rounded-lg p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-600 transition"
+                                                        >
+                                                            <Pencil className="h-3.5 w-3.5" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openDeleteModal(prod)}
+                                                            title="Delete product"
+                                                            className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 transition"
+                                                        >
+                                                            <Trash2 className="h-3.5 w-3.5" />
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            )}
                                         </tr>
                                     );
                                 })}
@@ -537,10 +701,12 @@ export const ProductsPage = () => {
                         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                             <div className="flex items-center gap-2">
                                 <Package className="h-5 w-5 text-blue-600" />
-                                <h3 className="text-base font-bold text-slate-900">Add New Catalog Product</h3>
+                                <h3 className="text-base font-bold text-slate-900">
+                                    {editingProduct ? `Edit Product (${editingProduct.sku})` : 'Add New Catalog Product'}
+                                </h3>
                             </div>
                             <button
-                                onClick={() => setIsProductModalOpen(false)}
+                                onClick={() => { setIsProductModalOpen(false); setEditingProduct(null); }}
                                 className="text-slate-400 hover:text-slate-600 transition"
                             >
                                 <X className="h-5 w-5" />
@@ -714,13 +880,27 @@ export const ProductsPage = () => {
                                     disabled={submitting}
                                     className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-60 transition"
                                 >
-                                    {submitting ? 'Creating...' : 'Create Product'}
+                                    {submitting ? (editingProduct ? 'Saving...' : 'Creating...') : (editingProduct ? 'Save Changes' : 'Create Product')}
                                 </button>
                             </div>
                         </form>
                     </div>
                 </div>
             )}
+
+            <DeleteIntegrityModal
+                isOpen={Boolean(deleteTarget)}
+                entityLabel="Product"
+                itemName={deleteTarget?.name}
+                itemCode={deleteTarget?.sku}
+                loadingCheck={deleteCheckLoading}
+                report={deleteReport}
+                deleting={deleting}
+                error={deleteError}
+                onClose={() => setDeleteTarget(null)}
+                onConfirmDelete={handleConfirmDelete}
+                onDeactivateInstead={handleDeactivateInstead}
+            />
         </div>
     );
 };

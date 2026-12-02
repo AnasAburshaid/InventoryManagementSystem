@@ -1,3 +1,4 @@
+using InventoryManagementSystem.Business.Common;
 using InventoryManagementSystem.Business.Products;
 using InventoryManagementSystem.Business.Products.DTOs;
 using InventoryManagementSystem.Business.Products.Services;
@@ -261,6 +262,48 @@ public class ProductsController : ControllerBase
         }
 
         return Ok(result.Data);
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpGet("{id:guid}/delete-check")]
+    [ProducesResponseType(typeof(DeleteIntegrityReport), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<DeleteIntegrityReport>> GetDeleteCheck(Guid id)
+    {
+        DeleteIntegrityReport? report = await _productService.GetDeleteCheckAsync(id);
+        if (report is null)
+        {
+            return NotFound(new { message = "Product was not found." });
+        }
+
+        return Ok(report);
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(DeleteIntegrityReport), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        ProductOperationResult<bool> result = await _productService.DeleteAsync(id);
+
+        if (result.Status == ProductOperationStatus.NotFound)
+        {
+            return NotFound(new { message = "Product was not found." });
+        }
+
+        if (result.Status == ProductOperationStatus.HasDependencies && result.DeleteReport is not null)
+        {
+            return Conflict(result.DeleteReport);
+        }
+
+        if (result.Status != ProductOperationStatus.Success)
+        {
+            return StatusCode(StatusCodes.Status500InternalServerError, new { message = "An unexpected error occurred." });
+        }
+
+        return Ok(new { message = "Product permanently deleted." });
     }
 
     [HttpGet("{id:guid}/eligible-suppliers")]

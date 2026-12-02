@@ -30,6 +30,7 @@ test('App.jsx declares all expected public, protected, and fallback frontend rou
         '/audit-logs',
         '/assistant',
         '/forecasting',
+        '/users',
         '*'
     ];
 
@@ -84,8 +85,10 @@ test('frontend route permissions enforce role and warehouse boundaries across ro
     assert.equal(supervisor.canVisit('/warehouses/wh-amman'), true);
     assert.equal(supervisor.canVisit('/warehouses/wh-other'), false);
 
-    // Global Admin can visit every route including any warehouse detail route
-    for (const route of ['/', '/profile', '/warehouses', '/warehouses/any-id', '/stock-movements', '/audit-logs', '/forecasting']) {
+    // Global Admin can visit every route including any warehouse detail route and /users
+    for (const route of ['/', '/profile', '/warehouses', '/warehouses/any-id', '/stock-movements', '/audit-logs', '/forecasting', '/users']) {
         assert.equal(admin.canVisit(route), true, `Admin should be able to visit ${route}`);
     }
+    assert.equal(employee.canVisit('/users'), false);
+    assert.equal(supervisor.canVisit('/users'), false);
 });

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
     ClipboardCheck,
     Plus,
@@ -42,6 +43,8 @@ import { useAuth } from '../context/AuthContext';
 
 export const StockCountsPage = () => {
     const { permissions } = useAuth();
+    const [searchParams] = useSearchParams();
+    const lastDeepLinkIdRef = useRef(null);
 
     const [availableWarehouses, setWarehouses] = useState([]);
     const [warehouseChoice, setSelectedWarehouseId] = useState('');
@@ -166,17 +169,37 @@ export const StockCountsPage = () => {
         }
     };
 
+    useEffect(() => {
+        const deepLinkId = searchParams.get('id');
+        const whId = searchParams.get('warehouseId');
+        if (whId && warehouses.some(w => w.id === whId) && warehouseChoice !== whId) {
+            setSelectedWarehouseId(whId);
+            return;
+        }
+        if (deepLinkId && selectedWarehouseId && (!whId || selectedWarehouseId === whId) && lastDeepLinkIdRef.current !== deepLinkId) {
+            lastDeepLinkIdRef.current = deepLinkId;
+            openSessionDetail(deepLinkId);
+        }
+    }, [searchParams, warehouses, warehouseChoice, selectedWarehouseId]);
+
     // Quick Action: Match All Uncounted Items to System Quantity
     const handleMatchAllToSystem = () => {
         if (!activeSession?.items) return;
         const newInputs = { ...countInputs };
+        let matchedCount = 0;
         activeSession.items.forEach(item => {
             if (newInputs[item.productId] === '' || newInputs[item.productId] === undefined) {
                 newInputs[item.productId] = item.systemQuantity;
+                matchedCount += 1;
             }
         });
         setCountInputs(newInputs);
-        showAlert('Populated uncounted items with system ledger quantities. Review and save when ready!', 'success');
+        showAlert(
+            matchedCount > 0
+                ? `Matched ${matchedCount} uncounted item(s) to system quantities. Review and save when ready.`
+                : 'All items already have counted quantities entered.',
+            'success'
+        );
     };
 
     // Adjust single item count stepper
@@ -1147,7 +1170,7 @@ export const StockCountsPage = () => {
                                                         {diff !== null && diff !== undefined ? (
                                                             diff === 0 ? (
                                                                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
-                                                                    <Check className="h-3 w-3" /> Matched (0)
+                                                                    <Check className="h-3 w-3" /> Exact Match
                                                                 </span>
                                                             ) : diff > 0 ? (
                                                                 <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-800 font-mono border border-blue-200">

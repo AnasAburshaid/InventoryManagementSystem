@@ -153,10 +153,6 @@ export const DashboardPage = () => {
         window.dispatchEvent(new CustomEvent('toggle-command-palette'));
     };
 
-    const triggerShortcutsModal = () => {
-        window.dispatchEvent(new CustomEvent('toggle-shortcuts-modal'));
-    };
-
     return (
         <div className="space-y-8 pb-10">
             {/* HERO EXECUTIVE WELCOME & COMMAND BAR */}
@@ -166,16 +162,6 @@ export const DashboardPage = () => {
 
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
                     <div className="space-y-2">
-                        <div className="flex items-center gap-2.5">
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-300 border border-emerald-500/30">
-                                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                                Real-time Ledger System
-                            </span>
-                            <span className="text-xs text-slate-400 font-medium hidden sm:inline">
-                                • Version 2.0 Connected
-                            </span>
-                        </div>
-
                         <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
                             Welcome back, {user?.fullName || 'Operator'}
                         </h1>
@@ -212,24 +198,10 @@ export const DashboardPage = () => {
                             <button
                                 onClick={triggerCommandPalette}
                                 className="inline-flex items-center gap-2 rounded-2xl bg-white/15 hover:bg-white/25 px-4 py-2.5 text-xs font-bold text-white transition backdrop-blur-md border border-white/15 cursor-pointer shadow-sm"
-                                title="Press Ctrl+K anytime"
+                                title="Quick search"
                             >
                                 <Command className="h-4 w-4 text-blue-300" />
-                                <span className="hidden sm:inline">Command Palette</span>
-                                <kbd className="font-mono text-[10px] bg-black/30 px-1.5 py-0.5 rounded border border-white/20">
-                                    Ctrl+K
-                                </kbd>
-                            </button>
-
-                            <button
-                                onClick={triggerShortcutsModal}
-                                className="inline-flex items-center gap-1.5 rounded-2xl bg-white/10 hover:bg-white/20 p-2.5 text-xs font-bold text-slate-200 transition backdrop-blur-md border border-white/10 cursor-pointer"
-                                title="Keyboard Shortcuts Cheat Sheet (?)"
-                            >
-                                <Keyboard className="h-4 w-4" />
-                                <kbd className="font-mono text-[10px] bg-black/30 px-1.5 py-0.5 rounded border border-white/20">
-                                    ?
-                                </kbd>
+                                <span className="hidden sm:inline">Quick Search</span>
                             </button>
 
                             <button
@@ -259,16 +231,13 @@ export const DashboardPage = () => {
                     <div className="flex items-center gap-2">
                         <Compass className="h-5 w-5 text-indigo-600" />
                         <h2 className="text-base font-black tracking-tight text-slate-900">
-                            Fast Operational Launchers & Keyboard Shortcuts
+                            Quick Operational Launchers
                         </h2>
                     </div>
-                    <span className="text-xs font-semibold text-slate-400 hidden sm:inline">
-                        Type sequence keys directly or click to navigate
-                    </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {/* Shortcut 1: Stock Counting */}
+                    {/* Stock Counting */}
                     <PermissionLink
                         to="/stock-counts"
                         className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-lg hover:border-blue-400 transition-all duration-200 flex flex-col justify-between"
@@ -277,9 +246,6 @@ export const DashboardPage = () => {
                             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition">
                                 <ClipboardCheck className="h-6 w-6" />
                             </div>
-                            <span className="font-mono text-[11px] font-black uppercase text-slate-500 bg-slate-100 px-2 py-1 rounded-lg border border-slate-200 group-hover:bg-blue-50 group-hover:text-blue-700 group-hover:border-blue-200 transition">
-                                Press G C
-                            </span>
                         </div>
                         <div className="mt-4">
                             <h3 className="text-sm font-black text-slate-900 group-hover:text-blue-600 transition">
@@ -309,9 +275,6 @@ export const DashboardPage = () => {
                                         {replenishmentSuggestions.length} Needs Reorder
                                     </span>
                                 )}
-                                <span className="font-mono text-[11px] font-black uppercase text-slate-500 bg-slate-100 px-2 py-1 rounded-lg border border-slate-200 group-hover:bg-amber-50 group-hover:text-amber-700 group-hover:border-amber-200 transition">
-                                    Press G R
-                                </span>
                             </div>
                         </div>
                         <div className="mt-4">
@@ -342,9 +305,6 @@ export const DashboardPage = () => {
                                         {pendingPOs.length} Inbound
                                     </span>
                                 )}
-                                <span className="font-mono text-[11px] font-black uppercase text-slate-500 bg-slate-100 px-2 py-1 rounded-lg border border-slate-200 group-hover:bg-emerald-50 group-hover:text-emerald-700 group-hover:border-emerald-200 transition">
-                                    Press G O
-                                </span>
                             </div>
                         </div>
                         <div className="mt-4">
@@ -375,9 +335,6 @@ export const DashboardPage = () => {
                                         {pendingSOs.length} Ready
                                     </span>
                                 )}
-                                <span className="font-mono text-[11px] font-black uppercase text-slate-500 bg-slate-100 px-2 py-1 rounded-lg border border-slate-200 group-hover:bg-violet-50 group-hover:text-violet-700 group-hover:border-violet-200 transition">
-                                    Press G S
-                                </span>
                             </div>
                         </div>
                         <div className="mt-4">
@@ -402,9 +359,6 @@ export const DashboardPage = () => {
                             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/20 group-hover:scale-105 transition">
                                 <ArrowLeftRight className="h-6 w-6" />
                             </div>
-                            <span className="font-mono text-[11px] font-black uppercase text-slate-500 bg-slate-100 px-2 py-1 rounded-lg border border-slate-200 group-hover:bg-cyan-50 group-hover:text-cyan-700 group-hover:border-cyan-200 transition">
-                                Press G M
-                            </span>
                         </div>
                         <div className="mt-4">
                             <h3 className="text-sm font-black text-slate-900 group-hover:text-cyan-600 transition">
@@ -428,9 +382,6 @@ export const DashboardPage = () => {
                             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-700 to-indigo-900 text-white shadow-md shadow-indigo-950/20 group-hover:scale-105 transition">
                                 <ShieldCheck className="h-6 w-6" />
                             </div>
-                            <span className="font-mono text-[11px] font-black uppercase text-slate-500 bg-slate-100 px-2 py-1 rounded-lg border border-slate-200 group-hover:bg-indigo-50 group-hover:text-indigo-700 group-hover:border-indigo-200 transition">
-                                Press G A
-                            </span>
                         </div>
                         <div className="mt-4">
                             <h3 className="text-sm font-black text-slate-900 group-hover:text-indigo-600 transition">

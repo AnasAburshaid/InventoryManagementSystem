@@ -40,6 +40,8 @@ public class AgentProposalSqlTests : IAsyncLifetime
         await using var db = new InventoryDbContext(Options);
         await db.Database.EnsureCreatedAsync();
         await db.Database.ExecuteSqlRawAsync(
+            "IF COL_LENGTH('dbo.WarehouseProductSetting', 'SellingPrice') IS NULL ALTER TABLE dbo.WarehouseProductSetting ADD SellingPrice decimal(18,2) NULL;");
+        await db.Database.ExecuteSqlRawAsync(
             await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "add_purchase_order_proposal_outcome.sql")));
     }
 

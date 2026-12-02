@@ -75,6 +75,10 @@ export const WarehouseDetailPage = () => {
     const [invBrand, setInvBrand] = useState('');
     const [invStatus, setInvStatus] = useState('All');
     const [invViewMode, setInvViewMode] = useState('cards');
+    const [editingPriceItem, setEditingPriceItem] = useState(null);
+    const [priceInput, setPriceInput] = useState('');
+    const [savingPrice, setSavingPrice] = useState(false);
+    const [priceError, setPriceError] = useState('');
 
     // --- TAB: MOVEMENT HISTORY ---
     const [historyItems, setHistoryItems] = useState([]);
@@ -606,6 +610,24 @@ export const WarehouseDetailPage = () => {
                                                     </span>
                                                 )}
                                             </div>
+
+                                            <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-2.5 border border-slate-200/70 text-[11px]">
+                                                <div>
+                                                    <span className="text-slate-400 block">Selling Price</span>
+                                                    <span className="font-mono font-bold text-slate-900">
+                                                        {item.sellingPrice != null ? `$${Number(item.sellingPrice).toFixed(2)}` : 'Not set'}
+                                                    </span>
+                                                    {item.hasWarehouseSellingPrice && (
+                                                        <span className="ml-1 text-[10px] font-semibold text-violet-700">(WH)</span>
+                                                    )}
+                                                </div>
+                                                <div>
+                                                    <span className="text-slate-400 block">Avg Inv Cost</span>
+                                                    <span className="font-mono font-semibold text-slate-700">
+                                                        {item.averageInventoryCost != null ? `$${Number(item.averageInventoryCost).toFixed(2)}` : '—'}
+                                                    </span>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
 
@@ -622,6 +644,19 @@ export const WarehouseDetailPage = () => {
                                         </div>
 
                                         <div className="flex items-center gap-2">
+                                            {permissions.canWarehouse(id, 'Supervisor') && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setEditingPriceItem(item);
+                                                        setPriceInput(item.sellingPrice != null ? String(item.sellingPrice) : '');
+                                                        setPriceError('');
+                                                    }}
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-violet-200 bg-violet-50 text-xs font-bold text-violet-700 hover:bg-violet-100 transition"
+                                                >
+                                                    <span>{item.hasWarehouseSellingPrice ? 'Edit Price' : 'Set Price'}</span>
+                                                </button>
+                                            )}
                                             {canViewHistory && (<button
                                                 onClick={() => handleViewProductHistory(item)}
                                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-blue-600 hover:bg-blue-50 hover:border-blue-300 transition"
@@ -1359,7 +1394,11 @@ export const WarehouseDetailPage = () => {
                                     </h3>
 
                                     {analytics.dormantProducts.length === 0 ? (
-                                        <p className="text-xs text-slate-400 py-4">No stagnant stock detected. High inventory turnover maintained!</p>
+                                        <p className="text-xs text-slate-500 py-4">
+                                            {analytics.totalProductsInStock > 0
+                                                ? 'No stocked items in this warehouse have been inactive for 60 or more days.'
+                                                : 'No stocked items recorded in this warehouse yet.'}
+                                        </p>
                                     ) : (
                                         <div className="divide-y divide-slate-100">
                                             {analytics.dormantProducts.map((d) => (
@@ -1460,6 +1499,92 @@ export const WarehouseDetailPage = () => {
                             </button>
                         </div>
                     </div>
+                </div>
+            )}
+
+            {/* WAREHOUSE SELLING PRICE MODAL */}
+            {editingPriceItem && permissions.canWarehouse(id, 'Supervisor') && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+                    <form
+                        onSubmit={async (e) => {
+                            e.preventDefault();
+                            setSavingPrice(true);
+                            setPriceError('');
+                            try {
+                                const parsed = priceInput.trim() === '' ? null : parseFloat(priceInput);
+                                if (parsed !== null && (Number.isNaN(parsed) || parsed < 0)) {
+                                    setPriceError('Selling price must be 0 or greater.');
+                                    setSavingPrice(false);
+                                    return;
+                                }
+                                await warehouseService.updateSellingPrice(id, editingPriceItem.productId, parsed);
+                                await fetchInventory();
+                                setEditingPriceItem(null);
+                            } catch (err) {
+                                setPriceError(err.response?.data?.message || 'Failed to update warehouse selling price.');
+                            } finally {
+                                setSavingPrice(false);
+                            }
+                        }}
+                        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4"
+                    >
+                        <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+                            <div>
+                                <h3 className="text-base font-bold text-slate-900">Set Warehouse Selling Price</h3>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    {warehouse?.name} · {editingPriceItem.productName} ({editingPriceItem.productSku})
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setEditingPriceItem(null)}
+                                className="text-slate-400 hover:text-slate-600"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
+
+                        {priceError && (
+                            <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+                                {priceError}
+                            </div>
+                        )}
+
+                        <div>
+                            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                                Customer Selling Price ($)
+                            </label>
+                            <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                value={priceInput}
+                                onChange={(e) => setPriceInput(e.target.value)}
+                                placeholder="Leave blank to clear warehouse override"
+                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 focus:border-violet-500 focus:outline-none"
+                            />
+                            <p className="mt-1.5 text-[11px] text-slate-500">
+                                Applies to new Sales Orders created for <strong>{warehouse?.name}</strong>. Existing Sales Orders retain their recorded prices.
+                            </p>
+                        </div>
+
+                        <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+                            <button
+                                type="button"
+                                onClick={() => setEditingPriceItem(null)}
+                                className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={savingPrice}
+                                className="px-4 py-2 rounded-lg bg-violet-600 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
+                            >
+                                {savingPrice ? 'Saving...' : 'Save Selling Price'}
+                            </button>
+                        </div>
+                    </form>
                 </div>
             )}
         </div>

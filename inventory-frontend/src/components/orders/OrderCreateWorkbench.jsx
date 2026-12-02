@@ -17,6 +17,7 @@ import ProductCatalogPicker from './ProductCatalogPicker';
 import { analyticsService } from '../../services/analyticsService';
 import { warehouseService } from '../../services/warehouseService';
 import { supplierProductService } from '../../services/supplierProductService';
+import { supplierService } from '../../services/supplierService';
 import { formatCurrency } from '../../utils/formatUtils';
 
 /**
@@ -53,8 +54,27 @@ export default function OrderCreateWorkbench({
     const priceField = isPurchase ? 'unitCost' : 'unitPrice';
     const accent = isPurchase ? 'blue' : 'violet';
 
-    const [stockState, setStockState] = useState({ warehouseId: '', map: {}, eligible: null, done: false });
-    const [supplierPriceState, setSupplierPriceState] = useState({ supplierId: '', map: {} });
+    const [stockState, setStockState] = useState({ warehouseId: '', map: {}, priceMap: {}, eligible: null, done: false });
+    const [supplierPriceState, setSupplierPriceState] = useState({ supplierId: '', map: {}, eligibleIds: null });
+    const [allSupplierLinks, setAllSupplierLinks] = useState([]);
+    const [productFirstModal, setProductFirstModal] = useState(null); // { product, loading, suppliers: [], error: '' }
+
+    useEffect(() => {
+        if (!isOpen || !isPurchase) return;
+        let cancelled = false;
+        supplierProductService.getAll()
+            .then((data) => {
+                if (cancelled) return;
+                const list = Array.isArray(data) ? data : data?.items || [];
+                setAllSupplierLinks(list.filter((sp) => sp.isActive !== false));
+            })
+            .catch(() => {
+                if (!cancelled) setAllSupplierLinks([]);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isOpen, isPurchase]);
 
     // Fetch per-warehouse on-hand inventory and eligible products whenever warehouseId changes
     useEffect(() => {
@@ -69,6 +89,7 @@ export default function OrderCreateWorkbench({
             if (cancelled) return;
 
             let map = {};
+            let priceMap = {};
             if (invResult.status === 'fulfilled') {
                 const items = Array.isArray(invResult.value?.items)
                     ? invResult.value.items
@@ -79,6 +100,11 @@ export default function OrderCreateWorkbench({
                     const pid = item.productId || item.id;
                     if (pid) {
                         map[pid] = Number(item.currentStock ?? item.quantityOnHand ?? 0);
+                        priceMap[pid] = {
+                            sellingPrice: item.sellingPrice != null ? Number(item.sellingPrice) : null,
+                            hasWarehouseSellingPrice: Boolean(item.hasWarehouseSellingPrice),
+                            averageInventoryCost: item.averageInventoryCost != null ? Number(item.averageInventoryCost) : null
+                        };
                     }
                 }
             }
@@ -87,7 +113,7 @@ export default function OrderCreateWorkbench({
                 ? eligResult.value
                 : null;
 
-            setStockState({ warehouseId, map, eligible, done: true });
+            setStockState({ warehouseId, map, priceMap, eligible, done: true });
         });
 
         return () => {
@@ -95,31 +121,40 @@ export default function OrderCreateWorkbench({
         };
     }, [isOpen, warehouseId]);
 
-    // Fetch supplier-specific pricing when creating a PO and a supplier is selected
+    // Fetch supplier-specific pricing and authorized product IDs when creating a PO and a supplier is selected
     useEffect(() => {
         if (!isOpen || !isPurchase || !partnerId) return;
 
         let cancelled = false;
-        supplierProductService
-            .getBySupplier(partnerId)
-            .then((data) => {
-                if (cancelled) return;
-                const list = Array.isArray(data) ? data : data?.items || [];
-                const map = {};
+        Promise.allSettled([
+            supplierProductService.getBySupplier(partnerId),
+            supplierService.getEligibleProducts(partnerId)
+        ]).then(([catalogRes, eligibleRes]) => {
+            if (cancelled) return;
+
+            const map = {};
+            if (catalogRes.status === 'fulfilled') {
+                const list = Array.isArray(catalogRes.value) ? catalogRes.value : catalogRes.value?.items || [];
                 for (const sp of list) {
                     if (sp.productId) {
                         map[sp.productId] = {
-                            price: Number(sp.lastPurchasePrice ?? sp.unitPrice ?? 0),
+                            price: sp.lastPurchasePrice != null ? Number(sp.lastPurchasePrice) : null,
                             isPreferred: Boolean(sp.isPreferred),
                             leadTimeDays: sp.leadTimeDays
                         };
                     }
                 }
-                setSupplierPriceState({ supplierId: partnerId, map });
-            })
-            .catch(() => {
-                if (!cancelled) setSupplierPriceState({ supplierId: partnerId, map: {} });
-            });
+            }
+
+            let eligibleIds = null;
+            if (eligibleRes.status === 'fulfilled' && Array.isArray(eligibleRes.value)) {
+                eligibleIds = new Set(eligibleRes.value.map((p) => p.id));
+            } else if (Object.keys(map).length > 0) {
+                eligibleIds = new Set(Object.keys(map));
+            }
+
+            setSupplierPriceState({ supplierId: partnerId, map, eligibleIds });
+        });
 
         return () => {
             cancelled = true;
@@ -128,6 +163,10 @@ export default function OrderCreateWorkbench({
 
     const warehouseStockMap = useMemo(
         () => (isOpen && warehouseId && stockState.warehouseId === warehouseId ? stockState.map : {}),
+        [isOpen, warehouseId, stockState]
+    );
+    const warehousePriceMap = useMemo(
+        () => (isOpen && warehouseId && stockState.warehouseId === warehouseId ? stockState.priceMap : {}),
         [isOpen, warehouseId, stockState]
     );
     const eligibleProducts = useMemo(
@@ -141,13 +180,45 @@ export default function OrderCreateWorkbench({
         () => (isOpen && isPurchase && partnerId && supplierPriceState.supplierId === partnerId ? supplierPriceState.map : {}),
         [isOpen, isPurchase, partnerId, supplierPriceState]
     );
+    const supplierEligibleIds = useMemo(
+        () => (isOpen && isPurchase && partnerId && supplierPriceState.supplierId === partnerId ? supplierPriceState.eligibleIds : null),
+        [isOpen, isPurchase, partnerId, supplierPriceState]
+    );
+
+    const filteredPartners = useMemo(() => {
+        if (!isPurchase || !warehouseId || !Array.isArray(eligibleProducts)) {
+            return partners;
+        }
+        const whEligibleIds = new Set(eligibleProducts.map((p) => p.id));
+        const validSupplierIds = new Set(
+            allSupplierLinks
+                .filter((sp) => whEligibleIds.has(sp.productId) && Number(sp.lastPurchasePrice) > 0)
+                .map((sp) => sp.supplierId)
+        );
+        return partners.filter((p) => validSupplierIds.has(p.id));
+    }, [isPurchase, warehouseId, eligibleProducts, allSupplierLinks, partners]);
 
     const catalogProducts = useMemo(() => {
-        if (Array.isArray(eligibleProducts) && eligibleProducts.length > 0) {
-            return eligibleProducts;
+        const base = Array.isArray(eligibleProducts) && eligibleProducts.length > 0
+            ? eligibleProducts
+            : products;
+        if (isPurchase && partnerId) {
+            return base.filter((p) => {
+                const eligible = !(supplierEligibleIds instanceof Set) || supplierEligibleIds.has(p.id);
+                const price = supplierPricesMap[p.id]?.price;
+                return eligible && price != null && price > 0;
+            });
         }
-        return products;
-    }, [eligibleProducts, products]);
+        if (isPurchase && warehouseId && allSupplierLinks.length > 0) {
+            const pricedProductIds = new Set(
+                allSupplierLinks
+                    .filter((sp) => Number(sp.lastPurchasePrice) > 0)
+                    .map((sp) => sp.productId)
+            );
+            return base.filter((p) => pricedProductIds.has(p.id));
+        }
+        return base;
+    }, [eligibleProducts, products, isPurchase, partnerId, supplierEligibleIds, supplierPricesMap, warehouseId, allSupplierLinks]);
 
     const productLookup = useMemo(() => {
         const map = new Map();
@@ -198,9 +269,84 @@ export default function OrderCreateWorkbench({
         }).length;
     }, [activeLines, isPurchase, warehouseId, warehouseStockMap]);
 
+    const missingPoPriceCount = useMemo(() => {
+        if (!isPurchase) return 0;
+        return activeLines.filter((l) => {
+            const val = parseFloat(l[priceField]);
+            return l[priceField] === '' || Number.isNaN(val) || val <= 0;
+        }).length;
+    }, [activeLines, isPurchase, priceField]);
+
     if (!isOpen) return null;
 
-    const handleAddProduct = (product) => {
+    const handlePartnerSelect = async (nextPartnerId) => {
+        onPartnerChange(nextPartnerId);
+        if (!isPurchase || activeLines.length === 0) return;
+        if (!nextPartnerId) {
+            onLinesChange([]);
+            return;
+        }
+        try {
+            const [eligList, catalogList] = await Promise.all([
+                supplierService.getEligibleProducts(nextPartnerId).catch(() => []),
+                supplierProductService.getBySupplier(nextPartnerId).catch(() => [])
+            ]);
+            const eligSet = new Set((eligList || []).map((p) => p.id));
+            const priceMap = new Map(
+                (Array.isArray(catalogList) ? catalogList : catalogList?.items || [])
+                    .map((sp) => [sp.productId, sp.lastPurchasePrice])
+            );
+            const nextLines = activeLines
+                .filter((l) => eligSet.size === 0 || eligSet.has(l.productId))
+                .map((l) => {
+                    const supPrice = priceMap.get(l.productId);
+                    return {
+                        ...l,
+                        unitCost: supPrice != null && Number(supPrice) > 0 ? Number(supPrice).toFixed(2) : ''
+                    };
+                });
+            onLinesChange(nextLines);
+        } catch {
+            // Keep existing lines; backend will validate if needed
+        }
+    };
+
+    const handleAddProduct = async (product) => {
+        // Product-first flow for Purchase Orders: if no supplier is selected yet, show only eligible suppliers with prices
+        if (isPurchase && !partnerId) {
+            setProductFirstModal({ product, loading: true, suppliers: [], error: '' });
+            try {
+                const [eligSuppliers, spAll] = await Promise.all([
+                    supplierService.getEligibleSuppliersForProduct(product.id),
+                    supplierProductService.getAll({ productId: product.id }).catch(() => [])
+                ]);
+                const spList = Array.isArray(spAll) ? spAll : spAll?.items || [];
+                const priceBySupplier = new Map(
+                    spList.filter((sp) => sp.productId === product.id).map((sp) => [sp.supplierId, sp])
+                );
+                const enriched = (eligSuppliers || [])
+                    .map((s) => {
+                        const sp = priceBySupplier.get(s.id);
+                        return {
+                            ...s,
+                            offeredPrice: sp?.lastPurchasePrice != null ? Number(sp.lastPurchasePrice) : null,
+                            isPreferred: Boolean(sp?.isPreferred),
+                            leadTimeDays: sp?.leadTimeDays ?? null
+                        };
+                    })
+                    .filter((s) => s.offeredPrice != null && s.offeredPrice > 0);
+                setProductFirstModal({ product, loading: false, suppliers: enriched, error: '' });
+            } catch {
+                setProductFirstModal({
+                    product,
+                    loading: false,
+                    suppliers: [],
+                    error: 'Could not load eligible suppliers for this product.'
+                });
+            }
+            return;
+        }
+
         const existingIdx = activeLines.findIndex((l) => l.productId === product.id);
         if (existingIdx >= 0) {
             const updated = activeLines.map((l, idx) =>
@@ -212,9 +358,14 @@ export default function OrderCreateWorkbench({
             return;
         }
 
+        const supPrice = supplierPricesMap[product.id]?.price;
+        const whSellPrice = warehousePriceMap[product.id]?.sellingPrice;
+        const fallbackSellPrice = (product.sellingPrice ?? product.SellingPrice) > 0
+            ? (product.sellingPrice ?? product.SellingPrice)
+            : '';
         const defaultPrice = isPurchase
-            ? supplierPricesMap[product.id]?.price ?? product.costPrice ?? product.CostPrice ?? 0
-            : product.sellingPrice ?? product.SellingPrice ?? 0;
+            ? (supPrice != null && supPrice > 0 ? supPrice : '')
+            : (whSellPrice != null && whSellPrice > 0 ? whSellPrice : fallbackSellPrice);
 
         onLinesChange([
             ...activeLines,
@@ -223,9 +374,26 @@ export default function OrderCreateWorkbench({
                 quantityOrdered: 1,
                 [priceField]: defaultPrice !== '' && defaultPrice !== null && defaultPrice !== undefined
                     ? Number(defaultPrice).toFixed(2)
-                    : '0.00'
+                    : ''
             }
         ]);
+    };
+
+    const handlePickSupplierForProduct = (supplier) => {
+        if (!productFirstModal?.product) return;
+        const product = productFirstModal.product;
+        onPartnerChange(supplier.id);
+        const offered = supplier.offeredPrice != null && supplier.offeredPrice > 0
+            ? Number(supplier.offeredPrice).toFixed(2)
+            : '';
+        onLinesChange([
+            {
+                productId: product.id,
+                quantityOrdered: 1,
+                unitCost: offered
+            }
+        ]);
+        setProductFirstModal(null);
     };
 
     const handleUpdateLine = (index, field, value) => {
@@ -287,28 +455,25 @@ export default function OrderCreateWorkbench({
                     </button>
                 </div>
 
-                {/* Order Metadata Strip */}
+                {/* Order Metadata Strip (Warehouse first for PO) */}
                 <div className="grid grid-cols-1 gap-3 border-b border-slate-200 bg-white px-5 py-3.5 sm:grid-cols-2 lg:grid-cols-12 dark:border-slate-800 dark:bg-slate-950">
-                    <div className={isPurchase ? 'lg:col-span-4' : 'lg:col-span-4'}>
-                        <PartnerSelector
-                            mode={isPurchase ? 'supplier' : 'customer'}
-                            items={partners}
-                            value={partnerId}
-                            onChange={onPartnerChange}
-                            accent={accent}
-                        />
-                    </div>
-
-                    <div className="lg:col-span-3">
+                    <div className="lg:col-span-3 lg:order-1">
                         <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                            Warehouse *
+                            {isPurchase ? 'Destination Warehouse *' : 'Warehouse *'}
                         </label>
                         <div className="relative">
                             <Warehouse className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                             <select
                                 required
                                 value={warehouseId}
-                                onChange={(e) => onWarehouseChange(e.target.value)}
+                                onChange={(e) => {
+                                    const nextWh = e.target.value;
+                                    onWarehouseChange(nextWh);
+                                    if (isPurchase) {
+                                        onPartnerChange('');
+                                        onLinesChange([]);
+                                    }
+                                }}
                                 aria-label="Warehouse"
                                 className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-xs font-medium text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                             >
@@ -322,7 +487,17 @@ export default function OrderCreateWorkbench({
                         </div>
                     </div>
 
-                    <div className={isPurchase ? 'lg:col-span-2' : 'lg:col-span-2'}>
+                    <div className="lg:col-span-4 lg:order-2">
+                        <PartnerSelector
+                            mode={isPurchase ? 'supplier' : 'customer'}
+                            items={filteredPartners}
+                            value={partnerId}
+                            onChange={handlePartnerSelect}
+                            accent={accent}
+                        />
+                    </div>
+
+                    <div className="lg:col-span-2 lg:order-3">
                         <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                             Order Date *
                         </label>
@@ -339,7 +514,7 @@ export default function OrderCreateWorkbench({
                     </div>
 
                     {isPurchase && (
-                        <div className="lg:col-span-3">
+                        <div className="lg:col-span-3 lg:order-4">
                             <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                                 Expected Delivery
                             </label>
@@ -353,7 +528,7 @@ export default function OrderCreateWorkbench({
                     )}
 
                     {!isPurchase && (
-                        <div className="lg:col-span-3">
+                        <div className="lg:col-span-3 lg:order-4">
                             <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                                 Order Notes
                             </label>
@@ -374,18 +549,94 @@ export default function OrderCreateWorkbench({
                 {/* Split-Pane Main Workspace */}
                 <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-12">
                     {/* Left: Product Discovery Catalog */}
-                    <div className="flex min-h-0 flex-col border-b border-slate-200 p-4 lg:col-span-7 lg:border-b-0 lg:border-r dark:border-slate-800">
-                        <ProductCatalogPicker
-                            mode={mode}
-                            products={catalogProducts}
-                            warehouseId={warehouseId}
-                            warehouseName={selectedWarehouse?.name || ''}
-                            warehouseStockMap={warehouseStockMap}
-                            loadingStock={loadingStock}
-                            supplierPricesMap={supplierPricesMap}
-                            addedQuantities={addedQuantities}
-                            onAddProduct={handleAddProduct}
-                        />
+                    <div className="relative flex min-h-0 flex-col border-b border-slate-200 p-4 lg:col-span-7 lg:border-b-0 lg:border-r dark:border-slate-800">
+                        {!warehouseId ? (
+                            <div className="flex h-full min-h-[260px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center dark:border-slate-700 dark:bg-slate-900/40">
+                                <Warehouse className="mb-2.5 h-8 w-8 text-slate-400" />
+                                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                    Select a warehouse first
+                                </p>
+                                <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
+                                    Choose the {isPurchase ? 'destination' : 'fulfillment'} warehouse above to see eligible products and live on-hand stock levels.
+                                </p>
+                            </div>
+                        ) : (
+                            <ProductCatalogPicker
+                                mode={mode}
+                                products={catalogProducts}
+                                warehouseId={warehouseId}
+                                warehouseName={selectedWarehouse?.name || ''}
+                                warehouseStockMap={warehouseStockMap}
+                                warehousePriceMap={warehousePriceMap}
+                                loadingStock={loadingStock}
+                                supplierPricesMap={supplierPricesMap}
+                                addedQuantities={addedQuantities}
+                                onAddProduct={handleAddProduct}
+                            />
+                        )}
+
+                        {productFirstModal && (
+                            <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
+                                <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+                                    <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
+                                        <div>
+                                            <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                                                Choose Supplier for {productFirstModal.product.name}
+                                            </h4>
+                                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                                                Only suppliers authorized to supply SKU {productFirstModal.product.sku} are shown.
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setProductFirstModal(null)}
+                                            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+                                        >
+                                            <X className="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                    <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">
+                                        {productFirstModal.loading ? (
+                                            <p className="py-6 text-center text-xs text-slate-500">Loading eligible suppliers...</p>
+                                        ) : productFirstModal.error ? (
+                                            <p className="py-4 text-center text-xs text-red-600">{productFirstModal.error}</p>
+                                        ) : productFirstModal.suppliers.length === 0 ? (
+                                            <p className="py-6 text-center text-xs text-amber-700 dark:text-amber-300">
+                                                No active suppliers are authorized to supply this product.
+                                            </p>
+                                        ) : (
+                                            productFirstModal.suppliers.map((sup) => (
+                                                <button
+                                                    key={sup.id}
+                                                    type="button"
+                                                    onClick={() => handlePickSupplierForProduct(sup)}
+                                                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-left text-xs transition hover:border-blue-400 hover:bg-blue-50/60 dark:border-slate-700 dark:bg-slate-800/70 dark:hover:border-blue-500"
+                                                >
+                                                    <div className="min-w-0">
+                                                        <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white">
+                                                            <span className="truncate">{sup.name}</span>
+                                                            {sup.isPreferred && (
+                                                                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                                                    Preferred
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                                            {sup.leadTimeDays != null ? `Lead time: ${sup.leadTimeDays} days` : 'Authorized supplier'}
+                                                        </span>
+                                                    </div>
+                                                    <div className="shrink-0 text-right font-mono font-bold text-slate-900 dark:text-white">
+                                                        {sup.offeredPrice != null && sup.offeredPrice > 0
+                                                            ? formatCurrency(sup.offeredPrice)
+                                                            : <span className="font-sans text-[11px] font-medium text-amber-700 dark:text-amber-300">No price recorded</span>}
+                                                    </div>
+                                                </button>
+                                            ))
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                     {/* Right: Order Lines & Review */}
@@ -545,23 +796,32 @@ export default function OrderCreateWorkbench({
                                                 {/* Unit Cost / Price */}
                                                 <div className="flex items-center gap-1">
                                                     <span className="text-[11px] font-medium text-slate-400">
-                                                        {isPurchase ? 'Cost' : 'Price'}
+                                                        {isPurchase ? 'Supplier Price' : 'Price'}
                                                     </span>
-                                                    <div className="relative w-24">
-                                                        <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">
-                                                            $
+                                                    {isPurchase ? (
+                                                        <span
+                                                            title="Supplier catalog price (locked)"
+                                                            className="w-24 rounded-lg border border-slate-200 bg-slate-100 py-1.5 px-2.5 text-right font-mono text-xs font-semibold tabular-nums text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                                        >
+                                                            {formatCurrency(unit)}
                                                         </span>
-                                                        <input
-                                                            type="number"
-                                                            min="0"
-                                                            step="0.01"
-                                                            required
-                                                            aria-label={isPurchase ? 'Unit Cost' : 'Unit Price'}
-                                                            value={line[priceField]}
-                                                            onChange={(e) => handleUpdateLine(index, priceField, e.target.value)}
-                                                            className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-5 pr-2 text-right font-mono text-xs font-semibold tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                                                        />
-                                                    </div>
+                                                    ) : (
+                                                        <div className="relative w-24">
+                                                            <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">
+                                                                $
+                                                            </span>
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                step="0.01"
+                                                                required
+                                                                aria-label="Unit Price"
+                                                                value={line[priceField]}
+                                                                onChange={(e) => handleUpdateLine(index, priceField, e.target.value)}
+                                                                className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-5 pr-2 text-right font-mono text-xs font-semibold tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                                            />
+                                                        </div>
+                                                    )}
                                                 </div>
 
                                                 {/* Line Total */}
@@ -569,6 +829,18 @@ export default function OrderCreateWorkbench({
                                                     {formatCurrency(lineTotal)}
                                                 </div>
                                             </div>
+
+                                            {isPurchase && (line[priceField] === '' || Number(line[priceField]) <= 0) && (
+                                                <p className="mt-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                                                    No supplier price recorded for this item. Enter a positive unit cost before creating the draft PO.
+                                                </p>
+                                            )}
+
+                                            {!isPurchase && (line[priceField] === '' || Number(line[priceField]) <= 0) && (
+                                                <p className="mt-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                                                    Selling price is not configured for this product. Enter a customer selling price above or configure it in Products.
+                                                </p>
+                                            )}
 
                                             {exceedsStock && (
                                                 <p className="mt-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
@@ -619,7 +891,7 @@ export default function OrderCreateWorkbench({
                                 </button>
                                 <button
                                     type="submit"
-                                    disabled={submitting || activeLines.length === 0 || !partnerId || !warehouseId}
+                                    disabled={submitting || activeLines.length === 0 || !partnerId || !warehouseId || missingPoPriceCount > 0}
                                     className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-bold text-white shadow-sm transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 ${
                                         isPurchase
                                             ? 'bg-blue-600 hover:bg-blue-700'

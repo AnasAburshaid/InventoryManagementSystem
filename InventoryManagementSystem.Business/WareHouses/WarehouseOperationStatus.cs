@@ -4,5 +4,6 @@ public enum WarehouseOperationStatus
 {
     Success,
     NotFound,
-    DuplicateWarehouse
+    DuplicateWarehouse,
+    HasDependencies
 }

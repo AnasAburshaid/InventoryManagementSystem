@@ -52,10 +52,7 @@ public class SalesOrderService : ISalesOrderService
 
         var query = _warehouseScope.SalesOrders()
             .AsNoTracking()
-            .Include(so => so.Customer)
-            .Include(so => so.Warehouse)
-            .Include(so => so.SalesOrderLines)
-                .ThenInclude(sol => sol.Product)
+            .AsSplitQuery()
             .AsQueryable();
 
         if (warehouseId.HasValue)
@@ -87,12 +84,43 @@ public class SalesOrderService : ISalesOrderService
             query = query.Where(so => so.OrderDate <= endBoundary);
         }
 
-        var list = await query
+        return await query
             .OrderByDescending(so => so.OrderDate)
             .ThenByDescending(so => so.CreatedAt)
+            .Select(so => new SalesOrderResponse
+            {
+                Id = so.Id,
+                SalesOrderNumber = so.SalesOrderNumber,
+                CustomerId = so.CustomerId,
+                CustomerName = so.Customer != null ? so.Customer.Name : string.Empty,
+                CustomerEmail = so.Customer != null ? so.Customer.Email : null,
+                WarehouseId = so.WarehouseId,
+                WarehouseName = so.Warehouse != null ? so.Warehouse.Name : string.Empty,
+                WarehouseCode = so.Warehouse != null ? so.Warehouse.Code : string.Empty,
+                OrderDate = so.OrderDate,
+                Status = so.Status,
+                Notes = so.Notes,
+                CreatedByUserId = so.CreatedByUserId,
+                CreatedAt = so.CreatedAt,
+                UpdatedAt = so.UpdatedAt,
+                Lines = so.SalesOrderLines
+                    .OrderBy(l => l.LineNumber)
+                    .Select(l => new SalesOrderLineResponse
+                    {
+                        Id = l.Id,
+                        SalesOrderId = l.SalesOrderId,
+                        LineNumber = l.LineNumber,
+                        ProductId = l.ProductId,
+                        ProductName = l.Product != null ? l.Product.Name : string.Empty,
+                        ProductSku = l.Product != null ? l.Product.Sku : string.Empty,
+                        QuantityOrdered = l.QuantityOrdered,
+                        QuantityFulfilled = l.QuantityFulfilled,
+                        UnitPrice = l.UnitPrice,
+                        CreatedAt = l.CreatedAt
+                    })
+                    .ToList()
+            })
             .ToListAsync();
-
-        return list.Select(MapToResponse).ToList();
     }
 
     public Task<SalesOrderResponse?> GetByIdAsync(Guid id) =>
@@ -276,17 +304,33 @@ public class SalesOrderService : ISalesOrderService
         _context.SalesOrders.Add(salesOrder);
         await _context.SaveChangesAsync();
 
-        if (_auditLogService != null)
+        var created = await LoadByIdAsync(_context.SalesOrders, salesOrder.Id);
+
+        if (_auditLogService != null && created != null)
         {
             await _auditLogService.LogAsync(
                 action: "CreateSalesOrder",
                 entityName: "SalesOrder",
-                entityId: salesOrder.Id.ToString(),
-                warehouseId: salesOrder.WarehouseId,
-                details: new { salesOrder.SalesOrderNumber, LineCount = salesOrder.SalesOrderLines.Count, salesOrder.CustomerId });
+                entityId: created.Id.ToString(),
+                warehouseId: created.WarehouseId,
+                details: new
+                {
+                    created.SalesOrderNumber,
+                    created.WarehouseName,
+                    created.CustomerName,
+                    created.TotalAmount,
+                    LineCount = created.Lines.Count,
+                    Items = created.Lines.Select(l => new
+                    {
+                        l.ProductName,
+                        l.ProductSku,
+                        Quantity = l.QuantityOrdered,
+                        l.UnitPrice,
+                        l.LineTotal
+                    }).ToList()
+                });
         }
 
-        var created = await LoadByIdAsync(_context.SalesOrders, salesOrder.Id);
         return new SalesOrderOperationResult<SalesOrderResponse>
         {
             Status = SalesOrderOperationStatus.Success,

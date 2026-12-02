@@ -3,25 +3,18 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import {
-    Server,
-    CheckCircle2,
-    User,
     Search,
     Plus,
-    Command,
-    Keyboard,
     ClipboardCheck,
     TrendingDown,
     ShoppingBag,
     ArrowLeftRight,
     ChevronDown,
-    Sparkles,
-    Shield,
     Sun,
     Moon
 } from 'lucide-react';
 
-export const Navbar = ({ onOpenCommandPalette, onOpenShortcuts }) => {
+export const Navbar = ({ onOpenCommandPalette }) => {
     const { user, permissions } = useAuth();
     const { theme, toggleTheme, isDark } = useTheme();
     const navigate = useNavigate();
@@ -92,11 +85,6 @@ export const Navbar = ({ onOpenCommandPalette, onOpenShortcuts }) => {
                         <Search className="h-4 w-4 text-slate-400 group-hover:text-blue-500 transition-colors" />
                         <span>Search operations, SKU catalog, or pages...</span>
                     </span>
-                    <div className="flex items-center gap-1">
-                        <kbd className="hidden sm:inline-flex items-center rounded border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#111827] px-2 py-0.5 font-mono text-[10px] text-slate-600 dark:text-[#94A3B8] shadow-2xs">
-                            Ctrl + K
-                        </kbd>
-                    </div>
                 </button>
             </div>
 
@@ -154,22 +142,6 @@ export const Navbar = ({ onOpenCommandPalette, onOpenShortcuts }) => {
                 >
                     {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4 text-slate-600" />}
                 </button>
-
-                {/* Shortcuts Modal Trigger */}
-                <button
-                    onClick={onOpenShortcuts}
-                    title="Keyboard Shortcuts (?)"
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] text-slate-600 dark:text-[#CBD5E1] hover:bg-slate-50 dark:hover:bg-[#273449] hover:text-slate-900 dark:hover:text-white transition shadow-2xs cursor-pointer"
-                >
-                    <Keyboard className="h-4 w-4" />
-                </button>
-
-                {/* API Status Badge */}
-                <div className="hidden md:inline-flex items-center gap-2 rounded-full bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 text-xs font-semibold text-emerald-800 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 shadow-2xs">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <Server className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span>Live API</span>
-                </div>
 
                 {/* User Info Pill */}
                 <NavLink to="/profile" title="My Profile"

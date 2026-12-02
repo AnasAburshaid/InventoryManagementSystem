@@ -5,6 +5,7 @@ using InventoryManagementSystem.DataAccess.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace InventoryManagementSystem.Business.Authentication.Services;
 
@@ -13,7 +14,8 @@ public sealed class ProfileService(
     SignInManager<ApplicationUser> signIn,
     AuthenticationService authentication,
     ApplicationIdentityDbContext identity,
-    InventoryDbContext inventory)
+    InventoryDbContext inventory,
+    IConfiguration? configuration = null)
 {
     public async Task<AccountProfile?> GetAsync(string? userId, CancellationToken cancellationToken)
     {
@@ -42,6 +44,16 @@ public sealed class ProfileService(
             }), null);
 
         var emailChanged = email != user.Email;
+        var usernameChanged = username != user.UserName;
+        if ((emailChanged || usernameChanged) && DemoAccountProtection.IsProtectedDemoEmail(user.Email, configuration))
+        {
+            return (IdentityResult.Failed(new IdentityError
+            {
+                Code = "ProtectedDemoAccount",
+                Description = "Email and username changes are disabled for shared demo accounts."
+            }), null);
+        }
+
         if (emailChanged)
         {
             var passwordCheck = await CheckCurrentPasswordAsync(user, request.CurrentPassword);
@@ -64,6 +76,15 @@ public sealed class ProfileService(
         var user = await FindActiveUserAsync(userId);
         if (user is null)
             return null;
+
+        if (DemoAccountProtection.IsProtectedDemoEmail(user.Email, configuration))
+        {
+            return IdentityResult.Failed(new IdentityError
+            {
+                Code = "ProtectedDemoAccount",
+                Description = "Password changes are disabled for shared demo accounts."
+            });
+        }
 
         var passwordCheck = await CheckCurrentPasswordAsync(user, request.CurrentPassword);
         return passwordCheck.Succeeded

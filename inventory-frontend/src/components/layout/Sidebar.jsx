@@ -28,7 +28,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 
-export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette, onOpenShortcuts }) => {
+export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette }) => {
     const { user, logout, permissions } = useAuth();
     const { isDark, toggleTheme } = useTheme();
 
@@ -162,6 +162,14 @@ export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette, onOpe
                     badge: 'Audit',
                     badgeColor: 'bg-teal-500/20 text-teal-300 border-teal-500/30',
                     shortcut: 'G A'
+                },
+                {
+                    name: 'Users & Permissions',
+                    subtext: 'Team roles & warehouse access',
+                    href: '/users',
+                    icon: ShieldCheck,
+                    badge: 'Admin',
+                    badgeColor: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
                 }
             ]
         }
@@ -198,9 +206,6 @@ export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette, onOpe
                         <Search className="h-3.5 w-3.5 text-slate-400 group-hover:text-blue-400 transition-colors" />
                         <span>Quick search...</span>
                     </span>
-                    <kbd className="flex items-center gap-0.5 rounded border border-[#334155] bg-[#111827] px-1.5 py-0.5 font-mono text-[10px] text-[#94A3B8] group-hover:text-slate-200">
-                        <Command className="h-2.5 w-2.5" /> K
-                    </kbd>
                 </button>
             </div>
 
@@ -244,11 +249,6 @@ export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette, onOpe
                                             {item.badge}
                                         </span>
                                     )}
-                                    {item.shortcut && (
-                                        <span className="hidden group-hover:inline-block font-mono text-[9px] text-slate-400 bg-[#1E293B] px-1 py-0.5 rounded border border-[#334155]">
-                                            {item.shortcut}
-                                        </span>
-                                    )}
                                 </div>
                             </NavLink>
                         ))}
@@ -256,20 +256,10 @@ export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette, onOpe
                 ))}
             </nav>
 
-            {/* Bottom Keyboard Shortcuts & User Profile */}
+            {/* Bottom Theme & User Profile */}
             <div className="border-t border-[#334155] p-3.5 bg-[#111827] space-y-2.5">
-                <div className="flex items-center gap-2">
-                    <button
-                        onClick={onOpenShortcuts}
-                        className="flex-1 flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-slate-200 hover:bg-[#273449] transition cursor-pointer"
-                    >
-                        <span className="flex items-center gap-2">
-                            <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-                            <span>Shortcuts Guide</span>
-                        </span>
-                        <kbd className="font-mono text-[10px] bg-[#1E293B] px-1.5 py-0.5 rounded text-slate-400 border border-[#334155]">?</kbd>
-                    </button>
-
+                <div className="flex items-center justify-between px-1">
+                    <span className="text-[11px] font-medium text-slate-400">Appearance</span>
                     <button
                         onClick={toggleTheme}
                         title={isDark ? "Switch to Light Mode" : "Switch to Night Mode"}

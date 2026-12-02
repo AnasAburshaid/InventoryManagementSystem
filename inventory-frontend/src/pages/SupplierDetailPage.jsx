@@ -5,6 +5,7 @@ import supplierService from '../services/supplierService';
 import analyticsService from '../services/analyticsService';
 import productService from '../services/productService';
 import supplierProductService from '../services/supplierProductService';
+import SearchableProductSelect from '../components/orders/SearchableProductSelect';
 import { formatMoneyK, formatCurrency } from '../utils/formatUtils';
 import {
     Truck,
@@ -352,9 +353,16 @@ export const SupplierDetailPage = () => {
     // Record Replenishment
     const handleRecordReplenishment = async (e) => {
         e.preventDefault();
+        if (repSubmitting || repSuccess) return;
         setRepSubmitting(true);
         setRepError('');
         setRepSuccess('');
+
+        if (!repProdId) {
+            setRepError('Please select an authorized product.');
+            setRepSubmitting(false);
+            return;
+        }
 
         const parsedQty = parseInt(repQty, 10);
         if (isNaN(parsedQty) || parsedQty <= 0) {
@@ -363,18 +371,24 @@ export const SupplierDetailPage = () => {
             return;
         }
 
+        const parsedCost = repCost !== '' ? parseFloat(repCost) : null;
+        if (parsedCost !== null && (isNaN(parsedCost) || parsedCost < 0)) {
+            setRepError('Unit cost cannot be negative.');
+            setRepSubmitting(false);
+            return;
+        }
+
         try {
             await supplierService.recordReplenishment(id, {
                 productId: repProdId,
                 quantity: parsedQty,
-                unitCost: repCost ? parseFloat(repCost) : null,
-                batchNumber: repBatch.trim() || null,
+                unitCost: parsedCost,
+                referenceId: repBatch.trim() || null,
                 notes: repNotes.trim() || null
             });
 
+            await Promise.all([fetchStock(), fetchCatalog()]);
             setRepSuccess('Replenishment successfully recorded in supplier ledger!');
-            fetchStock();
-            fetchCatalog();
             setTimeout(() => {
                 setIsReplenishModalOpen(false);
                 setRepSuccess('');
@@ -383,7 +397,7 @@ export const SupplierDetailPage = () => {
                 setRepCost('');
                 setRepBatch('');
                 setRepNotes('');
-            }, 1200);
+            }, 900);
         } catch (err) {
             console.error('Record replenishment error:', err);
             const msg = err.response?.data?.message || err.message || 'Failed to record replenishment.';
@@ -1184,22 +1198,53 @@ export const SupplierDetailPage = () => {
                                         This supplier has no authorized categories configured. Please configure allowed categories in the Capabilities tab first.
                                     </div>
                                 ) : (
-                                    <select
-                                        required
-                                        value={repProdId}
-                                        onChange={(e) => setRepProdId(e.target.value)}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500"
-                                    >
-                                        <option value="">-- Choose Authorized Product ({eligibleProducts.length}) --</option>
-                                        {eligibleProducts.map((p) => {
-                                            const inCat = catalog.some((c) => c.productId === p.id);
-                                            return (
-                                                <option key={p.id} value={p.id}>
-                                                    {p.name} ({p.sku}) — {p.categoryName || 'General'} • {formatMoneyK(p.sellingPrice)} {inCat ? '✓ [In Catalog]' : ''}
-                                                </option>
-                                            );
-                                        })}
-                                    </select>
+                                    (() => {
+                                        const supplierStockMap = Object.fromEntries(
+                                            stockSummary.map((s) => [s.productId, Number(s.onHandQuantity ?? 0)])
+                                        );
+                                        const enrichedProducts = eligibleProducts.map((p) => {
+                                            const catItem = catalog.find((c) => c.productId === p.id);
+                                            return {
+                                                ...p,
+                                                costPrice: catItem?.lastPurchasePrice ?? p.costPrice ?? 0
+                                            };
+                                        });
+                                        const selectedProd = enrichedProducts.find((p) => p.id === repProdId);
+                                        const selectedCat = catalog.find((c) => c.productId === repProdId);
+                                        return (
+                                            <div className="space-y-2">
+                                                <SearchableProductSelect
+                                                    products={enrichedProducts}
+                                                    value={repProdId}
+                                                    warehouseStockMap={supplierStockMap}
+                                                    priceField="costPrice"
+                                                    accent="blue"
+                                                    onChange={(pid) => {
+                                                        setRepProdId(pid);
+                                                        const catEntry = catalog.find((c) => c.productId === pid);
+                                                        if (catEntry?.lastPurchasePrice != null) {
+                                                            setRepCost(String(catEntry.lastPurchasePrice));
+                                                        } else {
+                                                            setRepCost('');
+                                                        }
+                                                    }}
+                                                />
+                                                {selectedProd && (
+                                                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-2">
+                                                        <span>
+                                                            Supplier: <strong className="text-slate-800">{supplier?.name}</strong> · Unit: <strong className="text-slate-800">{selectedProd.unitOfMeasureCode || 'EA'}</strong>
+                                                        </span>
+                                                        <span>
+                                                            On-hand: <strong className="font-mono text-slate-800">{supplierStockMap[selectedProd.id] ?? 0}</strong>
+                                                            {selectedCat?.lastPurchasePrice != null && (
+                                                                <> · Catalog price: <strong className="font-mono text-slate-800">{formatCurrency(selectedCat.lastPurchasePrice)}</strong></>
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })()
                                 )}
                             </div>
 
@@ -1289,7 +1334,7 @@ export const SupplierDetailPage = () => {
                                 </button>
                                 <button
                                     type="submit"
-                                    disabled={repSubmitting}
+                                    disabled={repSubmitting || !repProdId || Boolean(repSuccess)}
                                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
                                 >
                                     {repSubmitting ? 'Recording...' : 'Record In Ledger'}

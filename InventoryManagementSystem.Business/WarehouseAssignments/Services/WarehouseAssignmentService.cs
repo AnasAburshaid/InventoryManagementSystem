@@ -1,10 +1,12 @@
-﻿using InventoryManagementSystem.Business.DTOs.WarehouseAssignment;
+﻿using InventoryManagementSystem.Business.Authentication;
+using InventoryManagementSystem.Business.DTOs.WarehouseAssignment;
 using InventoryManagementSystem.Business.WarehouseAssignments.DTOs;
-using InventoryManagementSystem.DataAccess.Entities; 
+using InventoryManagementSystem.DataAccess.Entities;
 using InventoryManagementSystem.DataAccess.Identity;
-using InventoryManagementSystem.DataAccess.Persistence; 
+using InventoryManagementSystem.DataAccess.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace InventoryManagementSystem.Business.WarehouseAssignments.Services;
 
@@ -12,11 +14,16 @@ public class WarehouseAssignmentService : IWarehouseAssignmentService
 {
     private readonly InventoryDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IConfiguration? _configuration;
 
-    public WarehouseAssignmentService(InventoryDbContext context, UserManager<ApplicationUser> userManager)
+    public WarehouseAssignmentService(
+        InventoryDbContext context,
+        UserManager<ApplicationUser> userManager,
+        IConfiguration? configuration = null)
     {
         _context = context;
         _userManager = userManager;
+        _configuration = configuration;
     }
 
     public async Task<WarehouseAssignmentOperationResult<WarehouseAssignmentResponse>> CreateAsync(CreateWarehouseAssignmentRequest request)
@@ -159,6 +166,15 @@ public class WarehouseAssignmentService : IWarehouseAssignmentService
             };
         }
 
+        var assignedUser = await _userManager.FindByIdAsync(assignment.UserId);
+        if (DemoAccountProtection.IsProtectedDemoEmail(assignedUser?.Email, _configuration))
+        {
+            return new WarehouseAssignmentOperationResult<WarehouseAssignmentResponse>
+            {
+                Status = WarehouseAssignmentOperationStatus.ProtectedDemoAccount
+            };
+        }
+
         if (request.IsActive)
         {
             if (!Enum.IsDefined(assignment.Role))
@@ -211,6 +227,15 @@ public class WarehouseAssignmentService : IWarehouseAssignmentService
             };
         }
 
+        var assignedUser = await _userManager.FindByIdAsync(assignment.UserId);
+        if (DemoAccountProtection.IsProtectedDemoEmail(assignedUser?.Email, _configuration))
+        {
+            return new WarehouseAssignmentOperationResult<WarehouseAssignmentResponse>
+            {
+                Status = WarehouseAssignmentOperationStatus.ProtectedDemoAccount
+            };
+        }
+
         assignment.Role = role;
 
         await _context.SaveChangesAsync();
@@ -229,6 +254,9 @@ public class WarehouseAssignmentService : IWarehouseAssignmentService
         var user = await _userManager.FindByIdAsync(userId);
         if (user is null || !user.IsActive)
             return WarehouseAssignmentOperationStatus.UserNotFound;
+
+        if (DemoAccountProtection.IsProtectedDemoEmail(user.Email, _configuration))
+            return WarehouseAssignmentOperationStatus.ProtectedDemoAccount;
 
         bool warehouseIsActive = await _context.Warehouses
             .AnyAsync(warehouse => warehouse.Id == warehouseId && warehouse.IsActive);

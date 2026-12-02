@@ -13,6 +13,9 @@ public class OpenRouterClient : IOpenRouterClient
     private const string PrimaryModel = "nvidia/nemotron-3-ultra-550b-a55b:free";
     private const string FallbackModel = "nvidia/nemotron-3.5-super-vl:free";
     private const string DailyQuotaMessage = "OpenRouter's daily free-model limit has been reached. Try again after the daily reset.";
+    private static readonly TimeSpan FirstChunkTimeout = TimeSpan.FromSeconds(25);
+    private static readonly TimeSpan ReadIdleTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan TotalStreamTimeout = TimeSpan.FromSeconds(75);
     private readonly HttpClient _httpClient;
     private readonly IConfiguration _configuration;
     private readonly ILogger<OpenRouterClient> _logger;
@@ -137,18 +140,24 @@ public class OpenRouterClient : IOpenRouterClient
             var retry = false;
             await foreach (var chunk in StreamChatAttemptAsync(request, model, ct))
             {
-                if (IsRateLimited(chunk.Error))
+                if (IsRateLimited(chunk.Error) || IsRetryableTimeout(chunk.Error))
                 {
                     dailyQuota |= IsDailyQuota(chunk.Error);
                     if (!started && model == PrimaryModel)
                     {
-                        _logger.LogInformation("OpenRouter rate-limited {Model}. Trying {FallbackModel}.", model, FallbackModel);
+                        _logger.LogInformation("OpenRouter failed/timed out for {Model} ({Error}). Trying {FallbackModel}.",
+                            model, chunk.Error?.Message, FallbackModel);
                         model = FallbackModel;
                         retry = true;
                         break;
                     }
 
-                    yield return new OpenRouterStreamChunk { Error = RateLimitError(dailyQuota) };
+                    yield return new OpenRouterStreamChunk
+                    {
+                        Error = IsRateLimited(chunk.Error)
+                            ? RateLimitError(dailyQuota)
+                            : new OpenRouterError { Code = chunk.Error?.Code, Message = chunk.Error?.Message ?? "The AI assistant request timed out. Please try again." }
+                    };
                     yield break;
                 }
 
@@ -223,7 +232,7 @@ public class OpenRouterClient : IOpenRouterClient
             _logger.LogWarning("OpenRouter streaming error HTTP {StatusCode}: {Body}", response?.StatusCode, errorBody);
             yield return new OpenRouterStreamChunk
             {
-                Error = new OpenRouterError { Message = $"OpenRouter error ({response?.StatusCode}): {errorBody}" }
+                Error = new OpenRouterError { Message = "The AI provider is temporarily unavailable. Please try again shortly." }
             };
             yield break;
         }
@@ -231,26 +240,78 @@ public class OpenRouterClient : IOpenRouterClient
         using var stream = await response.Content.ReadAsStreamAsync(ct);
         using var reader = new StreamReader(stream, Encoding.UTF8);
 
+        var streamStart = DateTime.UtcNow;
+        var lastMeaningfulChunkAt = streamStart;
+        var receivedDone = false;
+        var receivedAnyChunk = false;
+
         while (!ct.IsCancellationRequested)
         {
+            var elapsedTotal = DateTime.UtcNow - streamStart;
+            if (elapsedTotal >= TotalStreamTimeout)
+            {
+                _logger.LogWarning("OpenRouter stream exceeded total timeout ({Timeout}s) for model {Model}.", TotalStreamTimeout.TotalSeconds, model);
+                yield return new OpenRouterStreamChunk
+                {
+                    Error = new OpenRouterError { Code = 408, Message = "The AI assistant took too long to respond. Please try again." }
+                };
+                yield break;
+            }
+
+            var waitBudget = receivedAnyChunk
+                ? ReadIdleTimeout - (DateTime.UtcNow - lastMeaningfulChunkAt)
+                : FirstChunkTimeout - (DateTime.UtcNow - streamStart);
+
+            if (waitBudget <= TimeSpan.Zero)
+            {
+                _logger.LogWarning("OpenRouter stream timed out waiting for {Stage} on model {Model}.",
+                    receivedAnyChunk ? "next chunk" : "first token", model);
+                yield return new OpenRouterStreamChunk
+                {
+                    Error = new OpenRouterError { Code = 408, Message = "The AI assistant timed out waiting for a response. Please try again." }
+                };
+                yield break;
+            }
+
+            var remainingTotal = TotalStreamTimeout - elapsedTotal;
+            var stepTimeout = waitBudget < remainingTotal ? waitBudget : remainingTotal;
+            using var readCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            readCts.CancelAfter(stepTimeout);
+
             string? line = null;
+            var timedOut = false;
             try
             {
-                line = await reader.ReadLineAsync(ct);
+                line = await reader.ReadLineAsync(readCts.Token);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                timedOut = true;
             }
             catch (OperationCanceledException)
             {
                 yield break;
             }
 
+            if (timedOut)
+            {
+                _logger.LogWarning("OpenRouter stream read timed out after {Timeout}s on model {Model}.", stepTimeout.TotalSeconds, model);
+                yield return new OpenRouterStreamChunk
+                {
+                    Error = new OpenRouterError { Code = 408, Message = "The AI assistant timed out waiting for a response. Please try again." }
+                };
+                yield break;
+            }
+
             if (line is null) break;
-            if (string.IsNullOrWhiteSpace(line)) continue;
+            if (string.IsNullOrWhiteSpace(line) || line.StartsWith(':')) continue;
 
             if (line.StartsWith("data: "))
             {
                 var payload = line.Substring(6).Trim();
                 if (payload == "[DONE]")
                 {
+                    receivedDone = true;
                     break;
                 }
 
@@ -269,9 +330,31 @@ public class OpenRouterClient : IOpenRouterClient
 
                 if (chunk != null)
                 {
+                    if (chunk.Error != null)
+                    {
+                        yield return chunk;
+                        yield break;
+                    }
+
+                    if (chunk.Choices.Any(c => !string.IsNullOrEmpty(c.Delta.Content)
+                        || c.Delta.ToolCalls is { Count: > 0 }
+                        || c.FinishReason is not null))
+                    {
+                        receivedAnyChunk = true;
+                        lastMeaningfulChunkAt = DateTime.UtcNow;
+                    }
+
                     yield return chunk;
                 }
             }
+        }
+
+        if (!ct.IsCancellationRequested && !receivedDone && !receivedAnyChunk)
+        {
+            yield return new OpenRouterStreamChunk
+            {
+                Error = new OpenRouterError { Message = "The AI provider ended the response unexpectedly. Please try again." }
+            };
         }
     }
 
@@ -316,6 +399,8 @@ public class OpenRouterClient : IOpenRouterClient
     }
 
     private static bool IsRateLimited(OpenRouterError? error) => error?.Code?.ToString() == "429";
+
+    private static bool IsRetryableTimeout(OpenRouterError? error) => error?.Code?.ToString() == "408";
 
     private static bool IsDailyQuota(OpenRouterError? error) =>
         IsRateLimited(error) &&

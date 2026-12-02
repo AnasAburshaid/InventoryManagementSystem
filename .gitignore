@@ -43,5 +43,8 @@ dist/
 __pycache__/
 *.pyc
 
-# Local AI planning
+# Local AI planning & notes
 AI_PLAN.md
+FINALPLAN.md
+DEPLOYMENT_PLAN.md
+SmallTest.md

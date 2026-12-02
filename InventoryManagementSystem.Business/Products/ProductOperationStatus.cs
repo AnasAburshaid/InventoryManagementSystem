@@ -12,5 +12,6 @@ public enum ProductOperationStatus
     BrandInactive,
     InvalidUnitOfMeasure,
     UnitOfMeasureNotFound,
-    UnitOfMeasureInactive
+    UnitOfMeasureInactive,
+    HasDependencies
 }

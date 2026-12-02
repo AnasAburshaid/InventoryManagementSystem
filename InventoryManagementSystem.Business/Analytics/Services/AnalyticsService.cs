@@ -219,10 +219,11 @@ public class AnalyticsService : IAnalyticsService
     {
         var (fromUtc, toUtc, presetName) = ResolveDateRange(datePreset, fromDate, toDate);
 
-        var movements = await _context.StockMovements
+        var grouped = await _context.StockMovements
             .AsNoTracking()
             .Where(sm => sm.WarehouseId == warehouseId && sm.CreatedAt >= fromUtc && sm.CreatedAt < toUtc)
-            .Select(sm => new { sm.Type, sm.Quantity })
+            .GroupBy(sm => sm.Type)
+            .Select(g => new { Type = g.Key, Quantity = g.Sum(x => x.Quantity), Count = g.Count() })
             .ToListAsync();
 
         var summary = new WarehouseActivitySummary
@@ -230,10 +231,10 @@ public class AnalyticsService : IAnalyticsService
             PeriodStart = fromUtc,
             PeriodEnd = toUtc,
             DatePresetApplied = presetName,
-            TotalMovementCount = movements.Count
+            TotalMovementCount = grouped.Sum(g => g.Count)
         };
 
-        foreach (var m in movements)
+        foreach (var m in grouped)
         {
             switch (m.Type)
             {
@@ -284,12 +285,9 @@ public class AnalyticsService : IAnalyticsService
             ? new HashSet<Guid>()
             : warehouse.CategoryRestrictions.Select(cr => cr.CategoryId).ToHashSet();
 
-        // Load all active products with their categories & brands
+        // Load active products projected to only needed columns
         var productsQuery = _context.Products
             .AsNoTracking()
-            .Include(p => p.Category)
-            .Include(p => p.Brand)
-            .Include(p => p.UnitOfMeasure)
             .Where(p => p.IsActive);
 
         if (filter.CategoryId.HasValue)
@@ -308,7 +306,20 @@ public class AnalyticsService : IAnalyticsService
             productsQuery = productsQuery.Where(p => p.Name.ToLower().Contains(term) || p.Sku.ToLower().Contains(term));
         }
 
-        var products = await productsQuery.ToListAsync();
+        var products = await productsQuery
+            .Select(p => new
+            {
+                p.Id,
+                p.Name,
+                p.Sku,
+                p.CategoryId,
+                CategoryName = p.Category != null ? p.Category.Name : "Unassigned",
+                p.BrandId,
+                BrandName = p.Brand != null ? p.Brand.Name : null,
+                UomName = p.UnitOfMeasure != null ? p.UnitOfMeasure.Name : "Units",
+                p.SellingPrice
+            })
+            .ToListAsync();
 
         // Calculate current physical stock per product in this warehouse
         var stockStats = await _context.StockMovements
@@ -329,6 +340,23 @@ public class AnalyticsService : IAnalyticsService
             })
             .ToDictionaryAsync(x => x.ProductId);
 
+        var warehouseSellingPrices = await _context.WarehouseProductSettings
+            .AsNoTracking()
+            .Where(s => s.WarehouseId == filter.WarehouseId && s.SellingPrice != null)
+            .ToDictionaryAsync(s => s.ProductId, s => s.SellingPrice);
+
+        var receivedCostStats = await _context.PurchaseOrderLines
+            .AsNoTracking()
+            .Where(l => l.PurchaseOrder.WarehouseId == filter.WarehouseId && l.QuantityReceived > 0)
+            .GroupBy(l => l.ProductId)
+            .Select(g => new
+            {
+                ProductId = g.Key,
+                TotalQty = g.Sum(l => l.QuantityReceived),
+                TotalCost = g.Sum(l => l.QuantityReceived * l.UnitCost)
+            })
+            .ToDictionaryAsync(x => x.ProductId);
+
         var now = DateTime.UtcNow;
         var allItems = new List<WarehouseInventoryItem>();
 
@@ -344,6 +372,17 @@ public class AnalyticsService : IAnalyticsService
                 lastMove = stat.LastMovementDate;
             }
 
+            bool hasWhSellingPrice = warehouseSellingPrices.TryGetValue(p.Id, out var whPrice) && whPrice.HasValue;
+            decimal? effectiveSellingPrice = hasWhSellingPrice
+                ? whPrice
+                : (p.SellingPrice > 0 ? p.SellingPrice : null);
+
+            decimal? avgCost = null;
+            if (receivedCostStats.TryGetValue(p.Id, out var costStat) && costStat.TotalQty > 0)
+            {
+                avgCost = decimal.Round(costStat.TotalCost / costStat.TotalQty, 2, MidpointRounding.AwayFromZero);
+            }
+
             int? daysSince = lastMove.HasValue ? (int)(now - lastMove.Value).TotalDays : null;
 
             // Only show products if they have physical stock OR are permitted in this warehouse
@@ -355,11 +394,14 @@ public class AnalyticsService : IAnalyticsService
                     ProductName = p.Name,
                     ProductSku = p.Sku,
                     CategoryId = p.CategoryId,
-                    CategoryName = p.Category?.Name ?? "Unassigned",
+                    CategoryName = p.CategoryName,
                     BrandId = p.BrandId,
-                    BrandName = p.Brand?.Name,
-                    UomName = p.UnitOfMeasure?.Name ?? "Units",
+                    BrandName = p.BrandName,
+                    UomName = p.UomName,
                     CurrentStock = stock,
+                    SellingPrice = effectiveSellingPrice,
+                    HasWarehouseSellingPrice = hasWhSellingPrice,
+                    AverageInventoryCost = avgCost,
                     IsPermitted = isPermitted,
                     LastMovementDate = lastMove,
                     DaysSinceLastMovement = daysSince

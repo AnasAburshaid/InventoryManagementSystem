@@ -193,9 +193,12 @@ public sealed class DevelopmentTestUserIntegrationTests
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment(environment);
+            builder.UseSetting("ConnectionStrings:DefaultConnection", "Server=.;Database=UnusedInMemory;");
+            builder.UseSetting("Jwt:SigningKey", "integration-test-signing-key-minimum-32-characters!");
             builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
+                    ["ConnectionStrings:DefaultConnection"] = "Server=.;Database=UnusedInMemory;",
                     ["InitialAdmin:Email"] = "integration.admin@inventory.example.test",
                     ["InitialAdmin:Password"] = NewPassword(),
                     ["InitialAdmin:FullName"] = "Integration Test Admin"
