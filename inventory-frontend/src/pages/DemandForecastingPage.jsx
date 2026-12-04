@@ -231,13 +231,13 @@ export default function DemandForecastingPage() {
                     <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-indigo-700 dark:text-indigo-300">
                         <ChartNoAxesCombined size={18} aria-hidden="true" /> Inventory planning
                     </div>
-                    <h1 className="text-3xl font-bold tracking-tight">Demand forecasting</h1>
-                    <p className={muted + ' mt-2'}>Plan replenishment using completed sales months and current warehouse stock.</p>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Demand forecasting</h1>
+                    <p className={muted + ' mt-1.5 sm:mt-2'}>Plan replenishment using completed sales months and current warehouse stock.</p>
                 </div>
-                <div role="group" aria-label="Forecast horizon" className={panel + ' flex p-1'}>
+                <div role="group" aria-label="Forecast horizon" className={panel + ' flex w-full sm:w-auto p-1'}>
                     {[7, 30, 90].map(days => (
                         <button key={days} type="button" aria-pressed={horizon === days} onClick={() => changeFilter(setHorizon, days)}
-                            className={'rounded-lg px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-indigo-500 ' + (horizon === days ? 'bg-indigo-700 text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800')}>
+                            className={'flex-1 sm:flex-none rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold focus-visible:outline-2 focus-visible:outline-indigo-500 ' + (horizon === days ? 'bg-indigo-700 text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800')}>
                             {days} days
                         </button>
                     ))}

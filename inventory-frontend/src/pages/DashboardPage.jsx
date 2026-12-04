@@ -154,9 +154,9 @@ export const DashboardPage = () => {
     };
 
     return (
-        <div className="space-y-8 pb-10">
+        <div className="space-y-6 sm:space-y-8 pb-8 sm:pb-10">
             {/* HERO EXECUTIVE WELCOME & COMMAND BAR */}
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 sm:p-8 text-white shadow-xl shadow-slate-900/10 border border-slate-800">
+            <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-4 sm:p-8 text-white shadow-xl shadow-slate-900/10 border border-slate-800">
                 <div className="absolute -right-10 -bottom-10 h-64 w-64 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
                 <div className="absolute -left-10 -top-10 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
 
@@ -173,16 +173,16 @@ export const DashboardPage = () => {
                     {/* Facility Switcher & Quick Command Triggers */}
                     <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
                         {warehouses.length > 0 && (
-                            <div className="flex items-center gap-2 rounded-2xl bg-white/10 px-3.5 py-2 backdrop-blur-md border border-white/10">
-                                <Warehouse className="h-4 w-4 text-blue-300" />
-                                <div className="text-left">
+                            <div className="flex items-center gap-2 rounded-2xl bg-white/10 px-3 sm:px-3.5 py-2 backdrop-blur-md border border-white/10 min-w-0 flex-1 sm:flex-initial">
+                                <Warehouse className="h-4 w-4 text-blue-300 shrink-0" />
+                                <div className="text-left min-w-0 flex-1">
                                     <span className="text-[10px] uppercase font-bold text-slate-300 block leading-none">
                                         Active Facility
                                     </span>
                                     <select
                                         value={selectedWarehouseId}
                                         onChange={(e) => setSelectedWarehouseId(e.target.value)}
-                                        className="bg-transparent text-xs font-bold text-white outline-none cursor-pointer pr-2 pt-0.5"
+                                        className="w-full max-w-full min-w-0 bg-transparent text-xs font-bold text-white outline-none cursor-pointer pr-2 pt-0.5 truncate"
                                     >
                                         {warehouses.map((w) => (
                                             <option key={w.id} value={w.id} className="text-slate-900 bg-white">

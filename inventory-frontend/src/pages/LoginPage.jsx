@@ -181,7 +181,7 @@ export const LoginPage = () => {
                             <li
                                 key={label}
                                 className="inline-flex items-center gap-2 text-[14px] font-medium"
-                                style={{ color: '#CBD5E1' }}
+                                style={{ color: 'var(--stockly-text-secondary)' }}
                             >
                                 <span
                                     className="flex h-7 w-7 items-center justify-center rounded-lg border"

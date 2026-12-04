@@ -632,7 +632,7 @@ export const StockMovementsPage = () => {
             )}
 
             {/* PROMINENT FACILITY / WAREHOUSE SELECTOR */}
-            <div className="rounded-2xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] p-5 shadow-xs space-y-4">
+            <div className="rounded-2xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] p-3.5 sm:p-5 shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 dark:border-[#334155] pb-4">
                     <div className="flex items-center gap-3.5">
                         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-xs shrink-0">
@@ -744,43 +744,43 @@ export const StockMovementsPage = () => {
             {/* Main Action Card */}
             <div className="rounded-2xl border border-slate-200/80 dark:border-[#334155] bg-white dark:bg-[#1E293B] shadow-xs overflow-hidden">
                 {/* Mode Selector Tabs */}
-                <div className="border-b border-slate-100 dark:border-[#334155] p-4 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-[#111827]">
-                    <div className="flex rounded-xl bg-slate-200/70 dark:bg-[#1E293B] p-1 text-xs font-semibold border border-transparent dark:border-[#334155]">
+                <div className="border-b border-slate-100 dark:border-[#334155] p-3 sm:p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3 bg-slate-50/50 dark:bg-[#111827]">
+                    <div className="grid grid-cols-3 sm:flex w-full sm:w-auto rounded-xl bg-slate-200/70 dark:bg-[#1E293B] p-1 text-[11px] sm:text-xs font-semibold border border-transparent dark:border-[#334155] gap-1 sm:gap-0">
                         <button
                             type="button"
                             onClick={() => handleMovementTypeChange('Purchase')}
-                            className={`flex items-center gap-2 rounded-lg px-4 py-2 transition ${
+                            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-4 py-2 transition text-center ${
                                 movementType === 'Purchase'
                                     ? 'bg-white dark:bg-[#273449] text-emerald-700 dark:text-emerald-400 shadow-xs border border-transparent dark:border-emerald-500/30'
                                     : 'text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F1F5F9]'
                             }`}
                         >
-                            <ShoppingCart className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                            <span>Purchase (Inbound)</span>
+                            <ShoppingCart className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <span className="truncate">Purchase</span>
                         </button>
                         <button
                             type="button"
                             onClick={() => handleMovementTypeChange('Sale')}
-                            className={`flex items-center gap-2 rounded-lg px-4 py-2 transition ${
+                            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-4 py-2 transition text-center ${
                                 movementType === 'Sale'
                                     ? 'bg-white dark:bg-[#273449] text-purple-700 dark:text-purple-400 shadow-xs border border-transparent dark:border-purple-500/30'
                                     : 'text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F1F5F9]'
                             }`}
                         >
-                            <ShoppingBag className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                            <span>Sale (Outbound)</span>
+                            <ShoppingBag className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                            <span className="truncate">Sale</span>
                         </button>
                         <button
                             type="button"
                             onClick={() => handleMovementTypeChange('AdjustmentOut')}
-                            className={`flex items-center gap-2 rounded-lg px-4 py-2 transition ${
+                            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-4 py-2 transition text-center ${
                                 movementType.startsWith('Adjustment')
                                     ? 'bg-white dark:bg-[#273449] text-blue-700 dark:text-blue-400 shadow-xs border border-transparent dark:border-blue-500/30'
                                     : 'text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F1F5F9]'
                             }`}
                         >
-                            <Plus className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                            <span>Stock Adjustment</span>
+                            <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                            <span className="truncate">Adjust</span>
                         </button>
                     </div>
 
@@ -795,7 +795,7 @@ export const StockMovementsPage = () => {
                     </div>
                 </div>
 
-                <form onSubmit={handleRecordMovement} className="p-6 space-y-6">
+                <form onSubmit={handleRecordMovement} className="p-3.5 sm:p-6 space-y-4 sm:space-y-6">
                     {/* SECTION 1: PRODUCT SELECTOR (SEARCHABLE CARD PICKER) */}
                     <div>
                         <div className="flex items-center justify-between mb-2">
@@ -1468,43 +1468,43 @@ export const StockMovementsPage = () => {
 
             {/* SEARCHABLE PRODUCT PICKER MODAL */}
             {isProductPickerOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-[#0B1120]/80 backdrop-blur-xs p-3 sm:p-4">
-                    <div className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in fade-in zoom-in-95 duration-150">
+                <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 dark:bg-[#0B1120]/80 backdrop-blur-xs p-0 sm:p-4">
+                    <div className="w-full max-w-2xl rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh] sm:max-h-[85vh] animate-in fade-in zoom-in-95 duration-150">
                         {/* Modal Header */}
-                        <div className="p-4 border-b border-slate-100 dark:border-[#334155] bg-white dark:bg-[#1E293B] flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/60">
-                                    <Package className="h-5 w-5" />
+                        <div className="p-3 sm:p-4 border-b border-slate-100 dark:border-[#334155] bg-white dark:bg-[#1E293B] flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/60">
+                                    <Package className="h-4 w-4 sm:h-5 sm:w-5" />
                                 </div>
-                                <div>
-                                    <h3 className="text-sm font-bold text-slate-900 dark:text-[#F1F5F9]">Select Compatible Product</h3>
-                                    <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">Showing products permitted for {selectedWarehouse?.name}</p>
+                                <div className="min-w-0">
+                                    <h3 className="text-sm font-bold text-slate-900 dark:text-[#F1F5F9] truncate">Select Compatible Product</h3>
+                                    <p className="text-[11px] text-slate-500 dark:text-[#94A3B8] truncate">Permitted for {selectedWarehouse?.name}</p>
                                 </div>
                             </div>
                             <button
                                 onClick={() => setIsProductPickerOpen(false)}
-                                className="h-8 w-8 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-[#273449] text-slate-400 dark:text-[#94A3B8] hover:text-slate-600 dark:hover:text-[#F1F5F9] cursor-pointer"
+                                className="h-8 w-8 shrink-0 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-[#273449] text-slate-400 dark:text-[#94A3B8] hover:text-slate-600 dark:hover:text-[#F1F5F9] cursor-pointer"
                             >
                                 <X className="h-4 w-4" />
                             </button>
                         </div>
 
                         {/* Search & Category Filter Bar */}
-                        <div className="p-4 border-b border-slate-100 dark:border-[#334155] space-y-3 bg-slate-50/60 dark:bg-[#111827]">
+                        <div className="p-3 sm:p-4 border-b border-slate-100 dark:border-[#334155] space-y-2.5 sm:space-y-3 bg-slate-50/60 dark:bg-[#111827]">
                             <div className="relative">
-                                <Search className="h-4 w-4 text-slate-400 dark:text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                                <Search className="h-4 w-4 text-slate-400 dark:text-[#94A3B8] absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2" />
                                 <input
                                     type="text"
                                     autoFocus
-                                    placeholder="Search by product name, SKU, category, or brand..."
+                                    placeholder="Search name, SKU, category..."
                                     value={productSearch}
                                     onChange={(e) => setProductSearch(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#1E293B] pl-10 pr-10 py-2.5 text-xs text-slate-900 dark:text-[#F1F5F9] placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-blue-500 dark:focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20"
+                                    className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#1E293B] pl-9 sm:pl-10 pr-9 py-2 sm:py-2.5 text-xs text-slate-900 dark:text-[#F1F5F9] placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-blue-500 dark:focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20"
                                 />
                                 {productSearch && (
                                     <button
                                         onClick={() => setProductSearch('')}
-                                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-[#94A3B8] hover:text-slate-600 dark:hover:text-[#F1F5F9] cursor-pointer"
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-[#94A3B8] hover:text-slate-600 dark:hover:text-[#F1F5F9] cursor-pointer"
                                     >
                                         <X className="h-3.5 w-3.5" />
                                     </button>
@@ -1512,12 +1512,12 @@ export const StockMovementsPage = () => {
                             </div>
 
                             {/* Category Filter Pills */}
-                            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
                                 {availableCategories.map((cat) => (
                                     <button
                                         key={cat}
                                         onClick={() => setProductCategoryFilter(cat)}
-                                        className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                                        className={`px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                                             productCategoryFilter === cat
                                                 ? 'bg-blue-600 text-white shadow-2xs'
                                                 : 'bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#334155] text-slate-600 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#273449]'
@@ -1530,9 +1530,9 @@ export const StockMovementsPage = () => {
                         </div>
 
                         {/* Product Grid / List */}
-                        <div className="p-4 overflow-y-auto flex-1 space-y-2 bg-white dark:bg-[#1E293B]">
+                        <div className="p-2.5 sm:p-4 overflow-y-auto flex-1 space-y-2 bg-white dark:bg-[#1E293B]">
                             {filteredProducts.length === 0 ? (
-                                <div className="p-12 text-center text-xs text-slate-400 dark:text-[#94A3B8]">
+                                <div className="p-10 text-center text-xs text-slate-400 dark:text-[#94A3B8]">
                                     No products found matching "{productSearch}".
                                 </div>
                             ) : (
@@ -1552,50 +1552,53 @@ export const StockMovementsPage = () => {
                                                 setSelectedProductId(p.id);
                                                 setIsProductPickerOpen(false);
                                             }}
-                                            className={`p-3.5 rounded-xl border cursor-pointer transition flex items-center justify-between gap-3 ${
+                                            className={`p-3 sm:p-3.5 rounded-xl border cursor-pointer transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 ${
                                                 isSelected
                                                     ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-600/15 dark:border-blue-500 shadow-xs ring-1 ring-blue-600 dark:ring-blue-500'
                                                     : 'border-slate-200 dark:border-[#334155] bg-white dark:bg-[#111827] hover:border-blue-300 dark:hover:border-blue-400 hover:bg-slate-50 dark:hover:bg-[#273449]'
                                             }`}
                                         >
-                                            <div className="flex items-center gap-3">
-                                                <div className={`flex h-10 w-10 items-center justify-center rounded-xl shrink-0 ${
+                                            <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
+                                                <div className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl shrink-0 ${
                                                     isSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-[#1E293B] text-slate-600 dark:text-[#CBD5E1] border border-transparent dark:border-[#334155]'
                                                 }`}>
-                                                    <Package className="h-5 w-5" />
+                                                    <Package className="h-4 w-4 sm:h-5 sm:w-5" />
                                                 </div>
-                                                <div>
-                                                    <h4 className="text-xs font-bold text-slate-900 dark:text-[#F1F5F9]">{p.name}</h4>
-                                                    <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                                                        <span className="font-mono text-[11px] text-slate-500 dark:text-[#94A3B8] font-semibold">
-                                                            SKU: {p.sku || p.SKU}
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="flex items-start justify-between gap-2">
+                                                        <h4 className="text-xs font-bold text-slate-900 dark:text-[#F1F5F9] leading-snug">{p.name}</h4>
+                                                        <div className={`sm:hidden h-5 w-5 shrink-0 rounded-full flex items-center justify-center ${
+                                                            isSelected ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-[#334155]'
+                                                        }`}>
+                                                            {isSelected && <Check className="h-3 w-3" />}
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-1.5 sm:gap-2 mt-0.5 flex-wrap text-[11px]">
+                                                        <span className="font-mono text-slate-500 dark:text-[#94A3B8] font-semibold">
+                                                            {p.sku || p.SKU}
                                                         </span>
                                                         <span className="text-slate-300 dark:text-slate-600">•</span>
-                                                        <span className="text-[11px] text-slate-600 dark:text-[#CBD5E1] font-medium">
+                                                        <span className="text-slate-600 dark:text-[#CBD5E1] font-medium">
                                                             {p.categoryName || 'General'}
                                                         </span>
                                                         {p.brandName && (
                                                             <>
                                                                 <span className="text-slate-300 dark:text-slate-600">•</span>
-                                                                <span className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-                                                                    Brand: {p.brandName}
+                                                                <span className="text-slate-500 dark:text-[#94A3B8]">
+                                                                    {p.brandName}
                                                                 </span>
                                                             </>
                                                         )}
-                                                        <span className="text-slate-300 dark:text-slate-600">•</span>
-                                                        <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/60">
-                                                            {avgPrice != null ? `Avg: ${formatMoneyK(avgPrice)}` : formatMoneyK(p.sellingPrice)}
-                                                        </span>
                                                     </div>
                                                 </div>
                                             </div>
 
-                                            <div className="flex items-center gap-4 shrink-0">
-                                                <div className="text-right">
+                                            <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 pt-2 border-t border-slate-100 dark:border-[#334155]/70 sm:border-t-0 sm:pt-0">
+                                                <div className="text-left sm:text-right">
                                                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-[#94A3B8] block">
-                                                        Warehouse Stock
+                                                        Stock
                                                     </span>
-                                                    <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-mono font-bold border ${
+                                                    <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] sm:text-xs font-mono font-bold border ${
                                                         warehouseStock > 0
                                                             ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
                                                             : isOutboundInsufficient
@@ -1614,14 +1617,14 @@ export const StockMovementsPage = () => {
                                                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-[#94A3B8] block">
                                                         {avgPrice != null ? 'Avg Price' : 'Selling Price'}
                                                     </span>
-                                                    <span className="text-base font-extrabold text-emerald-700 dark:text-emerald-400 font-mono block" title={formatCurrency(displayPrice)}>
+                                                    <span className="text-sm sm:text-base font-extrabold text-emerald-700 dark:text-emerald-400 font-mono block" title={formatCurrency(displayPrice)}>
                                                         {formatMoneyK(displayPrice)}
                                                     </span>
                                                     <span className="text-[10px] text-slate-400 dark:text-[#94A3B8] block font-medium">
                                                         {avgPrice != null && supplierCount > 0 ? `${supplierCount} supplier${supplierCount > 1 ? 's' : ''}` : `per ${p.unitOfMeasureName || 'unit'}`}
                                                     </span>
                                                 </div>
-                                                <div className={`h-5 w-5 rounded-full flex items-center justify-center ${
+                                                <div className={`hidden sm:flex h-5 w-5 rounded-full items-center justify-center ${
                                                     isSelected ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-[#334155]'
                                                 }`}>
                                                     {isSelected && <Check className="h-3 w-3" />}

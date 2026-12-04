@@ -271,9 +271,9 @@ export const ReplenishmentPage = () => {
             {/* Page Header */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-                        <TrendingDown className="h-7 w-7 text-indigo-600" />
-                        Reorder Points & Replenishment
+                    <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
+                        <TrendingDown className="h-6 w-6 sm:h-7 sm:w-7 text-indigo-600 shrink-0" />
+                        <span>Reorder Points & Replenishment</span>
                     </h1>
                     <p className="text-sm text-slate-500 mt-1">
                         Monitor stock thresholds, spot low-inventory risks instantly, and trigger vendor draft purchase orders.
@@ -405,10 +405,10 @@ export const ReplenishmentPage = () => {
 
             {/* Navigation Tabs Bar & View Switcher */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 gap-3 pb-2 sm:pb-0">
-                <div className="flex gap-2">
+                <div className="flex gap-2 overflow-x-auto">
                     <button
                         onClick={() => { setActiveTab('suggestions'); setSearchQuery(''); }}
-                        className={`flex items-center gap-2 py-3 px-4 text-xs font-bold border-b-2 transition cursor-pointer ${
+                        className={`flex items-center gap-2 whitespace-nowrap py-3 px-3 sm:px-4 text-xs font-bold border-b-2 transition cursor-pointer ${
                             activeTab === 'suggestions'
                                 ? 'border-indigo-600 text-indigo-600'
                                 : 'border-transparent text-slate-500 hover:text-slate-800'
