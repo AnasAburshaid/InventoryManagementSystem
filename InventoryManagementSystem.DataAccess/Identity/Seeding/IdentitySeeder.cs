@@ -20,17 +20,42 @@ public class IdentitySeeder
         _identity = identity;
     }
 
-    public async Task SeedAsync(string adminEmail,string adminPassword,string adminFullName)
+    public async Task SeedAsync(
+        string adminEmail,
+        string adminPassword,
+        string adminFullName,
+        CancellationToken cancellationToken = default)
     {
-        await SeedRolesAsync();
+        cancellationToken.ThrowIfCancellationRequested();
 
-        await SeedAdminAsync(
-            adminEmail,
-            adminPassword,
-            adminFullName);
+        // RoleManager/UserManager do not accept CancellationToken; open the connection upfront
+        // with the caller's token so Azure SQL Serverless wake-up retries honor cancellation.
+        bool openedConnection = _identity.Database.IsRelational();
+        if (openedConnection)
+        {
+            await _identity.Database.OpenConnectionAsync(cancellationToken);
+        }
+
+        try
+        {
+            await SeedRolesAsync(cancellationToken);
+
+            await SeedAdminAsync(
+                adminEmail,
+                adminPassword,
+                adminFullName,
+                cancellationToken);
+        }
+        finally
+        {
+            if (openedConnection)
+            {
+                await _identity.Database.CloseConnectionAsync();
+            }
+        }
     }
 
-    private async Task SeedRolesAsync()
+    private async Task SeedRolesAsync(CancellationToken cancellationToken)
     {
         string[] roleNames =
         {
@@ -41,6 +66,8 @@ public class IdentitySeeder
 
         foreach (string roleName in roleNames)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             bool roleExists =
                 await _roleManager.RoleExistsAsync(roleName);
 
@@ -48,6 +75,8 @@ public class IdentitySeeder
             {
                 continue;
             }
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             IdentityResult result =
                 await _roleManager.CreateAsync(
@@ -68,20 +97,27 @@ public class IdentitySeeder
     private async Task SeedAdminAsync(
         string adminEmail,
         string adminPassword,
-        string adminFullName)
+        string adminFullName,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if ((await _userManager.GetUsersInRoleAsync("Admin")).Count != 0)
             return;
 
         // Bootstrap the account and its role together. Later starts identify it by role.
         await using var transaction = _identity.Database.IsSqlServer()
-            ? await _identity.Database.BeginTransactionAsync(IsolationLevel.Serializable)
+            ? await _identity.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
             : null;
+        cancellationToken.ThrowIfCancellationRequested();
+
         if ((await _userManager.GetUsersInRoleAsync("Admin")).Count != 0)
             return;
 
         if (await _userManager.FindByEmailAsync(adminEmail) is not null)
             throw new InvalidOperationException("The initial Admin email belongs to an existing non-admin account.");
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         var adminUser = new ApplicationUser
         {
@@ -100,6 +136,8 @@ public class IdentitySeeder
             throw new InvalidOperationException($"Failed to create the initial Admin user ({errors}).");
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         IdentityResult roleResult =
             await _userManager.AddToRoleAsync(
                 adminUser,
@@ -115,7 +153,9 @@ public class IdentitySeeder
                 $"Failed to assign the Admin role: {errors}");
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (transaction is not null)
-            await transaction.CommitAsync();
+            await transaction.CommitAsync(cancellationToken);
     }
 }

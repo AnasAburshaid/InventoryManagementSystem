@@ -82,11 +82,15 @@ if (string.IsNullOrWhiteSpace(connectionString))
         "Connection string 'DefaultConnection' was not configured. Set ConnectionStrings__DefaultConnection via environment variables or Development configuration.");
 }
 
-builder.Services.AddDbContext<ApplicationIdentityDbContext>(options =>
-    options.UseSqlServer(connectionString));
+builder.Services.AddSingleton<SqlConnectionRetryInterceptor>();
 
-builder.Services.AddDbContext<InventoryDbContext>(options =>
-    options.UseSqlServer(connectionString));
+builder.Services.AddDbContext<ApplicationIdentityDbContext>((serviceProvider, options) =>
+    options.UseSqlServer(connectionString)
+        .AddInterceptors(serviceProvider.GetRequiredService<SqlConnectionRetryInterceptor>()));
+
+builder.Services.AddDbContext<InventoryDbContext>((serviceProvider, options) =>
+    options.UseSqlServer(connectionString)
+        .AddInterceptors(serviceProvider.GetRequiredService<SqlConnectionRetryInterceptor>()));
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
     .AddEntityFrameworkStores<ApplicationIdentityDbContext>()
@@ -379,10 +383,14 @@ using (IServiceScope scope = app.Services.CreateScope())
         ?? throw new InvalidOperationException(
             "Initial Admin full name was not configured.");
 
+    using var startupCts = CancellationTokenSource.CreateLinkedTokenSource(app.Lifetime.ApplicationStopping);
+    startupCts.CancelAfter(TimeSpan.FromSeconds(85));
+
     await seeder.SeedAsync(
         adminEmail,
         adminPassword,
-        adminFullName);
+        adminFullName,
+        startupCts.Token);
 }
 
 app.UseForwardedHeaders();
