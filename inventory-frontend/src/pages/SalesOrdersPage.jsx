@@ -651,9 +651,62 @@ export const SalesOrdersPage = () => {
                 </div>
             </div>
 
-            {/* Orders Table */}
+            {/* Orders Table (Desktop/Tablet table + Mobile cards) */}
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div className="overflow-x-auto">
+                <div className="md:hidden divide-y divide-slate-100">
+                    {loading ? (
+                        <div className="p-8 text-center text-xs text-slate-400">
+                            <RefreshCw className="h-5 w-5 animate-spin text-blue-600 mx-auto mb-2" />
+                            Loading sales orders...
+                        </div>
+                    ) : paginatedOrders.length === 0 ? (
+                        <div className="p-8 text-center text-xs text-slate-400">
+                            No sales orders found matching your filters.
+                        </div>
+                    ) : (
+                        paginatedOrders.map((order) => {
+                            const badge = STATUS_BADGES[order.status] || {
+                                label: order.status,
+                                bg: 'bg-slate-100 text-slate-700 border-slate-200'
+                            };
+                            const totalOrd = order.totalOrderedQuantity || 0;
+                            const totalFul = order.totalFulfilledQuantity || 0;
+                            const pctFul = totalOrd > 0 ? Math.round((totalFul / totalOrd) * 100) : 0;
+
+                            return (
+                                <button
+                                    key={order.id}
+                                    type="button"
+                                    onClick={() => {
+                                        setSelectedOrder(order);
+                                        setDetailError('');
+                                        setDetailSuccess('');
+                                    }}
+                                    className="w-full text-left p-4 space-y-2.5 hover:bg-slate-50/80 transition cursor-pointer"
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <div className="font-mono text-xs font-black text-violet-600">{order.salesOrderNumber}</div>
+                                            <div className="text-sm font-bold text-slate-900 truncate">{order.customerName}</div>
+                                        </div>
+                                        <span className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${badge.bg}`}>
+                                            {badge.label}
+                                        </span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                                        <span>{order.warehouseName} ({order.warehouseCode})</span>
+                                        <span className="font-mono font-bold text-slate-900">{formatCurrency(order.totalAmount)}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                                        <span>{formatDateOnly(order.orderDate)} • {order.lines ? order.lines.length : 0} items</span>
+                                        <span className="font-semibold text-violet-600">{pctFul}% fulfilled</span>
+                                    </div>
+                                </button>
+                            );
+                        })
+                    )}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-left text-sm text-slate-600">
                         <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                             <tr>
@@ -871,7 +924,7 @@ export const SalesOrdersPage = () => {
 
             {/* ================= GORGEOUS COMMERCIAL ORDER & DISPATCH PACKING SLIP ================= */}
             {selectedOrder && permissions.canWarehouse(selectedOrder.warehouseId) && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm overflow-y-auto">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-2 sm:p-4 backdrop-blur-sm overflow-y-auto">
                     <div className="relative w-full max-w-4xl rounded-3xl bg-white shadow-2xl my-6 border border-slate-200 flex flex-col overflow-hidden">
                         {/* Voucher Document Top Header */}
                         <div className="border-b border-slate-200 bg-slate-900 px-6 py-5 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

@@ -58,7 +58,7 @@ export default function AssistantDrawer() {
                 type="button"
                 onClick={() => setOpen(true)}
                 aria-label="Open Inventory Assistant"
-                className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 rounded-full bg-indigo-600 px-4 py-3 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 transition hover:bg-indigo-700 active:scale-[0.97] cursor-pointer"
+                className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 inline-flex items-center gap-2 rounded-full bg-indigo-600 px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 transition hover:bg-indigo-700 active:scale-[0.97] cursor-pointer"
             >
                 <Sparkles className="h-4 w-4" />
                 <span>Assistant</span>
@@ -69,7 +69,7 @@ export default function AssistantDrawer() {
     return (
         <aside
             aria-label="Inventory Assistant"
-            className="fixed bottom-4 right-4 z-40 flex h-[600px] max-h-[82vh] w-[calc(100vw-2rem)] sm:w-[440px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+            className="fixed inset-x-3 bottom-3 sm:inset-x-auto sm:bottom-4 sm:right-4 z-40 flex h-[min(600px,82dvh)] sm:w-[440px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
         >
             {/* Header */}
             <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-950">

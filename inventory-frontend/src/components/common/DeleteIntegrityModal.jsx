@@ -19,8 +19,8 @@ export const DeleteIntegrityModal = ({
     const blockers = report?.blockers ?? [];
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-4">
-            <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-4">
+            <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-2xl">
                 <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
                     <div className="flex items-center gap-3">
                         <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
@@ -105,7 +105,7 @@ export const DeleteIntegrityModal = ({
                             </div>
                         )}
 
-                        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+                        <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                             <button
                                 type="button"
                                 onClick={onClose}

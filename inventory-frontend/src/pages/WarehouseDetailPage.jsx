@@ -672,7 +672,49 @@ export const WarehouseDetailPage = () => {
                     ) : (
                         /* STRUCTURED TABLE VIEW */
                         <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                            <div className="overflow-x-auto">
+                            <div className="divide-y divide-slate-100 md:hidden">
+                                {inventoryItems.map((item) => (
+                                    <div key={item.productId} className="space-y-2.5 p-4">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <div className="font-bold text-sm text-slate-900 truncate">{item.productName}</div>
+                                                <div className="font-mono text-xs font-bold text-blue-600">{item.productSku}</div>
+                                            </div>
+                                            <div className="text-right shrink-0">
+                                                <span className="font-mono text-base font-extrabold text-slate-900">
+                                                    {item.currentStock.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                                                </span>
+                                                <span className="ml-1 text-[10px] font-bold text-slate-500 uppercase">{item.uomName}</span>
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                            <span className="text-slate-600">{item.categoryName} · {item.brandName || 'Generic'}</span>
+                                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                                item.isPermitted
+                                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                                    : 'bg-red-50 text-red-700 border border-red-200'
+                                            }`}>
+                                                {item.isPermitted ? 'Permitted' : 'Disallowed'}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-[11px] text-slate-500">
+                                                {item.lastMovementDate ? `Last activity: ${new Date(item.lastMovementDate).toLocaleDateString()}` : 'No activity'}
+                                            </span>
+                                            {canViewHistory && (
+                                                <button
+                                                    onClick={() => handleViewProductHistory(item)}
+                                                    className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-blue-50"
+                                                >
+                                                    <History className="h-3.5 w-3.5" />
+                                                    <span>Ledger</span>
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="hidden md:block overflow-x-auto">
                                 <table className="w-full text-left text-xs">
                                     <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
                                         <tr>
@@ -885,7 +927,44 @@ export const WarehouseDetailPage = () => {
 
                     {/* History Table */}
                     <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                        <div className="overflow-x-auto">
+                        <div className="divide-y divide-slate-100 md:hidden">
+                            {historyLoading ? (
+                                <div className="p-8 text-center">
+                                    <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+                                </div>
+                            ) : historyItems.length === 0 ? (
+                                <div className="p-8 text-center text-xs text-slate-400">
+                                    No physical movements recorded in this warehouse during the selected period.
+                                </div>
+                            ) : (
+                                historyItems.map((sm) => {
+                                    const netChange = sm.netQuantityChange ?? sm.NetQuantityChange ?? 0;
+                                    const isInbound = netChange > 0;
+                                    return (
+                                        <div key={sm.id} className="space-y-2 p-4 text-xs">
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0">
+                                                    <div className="font-bold text-slate-900 truncate">{sm.productName}</div>
+                                                    <div className="font-mono text-[11px] text-blue-600">{sm.productSku}</div>
+                                                </div>
+                                                <span className={`shrink-0 font-mono font-bold text-sm ${isInbound ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                                    {isInbound ? '+' : ''}{netChange.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 3 })}
+                                                </span>
+                                            </div>
+                                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                                                <span>{sm.movementType}</span>
+                                                <span>{new Date(sm.createdAt).toLocaleDateString()}</span>
+                                            </div>
+                                            <div className="text-[11px] text-slate-600">
+                                                {sm.referenceType ? `${sm.referenceType}: ${sm.referenceId || ''}` : sm.referenceId || 'Manual Movement'}
+                                                {sm.otherWarehouseName ? ` · ${sm.movementType === 'TransferOut' ? 'To' : 'From'}: ${sm.otherWarehouseName}` : ''}
+                                            </div>
+                                        </div>
+                                    );
+                                })
+                            )}
+                        </div>
+                        <div className="hidden md:block overflow-x-auto">
                             <table className="w-full text-left text-xs">
                                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
                                     <tr>
@@ -1428,8 +1507,8 @@ export const WarehouseDetailPage = () => {
 
             {/* PRODUCT LEDGER AUDIT MODAL */}
             {canViewHistory && selectedProduct && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-                    <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-4">
+                    <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-2xl space-y-4 max-h-[88dvh] flex flex-col">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                             <div>
                                 <h3 className="text-base font-bold text-slate-900">{selectedProduct.productName}</h3>
@@ -1445,7 +1524,7 @@ export const WarehouseDetailPage = () => {
                             </button>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto">
+                        <div className="flex-1 overflow-y-auto overflow-x-auto">
                             {productMovementsLoading ? (
                                 <div className="p-8 text-center">
                                     <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
@@ -1504,7 +1583,7 @@ export const WarehouseDetailPage = () => {
 
             {/* WAREHOUSE SELLING PRICE MODAL */}
             {editingPriceItem && permissions.canWarehouse(id, 'Supervisor') && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-4">
                     <form
                         onSubmit={async (e) => {
                             e.preventDefault();

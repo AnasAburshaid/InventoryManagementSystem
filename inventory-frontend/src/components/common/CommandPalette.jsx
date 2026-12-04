@@ -258,9 +258,9 @@ export const CommandPalette = ({ isOpen, onClose }) => {
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-slate-900/60 dark:bg-[#0B1120]/80 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-10 sm:pt-20 p-3 sm:p-4 bg-slate-900/60 dark:bg-[#0B1120]/80 backdrop-blur-xs">
             <div
-                className="w-full max-w-2xl rounded-2xl bg-white dark:bg-[#1E293B] shadow-2xl border border-slate-200 dark:border-[#334155] overflow-hidden transition-all transform animate-in fade-in zoom-in-95 duration-150"
+                className="w-full max-w-2xl max-h-[82dvh] flex flex-col rounded-2xl bg-white dark:bg-[#1E293B] shadow-2xl border border-slate-200 dark:border-[#334155] overflow-hidden transition-all transform animate-in fade-in zoom-in-95 duration-150"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Search Input Bar */}

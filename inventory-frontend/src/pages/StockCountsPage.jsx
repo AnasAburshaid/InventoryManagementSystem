@@ -809,7 +809,46 @@ export const StockCountsPage = () => {
             ) : (
                 /* ================= STREAMLINED TABLE VIEW ================= */
                 <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div className="overflow-x-auto">
+                    <div className="md:hidden divide-y divide-slate-100">
+                        {filteredSessions.map((session) => {
+                            const itemsCount = session.itemsCount || 0;
+                            const countedCount = session.countedItemsCount || 0;
+                            const pct = itemsCount > 0 ? Math.round((countedCount / itemsCount) * 100) : 0;
+
+                            return (
+                                <button
+                                    key={session.id}
+                                    type="button"
+                                    onClick={() => openSessionDetail(session.id)}
+                                    className="w-full text-left p-4 space-y-2.5 hover:bg-slate-50/80 transition cursor-pointer"
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div>
+                                            <span className="font-mono text-xs font-black text-slate-900 block">{session.sessionNumber}</span>
+                                            <span className="text-[11px] font-bold text-slate-400">
+                                                {session.countType === 'Full' ? 'Full Warehouse' : `Partial (${itemsCount} items)`}
+                                            </span>
+                                        </div>
+                                        {getStatusBadge(session.status)}
+                                    </div>
+                                    <div className="flex items-center justify-between text-xs text-slate-500">
+                                        <span>{session.createdByUserName || 'Operator'}</span>
+                                        <span className="font-mono text-[11px]">{new Date(session.createdAt).toLocaleDateString()}</span>
+                                    </div>
+                                    <div className="flex items-center gap-3">
+                                        <div className="h-1.5 flex-1 rounded-full bg-slate-100 overflow-hidden">
+                                            <div
+                                                className={`h-full rounded-full ${pct === 100 ? 'bg-emerald-500' : 'bg-blue-600'}`}
+                                                style={{ width: `${pct}%` }}
+                                            />
+                                        </div>
+                                        <span className="font-mono text-xs font-bold text-slate-800">{countedCount}/{itemsCount}</span>
+                                    </div>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-left text-sm text-slate-600">
                             <thead className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase font-bold tracking-wider text-slate-500">
                                 <tr>
@@ -1255,7 +1294,7 @@ export const StockCountsPage = () => {
 
                             <div>
                                 <label className="text-xs font-bold text-slate-700 block mb-2">Audit Scope</label>
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <button
                                         type="button"
                                         onClick={() => setNewCountType('Full')}
@@ -1416,7 +1455,7 @@ export const StockCountsPage = () => {
                                     <span className="font-mono text-xs font-bold text-slate-900">{activeSession.sessionNumber}</span>
                                     <span className="text-xs text-slate-500">{activeSession.warehouseName}</span>
                                 </div>
-                                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-xs">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-xs">
                                     <div>
                                         <span className="text-slate-400 block text-[10px] uppercase font-bold">Discrepancies</span>
                                         <span className="font-black text-amber-700">{discrepancySummary.totalDiscrepancies} items</span>
@@ -1435,7 +1474,7 @@ export const StockCountsPage = () => {
                             {/* Decision Cards */}
                             <div>
                                 <label className="text-xs font-bold text-slate-700 block mb-2">Reconciliation Decision</label>
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <button
                                         type="button"
                                         onClick={() => setReviewAction('Approve')}

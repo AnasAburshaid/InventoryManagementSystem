@@ -714,7 +714,45 @@ export const ReplenishmentPage = () => {
                     ) : (
                         /* ================= STREAMLINED CLEAN TABLE VIEW ================= */
                         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                            <div className="overflow-x-auto">
+                            <div className="divide-y divide-slate-100 md:hidden">
+                                {filteredSuggestions.map((s) => (
+                                    <div key={s.productId} className="space-y-3 p-4">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <span className="font-mono text-xs font-black text-slate-900 block">{s.productSku}</span>
+                                                <span className="text-sm font-semibold text-slate-800 block truncate">{s.productName}</span>
+                                            </div>
+                                            <span className={`shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                                s.isCriticallyLow ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                                            }`}>
+                                                {s.isCriticallyLow ? 'Stockout (0)' : 'Below Threshold'}
+                                            </span>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                                            <div>
+                                                <span className="text-[10px] uppercase tracking-wider text-slate-400 block">On-Hand / Min</span>
+                                                <span className="font-mono font-black text-slate-900">{s.currentStock}</span>
+                                                <span className="text-slate-400 mx-1">/</span>
+                                                <span className="font-mono font-bold text-amber-700">{s.reorderPoint} pt</span>
+                                            </div>
+                                            <div>
+                                                <span className="text-[10px] uppercase tracking-wider text-slate-400 block">Preferred Vendor</span>
+                                                <span className="font-semibold text-slate-800 block truncate">{s.preferredSupplierName || 'Not configured'}</span>
+                                            </div>
+                                        </div>
+                                        {isSupervisorOrManager && (
+                                            <button
+                                                onClick={() => openPoModal(s)}
+                                                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer"
+                                            >
+                                                <ShoppingCart className="h-3.5 w-3.5" />
+                                                <span>Reorder {s.suggestedQuantity}</span>
+                                            </button>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="hidden md:block overflow-x-auto">
                                 <table className="w-full text-left text-sm text-slate-600">
                                     <thead className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase font-bold tracking-wider text-slate-500">
                                         <tr>
@@ -793,14 +831,14 @@ export const ReplenishmentPage = () => {
             {/* TAB 2: Threshold Settings */}
             {activeTab === 'settings' && (
                 <div className="space-y-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <p className="text-xs text-slate-500">
                             Configure minimum inventory thresholds, target buffer levels, and minimum order batches per product for this facility.
                         </p>
                         {isSupervisorOrManager && (
                             <button
                                 onClick={() => openSettingModal(null)}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer shrink-0"
                             >
                                 <Plus className="h-4 w-4" />
                                 <span>Add Product Threshold</span>
@@ -809,7 +847,58 @@ export const ReplenishmentPage = () => {
                     </div>
 
                     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                        <div className="overflow-x-auto">
+                        <div className="divide-y divide-slate-100 md:hidden">
+                            {filteredSettings.length === 0 ? (
+                                <div className="py-12 text-center text-sm text-slate-400">
+                                    No thresholds configured yet.
+                                </div>
+                            ) : (
+                                filteredSettings.map((item) => (
+                                    <div key={item.id} className="space-y-2.5 p-4">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <span className="font-mono text-xs font-black text-slate-900 block">{item.productSku}</span>
+                                                <span className="text-sm font-semibold text-slate-800 block truncate">{item.productName}</span>
+                                                <span className="text-[11px] text-slate-500">{item.categoryName || 'Standard'}</span>
+                                            </div>
+                                            {item.isActive ? (
+                                                <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                                                    <CheckCircle2 className="h-3 w-3" /> Active
+                                                </span>
+                                            ) : (
+                                                <span className="shrink-0 inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-500">
+                                                    Inactive
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-center text-xs">
+                                            <div>
+                                                <span className="text-[10px] uppercase text-slate-400 block">Min</span>
+                                                <span className="font-mono font-black text-slate-900">{item.reorderPoint}</span>
+                                            </div>
+                                            <div>
+                                                <span className="text-[10px] uppercase text-slate-400 block">Target</span>
+                                                <span className="font-mono font-black text-indigo-700">{item.targetStockLevel}</span>
+                                            </div>
+                                            <div>
+                                                <span className="text-[10px] uppercase text-slate-400 block">Batch</span>
+                                                <span className="font-mono font-semibold text-slate-700">{item.minOrderQuantity}</span>
+                                            </div>
+                                        </div>
+                                        {isSupervisorOrManager && (
+                                            <button
+                                                onClick={() => openSettingModal(item)}
+                                                className="w-full inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                                            >
+                                                <Settings className="h-3.5 w-3.5 text-slate-400" />
+                                                <span>Edit Threshold</span>
+                                            </button>
+                                        )}
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                        <div className="hidden md:block overflow-x-auto">
                             <table className="w-full text-left text-sm text-slate-600">
                                 <thead className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase font-bold tracking-wider text-slate-500">
                                     <tr>
@@ -889,8 +978,8 @@ export const ReplenishmentPage = () => {
 
             {/* MODAL 1: Purchase Requisition Voucher ("Create Draft PO") */}
             {isSupervisorOrManager && showPoModal && selectedSuggestion && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-                    <div className="w-full max-w-xl rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
+                    <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-3xl bg-white shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
                         {/* Voucher Header */}
                         <div className="border-b border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between">
                             <div className="flex items-center gap-2.5">
@@ -927,7 +1016,7 @@ export const ReplenishmentPage = () => {
 
                                 <h4 className="text-sm font-black text-slate-900">{selectedSuggestion.productName}</h4>
 
-                                <div className="grid grid-cols-4 gap-2 pt-2 border-t border-slate-200 text-xs">
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-200 text-xs">
                                     <div>
                                         <span className="text-slate-400 block text-[10px] uppercase font-bold">On-Hand</span>
                                         <span className="font-black text-slate-800">{selectedSuggestion.currentStock}</span>
@@ -1097,8 +1186,8 @@ export const ReplenishmentPage = () => {
 
             {/* MODAL 2: Configure Threshold Setting */}
             {isSupervisorOrManager && showSettingModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-                    <div className="w-full max-w-md rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
+                    <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl bg-white shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
                         <div className="border-b border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between">
                             <div className="flex items-center gap-2.5">
                                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 font-bold">

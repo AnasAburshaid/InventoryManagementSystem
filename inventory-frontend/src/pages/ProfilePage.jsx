@@ -56,33 +56,35 @@ function WarehouseAccess({ profile }) {
                     <p className="text-sm text-slate-600 dark:text-slate-400">You have no warehouse assignments.</p>
                 )
             ) : (
-                <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300">
-                        <tr>
-                            <th scope="col" className="py-2 pr-2 font-medium">Warehouse</th>
-                            <th scope="col" className="py-2 pr-2 font-medium">Role</th>
-                            <th scope="col" className="py-2 font-medium">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                        {profile.warehouseAssignments.map((assignment) => (
-                            <tr key={assignment.warehouseId}>
-                                <th scope="row" className="wrap-break-word py-3 pr-2 font-medium">{assignment.warehouseName}</th>
-                                <td className="py-3 pr-2">{assignment.role}</td>
-                                <td className="py-3">
-                                    <span className={assignment.isActive
-                                        ? 'rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                                        : 'rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:text-slate-300'}>
-                                        {assignment.isActive ? 'Active' : 'Inactive'}
-                                    </span>
-                                    {!assignment.isWarehouseActive && (
-                                        <span className="mt-1 block text-xs text-slate-600 dark:text-slate-400">Warehouse inactive</span>
-                                    )}
-                                </td>
+                <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                        <thead className="border-b border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300">
+                            <tr>
+                                <th scope="col" className="py-2 pr-2 font-medium">Warehouse</th>
+                                <th scope="col" className="py-2 pr-2 font-medium">Role</th>
+                                <th scope="col" className="py-2 font-medium">Status</th>
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                            {profile.warehouseAssignments.map((assignment) => (
+                                <tr key={assignment.warehouseId}>
+                                    <th scope="row" className="wrap-break-word py-3 pr-2 font-medium">{assignment.warehouseName}</th>
+                                    <td className="py-3 pr-2">{assignment.role}</td>
+                                    <td className="py-3">
+                                        <span className={assignment.isActive
+                                            ? 'rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                            : 'rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:text-slate-300'}>
+                                            {assignment.isActive ? 'Active' : 'Inactive'}
+                                        </span>
+                                        {!assignment.isWarehouseActive && (
+                                            <span className="mt-1 block text-xs text-slate-600 dark:text-slate-400">Warehouse inactive</span>
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
             )}
         </section>
     );

@@ -628,7 +628,40 @@ export const AuditLogsPage = () => {
             ) : (
                 /* 2. COMPACT TABLE VIEW (Streamlined 4 Columns, No Horizontal Scroll) */
                 <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-                    <div className="w-full">
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+                        {filteredLogs.map((log) => (
+                            <div
+                                key={log.id}
+                                onClick={() => setSelectedLog(log)}
+                                className="space-y-2.5 p-4 cursor-pointer active:bg-slate-50 dark:active:bg-slate-800/50"
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div>
+                                        {getActionBadge(log.action)}
+                                        <span className="mt-1 block text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                                            {new Date(log.createdAt).toLocaleDateString()} · {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} UTC
+                                        </span>
+                                    </div>
+                                    <button
+                                        onClick={(e) => { e.stopPropagation(); setSelectedLog(log); }}
+                                        className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 px-2.5 py-1 text-xs font-bold text-teal-700 dark:text-teal-300"
+                                    >
+                                        <Eye className="h-3.5 w-3.5" />
+                                        <span>Inspect</span>
+                                    </button>
+                                </div>
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                        {log.userName || 'Authorized Operator'}
+                                    </span>
+                                    <span className="text-slate-500 dark:text-slate-400 truncate">
+                                        {getEntityHumanName(log.entityName)} · {log.warehouseName || 'Global'}
+                                    </span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="hidden md:block w-full overflow-x-auto">
                         <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
                             <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-[11px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
                                 <tr>
@@ -732,8 +765,8 @@ export const AuditLogsPage = () => {
 
             {/* DETAILS INSPECTOR DRAWER / MODAL */}
             {selectedLog && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-                    <div className="w-full max-w-2xl rounded-3xl bg-white dark:bg-slate-900 shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4">
+                    <div className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-3xl bg-white dark:bg-slate-900 shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
                         {/* Header */}
                         <div className="border-b border-slate-200 dark:border-slate-800 px-6 py-4 bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between">
                             <div className="flex items-center gap-3">
@@ -759,7 +792,7 @@ export const AuditLogsPage = () => {
 
                         <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
                             {/* Meta Grid */}
-                            <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-800/40 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-800/40 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
                                 <div>
                                     <span className="text-slate-400 dark:text-slate-500 block text-[10px] uppercase font-bold">Authorized Actor</span>
                                     <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">

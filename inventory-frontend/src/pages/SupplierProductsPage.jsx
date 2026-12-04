@@ -513,7 +513,66 @@ export const SupplierProductsPage = () => {
             ) : viewMode === 'table' ? (
                 /* Table View */
                 <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                    <div className="overflow-x-auto">
+                    <div className="divide-y divide-slate-100 md:hidden">
+                        {paginatedLinks.map((link) => (
+                            <div key={link.id} className="space-y-2.5 p-4 text-xs">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <p className="font-semibold text-slate-900 truncate">{link.productName}</p>
+                                        <p className="text-[11px] font-mono text-slate-400">{link.productSku} · {link.supplierName}</p>
+                                    </div>
+                                    <span className="shrink-0 font-mono font-bold text-slate-900" title={formatCurrency(link.lastPurchasePrice)}>
+                                        {formatMoneyK(link.lastPurchasePrice)}
+                                    </span>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                                    <span>Code: <span className="font-mono">{link.supplierProductCode || '—'}</span></span>
+                                    <span>{link.leadTimeDays !== null && link.leadTimeDays !== undefined ? `${link.leadTimeDays}d lead` : '—'}</span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                    <div>
+                                        {link.isPreferred ? (
+                                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 border border-amber-200">
+                                                <Star className="h-3 w-3 fill-amber-500" />
+                                                Preferred
+                                            </span>
+                                        ) : permissions.isAdmin && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleQuickSetPreferred(link.id)}
+                                                className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600"
+                                            >
+                                                <Star className="h-3 w-3 text-slate-400" />
+                                                <span>Set Preferred</span>
+                                            </button>
+                                        )}
+                                    </div>
+                                    {permissions.isAdmin && (
+                                        <div className="inline-flex items-center gap-1.5">
+                                            <button
+                                                onClick={() => openEditModal(link)}
+                                                className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600"
+                                                title="Edit"
+                                            >
+                                                <Edit2 className="h-4 w-4" />
+                                            </button>
+                                            <button
+                                                onClick={() => {
+                                                    setDeletingLink(link);
+                                                    setDeleteError('');
+                                                }}
+                                                className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"
+                                                title="Delete"
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-left text-sm text-slate-600">
                             <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
                                 <tr>
@@ -760,8 +819,8 @@ export const SupplierProductsPage = () => {
 
             {/* Create Modal */}
             {permissions.isAdmin && isCreateOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
-                    <div className="relative w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 sm:p-4 backdrop-blur-sm">
+                    <div className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-xl bg-white p-4 sm:p-6 shadow-2xl">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                             <h2 className="text-lg font-semibold text-slate-900">Link Product to Supplier</h2>
                             <button
@@ -940,8 +999,8 @@ export const SupplierProductsPage = () => {
 
             {/* Edit Modal */}
             {permissions.isAdmin && editingLink && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
-                    <div className="relative w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 sm:p-4 backdrop-blur-sm">
+                    <div className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-xl bg-white p-4 sm:p-6 shadow-2xl">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                             <h2 className="text-lg font-semibold text-slate-900">Edit Supplier Product</h2>
                             <button
@@ -1051,8 +1110,8 @@ export const SupplierProductsPage = () => {
 
             {/* Delete Confirmation Modal */}
             {permissions.isAdmin && deletingLink && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
-                    <div className="relative w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 sm:p-4 backdrop-blur-sm">
+                    <div className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-xl bg-white p-4 sm:p-6 shadow-2xl">
                         <h2 className="text-lg font-semibold text-slate-900">Delete Supplier Product Link</h2>
                         <p className="mt-2 text-sm text-slate-600">
                             Are you sure you want to remove the link between <strong className="text-slate-900">{deletingLink.supplierName}</strong> and <strong className="text-slate-900">{deletingLink.productName}</strong>?

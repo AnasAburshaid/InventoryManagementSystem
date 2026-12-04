@@ -1338,7 +1338,46 @@ export const StockMovementsPage = () => {
                         No movement records found for this product in this facility.
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
+                    <>
+                        {/* Mobile Ledger Cards */}
+                        <div className="md:hidden divide-y divide-slate-100 dark:divide-[#334155]/60">
+                            {filteredHistory.map((item) => {
+                                const isPositive = ['Purchase', 'AdjustmentIn', 'TransferIn'].includes(item.type);
+                                const parsedSupplierRef = parseSupplierFromRef(item);
+                                const parsedCustomerRef = parseCustomerFromRef(item);
+
+                                return (
+                                    <div key={item.id} className="p-4 space-y-2 text-xs">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                                isPositive
+                                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
+                                                    : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60'
+                                            }`}>
+                                                {isPositive ? <ArrowDownLeft className="h-3 w-3" /> : <ArrowUpRight className="h-3 w-3" />}
+                                                {item.type}
+                                            </span>
+                                            <span className="font-bold font-mono text-sm text-slate-900 dark:text-[#F1F5F9]">
+                                                {isPositive ? `+${item.quantity}` : `-${item.quantity}`}
+                                            </span>
+                                        </div>
+                                        <div className="text-[11px] text-slate-500 dark:text-[#94A3B8] font-mono">
+                                            {new Date(item.createdAt).toLocaleString()}
+                                        </div>
+                                        <div className="text-slate-700 dark:text-[#CBD5E1]">
+                                            {parsedSupplierRef ? (
+                                                <span>{parsedSupplierRef.supplierName} {parsedSupplierRef.invoiceNumber ? `(${parsedSupplierRef.invoiceNumber})` : ''}</span>
+                                            ) : parsedCustomerRef?.customer ? (
+                                                <span>{parsedCustomerRef.customer.name} {parsedCustomerRef.salesOrderNumber ? `(${parsedCustomerRef.salesOrderNumber})` : ''}</span>
+                                            ) : (
+                                                <span>{item.adjustmentReasonName || item.referenceId || '-'}</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-left text-xs">
                             <thead className="bg-slate-50/80 dark:bg-[#111827] border-b border-slate-200/80 dark:border-[#334155] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
                                 <tr>
@@ -1423,12 +1462,13 @@ export const StockMovementsPage = () => {
                             </tbody>
                         </table>
                     </div>
+                    </>
                 )}
             </div>
 
             {/* SEARCHABLE PRODUCT PICKER MODAL */}
             {isProductPickerOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-[#0B1120]/80 backdrop-blur-xs p-4">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-[#0B1120]/80 backdrop-blur-xs p-3 sm:p-4">
                     <div className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in fade-in zoom-in-95 duration-150">
                         {/* Modal Header */}
                         <div className="p-4 border-b border-slate-100 dark:border-[#334155] bg-white dark:bg-[#1E293B] flex items-center justify-between">
@@ -1609,8 +1649,8 @@ export const StockMovementsPage = () => {
 
             {/* Supplier Info Modal */}
             {supplierModalOpen && selectedSupplierForModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-[#0B1120]/80 backdrop-blur-xs p-4">
-                    <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-[#0B1120]/80 backdrop-blur-xs p-3 sm:p-4">
+                    <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] p-4 sm:p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
                         <div className="flex items-start justify-between border-b border-slate-100 dark:border-[#334155] pb-4">
                             <div className="flex items-center gap-3">
                                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800/60">

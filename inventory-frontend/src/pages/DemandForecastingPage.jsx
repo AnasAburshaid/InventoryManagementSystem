@@ -325,7 +325,51 @@ export default function DemandForecastingPage() {
                     </section>
                     <section aria-labelledby="forecast-results" className={panel}>
                         <div className="px-4 pt-4 sm:px-5"><h2 id="forecast-results" className="text-lg font-bold">Product forecasts</h2></div>
-                        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Product forecasts table">
+                        <div className="divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-700 dark:border-slate-700 md:hidden mt-3">
+                            {filtered.slice(displayedPage * pageSize, (displayedPage + 1) * pageSize).map((row) => (
+                                <div
+                                    key={key(row)}
+                                    onClick={() => setSelected(key(row))}
+                                    className={`space-y-2.5 p-4 transition ${selectedRow === row ? 'bg-indigo-50/80 dark:bg-indigo-950/40' : ''}`}
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <button
+                                                type="button"
+                                                onClick={(e) => { e.stopPropagation(); setSelected(key(row)); setModal(true); }}
+                                                className="inline-flex items-center gap-1 text-left font-semibold text-indigo-700 hover:underline dark:text-indigo-300"
+                                            >
+                                                <span className="truncate">{row.productName}</span>
+                                                <ArrowUpRight size={13} className="shrink-0" aria-hidden="true" />
+                                            </button>
+                                            <p className={muted}>{row.productSku} · {row.warehouseName}</p>
+                                        </div>
+                                        <span className={'shrink-0 inline-block whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ' + (riskClasses[row.stockoutRisk] || 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200')}>
+                                            {risks[row.stockoutRisk] || row.stockoutRisk}
+                                        </span>
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-2 text-xs">
+                                        <div>
+                                            <span className={muted + ' block'}>Available</span>
+                                            <span className="font-semibold tabular-nums">{fmt(row.currentStock)}</span>
+                                        </div>
+                                        <div>
+                                            <span className={muted + ' block'}>Demand</span>
+                                            <span className="font-semibold tabular-nums">{modeled(row) ? fmt(row.predictedDemand) : '—'}</span>
+                                        </div>
+                                        <div>
+                                            <span className={muted + ' block'}>Est. stockout</span>
+                                            <span className="font-semibold">{date(row.estimatedStockoutDate)}</span>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center justify-between text-xs">
+                                        <span className={muted}>Trend: {modeled(row) ? row.demandTrend : '—'}</span>
+                                        <span className={muted}>{modeled(row) ? row.forecastConfidence : 'Insufficient history'}</span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="hidden md:block overflow-x-auto" tabIndex={0} role="region" aria-label="Product forecasts table">
                             <table className="w-full min-w-[760px] text-left text-sm">
                                 <thead className={muted}><tr>{['Product', 'Warehouse', 'Available', 'Demand', 'Trend', 'Risk', 'Est. stockout', 'Confidence'].map((heading) => <th key={heading} scope="col" className="px-4 py-3 font-semibold">{heading}</th>)}</tr></thead>
                                 <tbody className="divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-700 dark:border-slate-700">
