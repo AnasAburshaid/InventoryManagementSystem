@@ -4,7 +4,7 @@ const ThemeContext = createContext();
 
 export const ThemeProvider = ({ children }) => {
     const [theme, setTheme] = useState(() => {
-        const saved = localStorage.getItem('apex_theme');
+        const saved = localStorage.getItem('stockly_theme') || localStorage.getItem('apex_theme');
         if (saved) return saved;
         return 'dark';
     });
@@ -16,7 +16,7 @@ export const ThemeProvider = ({ children }) => {
         } else {
             root.classList.remove('dark');
         }
-        localStorage.setItem('apex_theme', theme);
+        localStorage.setItem('stockly_theme', theme);
     }, [theme]);
 
     const toggleTheme = () => {

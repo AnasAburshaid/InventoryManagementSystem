@@ -184,10 +184,10 @@ export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette }) => 
                         <Boxes className="h-5 w-5" />
                     </div>
                     <div>
-                        <h1 className="text-sm font-bold text-white tracking-tight leading-none">Apex Inventory</h1>
+                        <h1 className="text-sm font-bold text-white tracking-tight leading-none">Stockly</h1>
                         <span className="text-[11px] font-medium text-slate-400 flex items-center gap-1 mt-0.5">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                            Warehouse Intelligence
+                            Warehouse Cloud
                         </span>
                     </div>
                 </div>

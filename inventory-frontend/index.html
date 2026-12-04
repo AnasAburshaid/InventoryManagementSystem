@@ -4,11 +4,12 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>inventory-frontend</title>
+    <title>Stockly — Smart Inventory &amp; Warehouse Cloud</title>
+    <meta name="description" content="Stockly multi-warehouse inventory management, replenishment, and AI operations platform." />
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('apex_theme');
+          var saved = localStorage.getItem('stockly_theme') || localStorage.getItem('apex_theme');
           if (saved === 'dark' || !saved || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
             document.documentElement.classList.add('dark');
           } else {

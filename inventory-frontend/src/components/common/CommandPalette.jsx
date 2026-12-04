@@ -350,7 +350,7 @@ export const CommandPalette = ({ isOpen, onClose }) => {
                             Select
                         </span>
                     </div>
-                    <span className="font-semibold text-slate-600 dark:text-[#94A3B8]">Inventory Management Portal</span>
+                    <span className="font-semibold text-slate-600 dark:text-[#94A3B8]">Stockly Command Center</span>
                 </div>
             </div>
         </div>

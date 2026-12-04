@@ -1,135 +1,289 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import {
+    Mail,
+    ArrowRight,
+    ClipboardList,
+    ShoppingBag,
+    ChartNoAxesCombined
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { Lock, Mail, AlertCircle, ArrowRight, Eye, EyeOff, Warehouse } from 'lucide-react';
+import { Logo } from '../components/ui/Logo';
+import { TextField } from '../components/ui/TextField';
+import { PasswordField } from '../components/ui/PasswordField';
+import { Button } from '../components/ui/Button';
+import { Alert } from '../components/ui/Alert';
+
+const REMEMBER_EMAIL_KEY = 'stockly_remember_email';
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const FEATURES = [
+    { icon: ClipboardList, label: 'Stock ledger' },
+    { icon: ShoppingBag, label: 'Procurement' },
+    { icon: ChartNoAxesCombined, label: 'Forecasting' }
+];
 
 export const LoginPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const { login } = useAuth();
+    const emailInputRef = useRef(null);
 
-    const [email, setEmail] = useState('');
+    const [email, setEmail] = useState(() => {
+        try {
+            return localStorage.getItem(REMEMBER_EMAIL_KEY) || '';
+        } catch {
+            return '';
+        }
+    });
     const [password, setPassword] = useState('');
-    const [showPassword, setShowPassword] = useState(false);
-    const [error, setError] = useState('');
+    const [rememberMe, setRememberMe] = useState(() => {
+        try {
+            return Boolean(localStorage.getItem(REMEMBER_EMAIL_KEY));
+        } catch {
+            return false;
+        }
+    });
+
+    const [touched, setTouched] = useState({ email: false, password: false });
+    const [fieldErrors, setFieldErrors] = useState({ email: '', password: '' });
+    const [banner, setBanner] = useState({ message: '', variant: 'error', key: 0 });
     const [loading, setLoading] = useState(false);
 
     const from = location.state?.from?.pathname || '/';
 
+    useEffect(() => {
+        emailInputRef.current?.focus();
+    }, []);
+
+    const validateEmail = (value) => {
+        const trimmed = value.trim();
+        if (!trimmed) return 'Email address is required.';
+        if (!EMAIL_PATTERN.test(trimmed)) return 'Enter a valid email address.';
+        return '';
+    };
+
+    const validatePassword = (value) => {
+        if (!value) return 'Password is required.';
+        return '';
+    };
+
+    const handleEmailChange = (e) => {
+        const next = e.target.value;
+        setEmail(next);
+        if (touched.email) {
+            setFieldErrors((prev) => ({ ...prev, email: validateEmail(next) }));
+        }
+    };
+
+    const handlePasswordChange = (e) => {
+        const next = e.target.value;
+        setPassword(next);
+        if (touched.password) {
+            setFieldErrors((prev) => ({ ...prev, password: validatePassword(next) }));
+        }
+    };
+
+    const handleBlur = (field) => {
+        setTouched((prev) => ({ ...prev, [field]: true }));
+        if (field === 'email') {
+            setFieldErrors((prev) => ({ ...prev, email: validateEmail(email) }));
+        } else if (field === 'password') {
+            setFieldErrors((prev) => ({ ...prev, password: validatePassword(password) }));
+        }
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setError('');
+
+        const emailErr = validateEmail(email);
+        const passwordErr = validatePassword(password);
+        setTouched({ email: true, password: true });
+        setFieldErrors({ email: emailErr, password: passwordErr });
+
+        if (emailErr || passwordErr) {
+            return;
+        }
+
+        setBanner((prev) => ({ ...prev, message: '' }));
         setLoading(true);
 
         try {
-            await login(email, password);
+            if (rememberMe) {
+                localStorage.setItem(REMEMBER_EMAIL_KEY, email.trim());
+            } else {
+                localStorage.removeItem(REMEMBER_EMAIL_KEY);
+            }
+        } catch {
+            // Ignore storage errors in restricted browser contexts.
+        }
+
+        try {
+            await login(email.trim(), password);
             navigate(from, { replace: true });
         } catch (err) {
             console.error('Login error:', err);
             const serverMsg = err.response?.data?.message || err.response?.data?.title;
+            let errorMessage = 'Invalid email or password. Please try again.';
             if (serverMsg) {
-                setError(serverMsg);
+                errorMessage = serverMsg;
             } else if (err.code === 'ERR_NETWORK') {
-                setError('Unable to reach the server. Please check your connection or try again shortly.');
-            } else {
-                setError('Invalid email or password. Please try again.');
+                errorMessage = 'Unable to reach the server. Please check your connection or try again shortly.';
             }
+
+            setBanner((prev) => ({
+                message: errorMessage,
+                variant: 'error',
+                key: prev.key + 1
+            }));
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <div className="min-h-screen w-full flex items-center justify-center bg-slate-950 p-4 relative overflow-hidden">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(37,99,235,0.18),_transparent_55%)]" />
-            <div className="relative w-full max-w-md">
-                {/* Brand header */}
-                <div className="text-center mb-8">
-                    <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 shadow-lg shadow-blue-500/25 text-white mb-4">
-                        <Warehouse className="h-7 w-7" />
-                    </div>
-                    <h1 className="text-2xl font-bold tracking-tight text-white">Inventory &amp; Warehouse Management</h1>
-                    <p className="text-sm text-slate-400 mt-1.5">Sign in with your organizational account</p>
-                </div>
+        <main className="stockly-auth-page min-h-screen w-full relative overflow-hidden flex items-center justify-center px-5 py-10 sm:px-8">
+            {/* Subtle background grid & ambient blue glow */}
+            <div className="pointer-events-none absolute inset-0 stockly-auth-grid" aria-hidden="true" />
+            <div
+                className="pointer-events-none absolute -top-24 -left-24 h-[440px] w-[440px] rounded-full blur-[120px]"
+                style={{ backgroundColor: 'rgba(31, 92, 255, 0.16)' }}
+                aria-hidden="true"
+            />
+            <div
+                className="pointer-events-none absolute -bottom-32 right-0 h-[360px] w-[360px] rounded-full blur-[130px]"
+                style={{ backgroundColor: 'rgba(58, 114, 255, 0.10)' }}
+                aria-hidden="true"
+            />
 
-                {/* Card */}
-                <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-8 shadow-2xl backdrop-blur-xl">
-                    {error && (
-                        <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-300">
-                            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-400" />
-                            <div className="flex-1 font-medium leading-relaxed">{error}</div>
-                        </div>
-                    )}
+            <div className="relative z-10 w-full max-w-[1060px] grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+                {/* Left Column: Brand & concise value statement */}
+                <section className="stockly-left-enter lg:col-span-6 space-y-6">
+                    <Logo size="lg" />
 
-                    <form onSubmit={handleSubmit} className="space-y-5">
-                        <div>
-                            <label htmlFor="login-email" className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
-                                Email Address
-                            </label>
-                            <div className="relative">
-                                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                                <input
-                                    id="login-email"
-                                    type="email"
-                                    required
-                                    autoComplete="email"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    placeholder="name@company.com"
-                                    className="w-full rounded-xl border border-slate-700 bg-slate-800/80 pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                                />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label htmlFor="login-password" className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
-                                Password
-                            </label>
-                            <div className="relative">
-                                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                                <input
-                                    id="login-password"
-                                    type={showPassword ? 'text' : 'password'}
-                                    required
-                                    autoComplete="current-password"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    placeholder="Enter your password"
-                                    className="w-full rounded-xl border border-slate-700 bg-slate-800/80 pl-10 pr-10 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword((prev) => !prev)}
-                                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition"
-                                >
-                                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                </button>
-                            </div>
-                        </div>
-
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:bg-blue-500 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-slate-900 disabled:opacity-60"
+                    <div className="space-y-4">
+                        <h1
+                            className="text-[32px] sm:text-[40px] xl:text-[44px] font-semibold tracking-[-0.03em] leading-[1.12] max-w-[500px]"
+                            style={{ color: 'var(--stockly-text-primary)' }}
                         >
-                            {loading ? (
-                                <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                            ) : (
-                                <>
-                                    <span>Sign In</span>
-                                    <ArrowRight className="h-4 w-4" />
-                                </>
-                            )}
-                        </button>
-                    </form>
-                </div>
+                            Warehouse and inventory control, unified.
+                        </h1>
+                        <p
+                            className="text-[15px] sm:text-[16px] leading-relaxed max-w-[440px]"
+                            style={{ color: 'var(--stockly-text-muted)' }}
+                        >
+                            Real-time stock ledgers, vendor procurement, and demand forecasting in one calm command center.
+                        </p>
+                    </div>
 
-                <p className="text-center mt-6 text-xs text-slate-500">
-                    Authorized personnel only
-                </p>
+                    <ul className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-1">
+                        {FEATURES.map(({ icon: Icon, label }) => (
+                            <li
+                                key={label}
+                                className="inline-flex items-center gap-2 text-[14px] font-medium"
+                                style={{ color: '#CBD5E1' }}
+                            >
+                                <span
+                                    className="flex h-7 w-7 items-center justify-center rounded-lg border"
+                                    style={{
+                                        backgroundColor: 'rgba(31, 92, 255, 0.12)',
+                                        borderColor: 'rgba(31, 92, 255, 0.25)',
+                                        color: '#60A5FA'
+                                    }}
+                                >
+                                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                                </span>
+                                <span>{label}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+
+                {/* Right Column: Login Card */}
+                <section className="lg:col-span-6 w-full max-w-[440px] mx-auto lg:ml-auto lg:mr-0">
+                    <div className="stockly-auth-card p-7 sm:p-10">
+                        <div className="mb-7">
+                            <h2
+                                className="text-[28px] font-semibold tracking-[-0.025em] leading-tight"
+                                style={{ color: 'var(--stockly-text-primary)' }}
+                            >
+                                Sign in to Stockly
+                            </h2>
+                            <p
+                                className="text-[14px] mt-1.5"
+                                style={{ color: 'var(--stockly-text-muted)' }}
+                            >
+                                Enter your account credentials to continue.
+                            </p>
+                        </div>
+
+                        <Alert
+                            message={banner.message}
+                            variant={banner.variant}
+                            shakeKey={banner.key}
+                        />
+
+                        <form onSubmit={handleSubmit} noValidate className="space-y-5">
+                            <TextField
+                                id="login-email"
+                                inputRef={emailInputRef}
+                                label="Email address"
+                                icon={Mail}
+                                type="email"
+                                required
+                                autoComplete="username"
+                                value={email}
+                                onChange={handleEmailChange}
+                                onBlur={() => handleBlur('email')}
+                                placeholder="name@company.com"
+                                error={fieldErrors.email}
+                            />
+
+                            <PasswordField
+                                id="login-password"
+                                label="Password"
+                                required
+                                autoComplete="current-password"
+                                value={password}
+                                onChange={handlePasswordChange}
+                                onBlur={() => handleBlur('password')}
+                                placeholder="Enter your password"
+                                error={fieldErrors.password}
+                            />
+
+                            <div>
+                                <label
+                                    htmlFor="remember-me"
+                                    className="inline-flex min-h-[44px] items-center gap-2.5 text-[13px] font-medium cursor-pointer select-none"
+                                    style={{ color: 'var(--stockly-text-muted)' }}
+                                >
+                                    <input
+                                        id="remember-me"
+                                        type="checkbox"
+                                        checked={rememberMe}
+                                        onChange={(e) => setRememberMe(e.target.checked)}
+                                        className="h-4 w-4 rounded border-white/20 bg-[#1A2438] text-[#1F5CFF] focus:ring-2 focus:ring-[#1F5CFF]/50 focus:ring-offset-0 cursor-pointer accent-[#1F5CFF]"
+                                    />
+                                    <span>Remember me</span>
+                                </label>
+                            </div>
+
+                            <Button type="submit" loading={loading}>
+                                <span>Sign in</span>
+                                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                        </form>
+                    </div>
+
+                    <p
+                        className="text-center mt-5 text-xs"
+                        style={{ color: 'var(--stockly-icon-muted)' }}
+                    >
+                        Stockly &middot; Authorized access only
+                    </p>
+                </section>
             </div>
-        </div>
+        </main>
     );
 };
 

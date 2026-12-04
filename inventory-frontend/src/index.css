@@ -538,3 +538,247 @@ html.dark .backdrop-blur-sm {
 .dark .custom-scrollbar::-webkit-scrollbar-thumb {
   background: rgba(51, 65, 85, 0.7);
 }
+
+/* ==========================================================================
+   STOCKLY AUTH DESIGN TOKENS & CONTROL-ROOM LOGIN SURFACE
+   ========================================================================== */
+:root {
+  --stockly-bg-start: #0B1220;
+  --stockly-bg-mid: #070B14;
+  --stockly-bg-end: #0F1530;
+  --stockly-card-bg: rgba(16, 24, 39, 0.78);
+  --stockly-card-border: rgba(255, 255, 255, 0.08);
+  --stockly-input-bg: #1A2438;
+  --stockly-input-border: rgba(255, 255, 255, 0.08);
+  --stockly-accent: #1F5CFF;
+  --stockly-accent-hover: #3A72FF;
+  --stockly-accent-active: #1647D6;
+  --stockly-text-primary: #FFFFFF;
+  --stockly-text-secondary: #CBD5E1;
+  --stockly-text-muted: #8A97B0;
+  --stockly-icon-muted: #6B7A99;
+  --stockly-label: #E2E8F0;
+  --stockly-error-text: #FF6B7A;
+  --stockly-error-bg: rgba(255, 80, 100, 0.10);
+  --stockly-error-border: rgba(255, 80, 100, 0.35);
+  --stockly-focus-ring: rgba(31, 92, 255, 0.5);
+  --stockly-focus-glow: rgba(31, 92, 255, 0.24);
+}
+
+html:not(.dark) .stockly-auth-page {
+  --stockly-bg-start: #EEF4FF;
+  --stockly-bg-mid: #F8FAFC;
+  --stockly-bg-end: #E8EEFF;
+  --stockly-card-bg: rgba(255, 255, 255, 0.88);
+  --stockly-card-border: rgba(15, 23, 42, 0.08);
+  --stockly-input-bg: #F1F5F9;
+  --stockly-input-border: rgba(15, 23, 42, 0.12);
+  --stockly-text-primary: #0F172A;
+  --stockly-text-secondary: #334155;
+  --stockly-text-muted: #475569;
+  --stockly-icon-muted: #64748B;
+  --stockly-label: #1E293B;
+}
+
+.stockly-auth-page {
+  background: linear-gradient(
+    135deg,
+    var(--stockly-bg-start) 0%,
+    var(--stockly-bg-mid) 50%,
+    var(--stockly-bg-end) 100%
+  );
+  color: var(--stockly-text-primary);
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.stockly-auth-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 45% 45%, rgba(0, 0, 0, 0.9) 0%, transparent 72%);
+}
+
+html:not(.dark) .stockly-auth-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+}
+
+.stockly-auth-card {
+  position: relative;
+  background-color: var(--stockly-card-bg) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid transparent !important;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  animation: stockly-card-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) 100ms both;
+}
+
+.stockly-auth-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  padding: 1px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+html:not(.dark) .stockly-auth-card {
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.10);
+}
+
+.stockly-left-enter {
+  animation: stockly-card-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stockly-input-wrap:focus-within .stockly-input-icon {
+  color: var(--stockly-accent-hover) !important;
+}
+
+.stockly-input {
+  height: 48px;
+  border-radius: 12px;
+  background-color: var(--stockly-input-bg) !important;
+  border: 1px solid var(--stockly-input-border) !important;
+  color: var(--stockly-text-primary) !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28);
+  transition: border-color 175ms ease, box-shadow 175ms ease, background-color 175ms ease;
+}
+
+html:not(.dark) .stockly-input {
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.stockly-input::placeholder {
+  color: var(--stockly-icon-muted);
+}
+
+.stockly-input:focus {
+  outline: none;
+  border-color: var(--stockly-accent) !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.22), 0 0 0 2px var(--stockly-focus-ring), 0 0 18px var(--stockly-focus-glow);
+}
+
+.stockly-input[aria-invalid="true"] {
+  border-color: var(--stockly-error-border) !important;
+}
+
+.stockly-input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 2px rgba(255, 107, 122, 0.35), 0 0 14px rgba(255, 80, 100, 0.16);
+}
+
+.stockly-btn-primary {
+  position: relative;
+  overflow: hidden;
+  height: 48px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--stockly-accent-hover) 0%, var(--stockly-accent) 55%, var(--stockly-accent-active) 100%);
+  color: #FFFFFF;
+  box-shadow: 0 8px 24px rgba(31, 92, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 175ms ease, box-shadow 175ms ease, filter 175ms ease, opacity 175ms ease;
+}
+
+.stockly-btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+  transform: translateX(-160%) skewX(-20deg);
+  transition: transform 520ms ease;
+  pointer-events: none;
+}
+
+.stockly-btn-primary:hover:not(:disabled)::after {
+  transform: translateX(320%) skewX(-20deg);
+}
+
+.stockly-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 12px 30px rgba(31, 92, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.stockly-btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+  background: var(--stockly-accent-active);
+  box-shadow: 0 4px 14px rgba(22, 71, 214, 0.35);
+}
+
+.stockly-btn-primary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--stockly-card-bg), 0 0 0 4px var(--stockly-focus-ring);
+}
+
+.stockly-alert-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 190ms ease, opacity 190ms ease, margin-bottom 190ms ease;
+}
+
+.stockly-alert-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-bottom: 20px;
+}
+
+.stockly-alert-collapse > div {
+  overflow: hidden;
+}
+
+.stockly-alert-error {
+  color: var(--stockly-error-text);
+  background-color: var(--stockly-error-bg);
+  border: 1px solid var(--stockly-error-border);
+}
+
+.stockly-alert-info {
+  color: #B8CCFF;
+  background-color: rgba(31, 92, 255, 0.12);
+  border: 1px solid rgba(31, 92, 255, 0.35);
+}
+
+.stockly-alert-shake {
+  animation: stockly-error-shake 340ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes stockly-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes stockly-error-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stockly-auth-card,
+  .stockly-left-enter,
+  .stockly-alert-shake {
+    animation: none !important;
+  }
+
+  .stockly-input,
+  .stockly-btn-primary,
+  .stockly-btn-primary::after,
+  .stockly-alert-collapse {
+    transition: none !important;
+  }
+}
