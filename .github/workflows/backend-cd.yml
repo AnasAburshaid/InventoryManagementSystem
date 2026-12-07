@@ -1,0 +1,88 @@
+name: Backend CD (GHCR Publish)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'InventoryManagementSystem.API/**'
+      - 'InventoryManagementSystem.Business/**'
+      - 'InventoryManagementSystem.DataAccess/**'
+      - 'InventoryManagementSystem/**'
+      - 'InventoryManagementSystem.slnx'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - '.github/workflows/backend-cd.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: anasaburshaid/inventory-api
+
+jobs:
+  test-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8 Runtime & .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+
+      - name: Restore & Build Backend Solution (Release)
+        run: dotnet build InventoryManagementSystem.slnx -c Release
+
+      - name: Run Backend Integration Tests (In-Memory / CI-Safe)
+        env:
+          ConnectionStrings__DefaultConnection: "Server=localhost;Database=UnusedInMemory;Trusted_Connection=True;"
+          Jwt__SigningKey: "ci-test-only-signing-key-minimum-32-characters-long"
+          InitialAdmin__Email: "ci-admin@example.test"
+          InitialAdmin__Password: "CiTestPassword123!"
+          InitialAdmin__FullName: "CI Test Admin"
+        run: >
+          dotnet test InventoryManagementSystem/InventoryManagementSystem.IntegrationTests.csproj
+          -c Release --no-build --verbosity normal
+          --filter "FullyQualifiedName!~StockConcurrencyIntegrationTests&FullyQualifiedName!~StockTransferTransactionIntegrationTests&FullyQualifiedName!~AgentProposalSqlTests&FullyQualifiedName!~PersistsCleanlyAgainstRealSqlServerConstraints&FullyQualifiedName!~OnRealSqlServer&FullyQualifiedName!~EmptySqlServerDatabase"
+
+  publish-ghcr:
+    needs: test-backend
+    runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata (tags & labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha,prefix=sha-,priority=1000
+            type=raw,value=latest,priority=100
+
+      - name: Build and push Docker image to GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
