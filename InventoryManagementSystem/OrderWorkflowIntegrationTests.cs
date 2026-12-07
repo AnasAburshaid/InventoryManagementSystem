@@ -495,5 +495,150 @@ public class OrderWorkflowIntegrationTests : IClassFixture<CustomWebApplicationF
         }
     }
 
+    [Fact]
+    public async Task UpdateDraftPurchaseOrder_WithIneligibleProduct_ReturnsBadRequest()
+    {
+        var client = _factory.CreateClient();
+        var env = await SeedEnvironmentAsync();
+
+        Guid forbiddenProductId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+            var allowedCatId = await db.Products.Where(p => p.Id == env.ProductId).Select(p => p.CategoryId).FirstAsync();
+            var wh = await db.Warehouses.FirstAsync(w => w.Id == env.WarehouseId);
+            wh.CanAcceptAllCategories = false;
+            db.WarehouseCategoryRestrictions.Add(new WarehouseCategoryRestriction
+            {
+                Id = Guid.NewGuid(),
+                WarehouseId = env.WarehouseId,
+                CategoryId = allowedCatId
+            });
+
+            var forbiddenCatId = Guid.NewGuid();
+            db.Categories.Add(new Category { Id = forbiddenCatId, Name = "Forbidden Cat " + Guid.NewGuid().ToString("N")[..6], IsActive = true });
+            var uomId = await db.UnitOfMeasures.Select(u => u.Id).FirstAsync();
+
+            forbiddenProductId = Guid.NewGuid();
+            db.Products.Add(new Product
+            {
+                Id = forbiddenProductId,
+                Name = "Forbidden Product",
+                Sku = "FORB-" + Guid.NewGuid().ToString("N")[..6],
+                CategoryId = forbiddenCatId,
+                UnitOfMeasureId = uomId,
+                IsActive = true
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var createRes = await client.PostAsJsonAsync("/api/purchase-orders", new CreatePurchaseOrderRequest
+        {
+            SupplierId = env.SupplierId,
+            WarehouseId = env.WarehouseId,
+            Lines = new List<CreatePurchaseOrderLineRequest>
+            {
+                new() { ProductId = env.ProductId, QuantityOrdered = 5m, UnitCost = 10m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, createRes.StatusCode);
+        var po = await createRes.Content.ReadFromJsonAsync<PurchaseOrderResponse>();
+
+        var updateRes = await client.PutAsJsonAsync($"/api/purchase-orders/{po!.Id}", new UpdatePurchaseOrderRequest
+        {
+            Lines = new List<CreatePurchaseOrderLineRequest>
+            {
+                new() { ProductId = forbiddenProductId, QuantityOrdered = 5m, UnitCost = 10m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, updateRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task ReceivePurchaseOrder_WithDuplicateLineIdsExceedingOrdered_ReturnsBadRequest()
+    {
+        var client = _factory.CreateClient();
+        var env = await SeedEnvironmentAsync();
+
+        var createRes = await client.PostAsJsonAsync("/api/purchase-orders", new CreatePurchaseOrderRequest
+        {
+            SupplierId = env.SupplierId,
+            WarehouseId = env.WarehouseId,
+            Lines = new List<CreatePurchaseOrderLineRequest>
+            {
+                new() { ProductId = env.ProductId, QuantityOrdered = 10m, UnitCost = 15m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, createRes.StatusCode);
+        var po = await createRes.Content.ReadFromJsonAsync<PurchaseOrderResponse>();
+
+        var submitRes = await client.PostAsync($"/api/purchase-orders/{po!.Id}/submit", null);
+        Assert.Equal(HttpStatusCode.OK, submitRes.StatusCode);
+
+        var lineId = po.Lines.First().Id;
+        var receiveRes = await client.PostAsJsonAsync($"/api/purchase-orders/{po.Id}/receive", new ReceivePurchaseOrderRequest
+        {
+            Items = new List<ReceivePurchaseOrderLineItem>
+            {
+                new() { PurchaseOrderLineId = lineId, QuantityToReceive = 8m },
+                new() { PurchaseOrderLineId = lineId, QuantityToReceive = 8m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, receiveRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateSalesOrder_WithZeroSellingPrice_DoesNotFallbackToSupplierCost()
+    {
+        var client = _factory.CreateClient();
+        var env = await SeedEnvironmentAsync();
+
+        Guid zeroPriceProdId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+            var catId = await db.Products.Where(p => p.Id == env.ProductId).Select(p => p.CategoryId).FirstAsync();
+            var uomId = await db.UnitOfMeasures.Select(u => u.Id).FirstAsync();
+            zeroPriceProdId = Guid.NewGuid();
+
+            db.Products.Add(new Product
+            {
+                Id = zeroPriceProdId,
+                Name = "Zero Selling Price Product",
+                Sku = "ZSP-" + Guid.NewGuid().ToString("N")[..6],
+                CategoryId = catId,
+                UnitOfMeasureId = uomId,
+                SellingPrice = 0m,
+                IsActive = true
+            });
+
+            db.SupplierProducts.Add(new SupplierProduct
+            {
+                Id = Guid.NewGuid(),
+                SupplierId = env.SupplierId,
+                ProductId = zeroPriceProdId,
+                LastPurchasePrice = 42.50m,
+                IsPreferred = true,
+                IsActive = true
+            });
+
+            await db.SaveChangesAsync();
+        }
+
+        var soRes = await client.PostAsJsonAsync("/api/sales-orders", new CreateSalesOrderRequest
+        {
+            CustomerId = env.CustomerId,
+            WarehouseId = env.WarehouseId,
+            Lines = new List<CreateSalesOrderLineRequest>
+            {
+                new() { ProductId = zeroPriceProdId, QuantityOrdered = 2m, UnitPrice = 0m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, soRes.StatusCode);
+        var so = await soRes.Content.ReadFromJsonAsync<SalesOrderResponse>();
+        Assert.NotNull(so);
+        Assert.Equal(0m, so.Lines.First().UnitPrice);
+    }
+
     #endregion
 }

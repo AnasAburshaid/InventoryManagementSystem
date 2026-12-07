@@ -133,6 +133,8 @@ public class PurchaseOrdersController : ControllerBase
             case PurchaseOrderOperationStatus.InvalidLineQuantity:
             case PurchaseOrderOperationStatus.InvalidLineCost:
             case PurchaseOrderOperationStatus.ProductInactive:
+            case PurchaseOrderOperationStatus.ProductNotOfferedBySupplier:
+            case PurchaseOrderOperationStatus.CategoryNotAllowedInWarehouse:
                 return BadRequest(new { message = result.Message ?? "Validation failed." });
 
             default:

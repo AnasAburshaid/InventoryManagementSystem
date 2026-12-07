@@ -601,7 +601,9 @@ public class AnalyticsService : IAnalyticsService
 
             decimal reserved = pMovements.Where(m => m.MovementType == SupplierStockMovementType.OrderReserved).Sum(m => m.Quantity)
                              - pMovements.Where(m => m.MovementType == SupplierStockMovementType.OrderReleased ||
-                                                    m.MovementType == SupplierStockMovementType.OrderFulfilledToWarehouse).Sum(m => m.Quantity);
+                                                    (m.MovementType == SupplierStockMovementType.OrderFulfilledToWarehouse &&
+                                                     m.ReferenceType == "PurchaseOrder" &&
+                                                     (m.ReferenceId == null || !m.ReferenceId.Contains("DIRECT-RECEIPT")))).Sum(m => m.Quantity);
             reserved = Math.Max(0m, reserved);
 
             decimal atp = Math.Max(0m, onHand - reserved);

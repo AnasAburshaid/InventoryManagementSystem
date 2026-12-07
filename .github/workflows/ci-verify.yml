@@ -13,13 +13,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup .NET 8
+      - name: Setup .NET 8 Runtime & .NET 9 SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: |
+            8.0.x
+            9.0.x
 
-      - name: Restore & Build Backend
-        run: dotnet build InventoryManagementSystem.API/InventoryManagementSystem.API.csproj -c Release
+      - name: Restore & Build Backend Solution (Release)
+        run: dotnet build InventoryManagementSystem.slnx -c Release
+
+      - name: Run Backend Integration Tests (In-Memory / CI-Safe)
+        run: >
+          dotnet test InventoryManagementSystem/InventoryManagementSystem.IntegrationTests.csproj
+          -c Release --no-build --verbosity normal
+          --filter "FullyQualifiedName!~StockConcurrencyIntegrationTests&FullyQualifiedName!~StockTransferTransactionIntegrationTests&FullyQualifiedName!~AgentProposalSqlTests&FullyQualifiedName!~PersistsCleanlyAgainstRealSqlServerConstraints&FullyQualifiedName!~UnderSqlServerConstraints&FullyQualifiedName!~EmptySqlServerDatabase"
 
       - name: Build Docker Image (Verification Only)
         run: docker build -t inventory-api:ci-check .

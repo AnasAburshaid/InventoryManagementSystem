@@ -368,6 +368,20 @@ public class ReplenishmentService : IReplenishmentService
                     ErrorMessage = "Specified supplier was not found or is inactive."
                 };
             }
+
+            if (unitPrice == 0m)
+            {
+                var supplierProductPrice = await _context.SupplierProducts
+                    .AsNoTracking()
+                    .Where(sp => sp.SupplierId == supplierId && sp.ProductId == request.ProductId && sp.IsActive)
+                    .Select(sp => sp.LastPurchasePrice)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (supplierProductPrice is > 0m)
+                {
+                    unitPrice = supplierProductPrice.Value;
+                }
+            }
         }
         else
         {

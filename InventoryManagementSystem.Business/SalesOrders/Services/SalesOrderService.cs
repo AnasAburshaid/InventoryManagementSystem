@@ -876,13 +876,7 @@ public class SalesOrderService : ISalesOrderService
         if (recentSalePrice is > 0m)
             return recentSalePrice.Value;
 
-        var supplierPrice = await _context.SupplierProducts.AsNoTracking()
-            .Where(sp => sp.ProductId == productId && sp.IsActive && sp.LastPurchasePrice > 0m)
-            .OrderByDescending(sp => sp.IsPreferred)
-            .ThenBy(sp => sp.SupplierId)
-            .Select(sp => sp.LastPurchasePrice)
-            .FirstOrDefaultAsync();
-        return supplierPrice is > 0m ? supplierPrice.Value : 0m;
+        return 0m;
     }
 
     private async Task AcquireStockLockAsync(Guid warehouseId, Guid productId, int timeoutSeconds = 15)

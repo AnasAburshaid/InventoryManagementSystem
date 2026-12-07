@@ -254,63 +254,10 @@ public class PurchaseOrderService : IPurchaseOrderService
 
         foreach (var lineReq in request.Lines)
         {
-            if (!existingProducts.TryGetValue(lineReq.ProductId, out var product))
-            {
-                return new PurchaseOrderOperationResult<PurchaseOrderResponse>
-                {
-                    Status = PurchaseOrderOperationStatus.ProductNotFound,
-                    Message = $"Product with ID '{lineReq.ProductId}' was not found."
-                };
-            }
-
-            if (!product.IsActive)
-            {
-                return new PurchaseOrderOperationResult<PurchaseOrderResponse>
-                {
-                    Status = PurchaseOrderOperationStatus.ProductInactive,
-                    Message = $"Product '{product.Name}' is inactive and cannot be ordered."
-                };
-            }
-
-            // Capability validation
-            var (isEligible, reason) = await _capabilityService.ValidateProductEligibilityAsync(request.SupplierId, lineReq.ProductId);
-            if (!isEligible)
-            {
-                return new PurchaseOrderOperationResult<PurchaseOrderResponse>
-                {
-                    Status = PurchaseOrderOperationStatus.ProductNotOfferedBySupplier,
-                    Message = reason ?? $"Product '{product.Name}' violates supplier capability rules."
-                };
-            }
-
-            // Warehouse category restriction check
-            var (isWhEligible, whReason) = await _warehouseRestrictionService.ValidateCategoryEligibilityAsync(request.WarehouseId, product.CategoryId);
-            if (!isWhEligible)
-            {
-                return new PurchaseOrderOperationResult<PurchaseOrderResponse>
-                {
-                    Status = PurchaseOrderOperationStatus.CategoryNotAllowedInWarehouse,
-                    Message = whReason ?? $"Destination warehouse is not authorized to accept products in category '{product.CategoryId}'."
-                };
-            }
-
-            if (lineReq.QuantityOrdered <= 0)
-            {
-                return new PurchaseOrderOperationResult<PurchaseOrderResponse>
-                {
-                    Status = PurchaseOrderOperationStatus.InvalidLineQuantity,
-                    Message = $"Quantity ordered for product '{product.Name}' must be greater than 0."
-                };
-            }
-
-            if (lineReq.UnitCost < 0)
-            {
-                return new PurchaseOrderOperationResult<PurchaseOrderResponse>
-                {
-                    Status = PurchaseOrderOperationStatus.InvalidLineCost,
-                    Message = $"Unit cost for product '{product.Name}' cannot be negative."
-                };
-            }
+            existingProducts.TryGetValue(lineReq.ProductId, out var product);
+            var lineValidationError = await ValidateDraftLineAsync(request.SupplierId, request.WarehouseId, lineReq, product);
+            if (lineValidationError != null)
+                return lineValidationError;
         }
 
         string orderNumber;
@@ -467,41 +414,10 @@ public class PurchaseOrderService : IPurchaseOrderService
 
             foreach (var lineReq in request.Lines)
             {
-                if (!existingProducts.TryGetValue(lineReq.ProductId, out var product))
-                {
-                    return new PurchaseOrderOperationResult<PurchaseOrderResponse>
-                    {
-                        Status = PurchaseOrderOperationStatus.ProductNotFound,
-                        Message = $"Product with ID '{lineReq.ProductId}' was not found."
-                    };
-                }
-
-                if (!product.IsActive)
-                {
-                    return new PurchaseOrderOperationResult<PurchaseOrderResponse>
-                    {
-                        Status = PurchaseOrderOperationStatus.ProductInactive,
-                        Message = $"Product '{product.Name}' is inactive and cannot be ordered."
-                    };
-                }
-
-                if (lineReq.QuantityOrdered <= 0)
-                {
-                    return new PurchaseOrderOperationResult<PurchaseOrderResponse>
-                    {
-                        Status = PurchaseOrderOperationStatus.InvalidLineQuantity,
-                        Message = $"Quantity ordered for product '{product.Name}' must be greater than 0."
-                    };
-                }
-
-                if (lineReq.UnitCost < 0)
-                {
-                    return new PurchaseOrderOperationResult<PurchaseOrderResponse>
-                    {
-                        Status = PurchaseOrderOperationStatus.InvalidLineCost,
-                        Message = $"Unit cost for product '{product.Name}' cannot be negative."
-                    };
-                }
+                existingProducts.TryGetValue(lineReq.ProductId, out var product);
+                var lineValidationError = await ValidateDraftLineAsync(po.SupplierId, po.WarehouseId, lineReq, product);
+                if (lineValidationError != null)
+                    return lineValidationError;
             }
 
             _context.PurchaseOrderLines.RemoveRange(po.PurchaseOrderLines);
@@ -684,35 +600,14 @@ public class PurchaseOrderService : IPurchaseOrderService
             };
         }
 
-        var linesById = po.PurchaseOrderLines.ToDictionary(l => l.Id);
-
         foreach (var item in request.Items)
         {
-            if (!linesById.TryGetValue(item.PurchaseOrderLineId, out var line))
-            {
-                return new PurchaseOrderOperationResult<PurchaseOrderResponse>
-                {
-                    Status = PurchaseOrderOperationStatus.NotFound,
-                    Message = $"Purchase order line with ID '{item.PurchaseOrderLineId}' was not found in this order."
-                };
-            }
-
             if (item.QuantityToReceive <= 0)
             {
                 return new PurchaseOrderOperationResult<PurchaseOrderResponse>
                 {
                     Status = PurchaseOrderOperationStatus.InvalidLineQuantity,
-                    Message = $"Quantity to receive for line {line.LineNumber} must be greater than 0."
-                };
-            }
-
-            decimal remainingAllowed = line.QuantityOrdered - line.QuantityReceived;
-            if (item.QuantityToReceive > remainingAllowed)
-            {
-                return new PurchaseOrderOperationResult<PurchaseOrderResponse>
-                {
-                    Status = PurchaseOrderOperationStatus.OverReceiptNotAllowed,
-                    Message = $"Cannot receive {item.QuantityToReceive} units for line {line.LineNumber}. Only {remainingAllowed} units remain unreceived."
+                    Message = "Quantity to receive must be greater than 0."
                 };
             }
         }
@@ -722,6 +617,46 @@ public class PurchaseOrderService : IPurchaseOrderService
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
+            if (_context.Database.IsRelational())
+            {
+                await AcquirePurchaseOrderLockAsync(po.Id);
+                foreach (var trackedLine in po.PurchaseOrderLines)
+                {
+                    await _context.Entry(trackedLine).ReloadAsync();
+                }
+            }
+
+            var linesById = po.PurchaseOrderLines.ToDictionary(l => l.Id);
+
+            foreach (var item in request.Items)
+            {
+                if (!linesById.TryGetValue(item.PurchaseOrderLineId, out _))
+                {
+                    await transaction.RollbackAsync();
+                    return new PurchaseOrderOperationResult<PurchaseOrderResponse>
+                    {
+                        Status = PurchaseOrderOperationStatus.NotFound,
+                        Message = $"Purchase order line with ID '{item.PurchaseOrderLineId}' was not found in this order."
+                    };
+                }
+            }
+
+            foreach (var lineGroup in request.Items.GroupBy(i => i.PurchaseOrderLineId))
+            {
+                var line = linesById[lineGroup.Key];
+                decimal totalToReceive = lineGroup.Sum(i => i.QuantityToReceive);
+                decimal remainingAllowed = line.QuantityOrdered - line.QuantityReceived;
+                if (totalToReceive > remainingAllowed)
+                {
+                    await transaction.RollbackAsync();
+                    return new PurchaseOrderOperationResult<PurchaseOrderResponse>
+                    {
+                        Status = PurchaseOrderOperationStatus.OverReceiptNotAllowed,
+                        Message = $"Cannot receive {totalToReceive} units for line {line.LineNumber}. Only {remainingAllowed} units remain unreceived."
+                    };
+                }
+            }
+
             string docRef = string.IsNullOrWhiteSpace(request.ReceiptReferenceId)
                 ? Guid.NewGuid().ToString("N")[..8].ToUpper()
                 : request.ReceiptReferenceId.Trim();
@@ -734,6 +669,7 @@ public class PurchaseOrderService : IPurchaseOrderService
                     sm.ReferenceId.Contains($"#DOC#{docRef}"));
                 if (alreadyProcessed)
                 {
+                    await transaction.RollbackAsync();
                     return new PurchaseOrderOperationResult<PurchaseOrderResponse>
                     {
                         Status = PurchaseOrderOperationStatus.InvalidStatusTransition,
@@ -974,5 +910,96 @@ public class PurchaseOrderService : IPurchaseOrderService
                 })
                 .ToList()
         };
+    }
+
+    private async Task<PurchaseOrderOperationResult<PurchaseOrderResponse>?> ValidateDraftLineAsync(
+        Guid supplierId,
+        Guid warehouseId,
+        CreatePurchaseOrderLineRequest lineReq,
+        Product? product)
+    {
+        if (product == null)
+        {
+            return new PurchaseOrderOperationResult<PurchaseOrderResponse>
+            {
+                Status = PurchaseOrderOperationStatus.ProductNotFound,
+                Message = $"Product with ID '{lineReq.ProductId}' was not found."
+            };
+        }
+
+        if (!product.IsActive)
+        {
+            return new PurchaseOrderOperationResult<PurchaseOrderResponse>
+            {
+                Status = PurchaseOrderOperationStatus.ProductInactive,
+                Message = $"Product '{product.Name}' is inactive and cannot be ordered."
+            };
+        }
+
+        var (isEligible, reason) = await _capabilityService.ValidateProductEligibilityAsync(supplierId, lineReq.ProductId);
+        if (!isEligible)
+        {
+            return new PurchaseOrderOperationResult<PurchaseOrderResponse>
+            {
+                Status = PurchaseOrderOperationStatus.ProductNotOfferedBySupplier,
+                Message = reason ?? $"Product '{product.Name}' violates supplier capability rules."
+            };
+        }
+
+        var (isWhEligible, whReason) = await _warehouseRestrictionService.ValidateCategoryEligibilityAsync(warehouseId, product.CategoryId);
+        if (!isWhEligible)
+        {
+            return new PurchaseOrderOperationResult<PurchaseOrderResponse>
+            {
+                Status = PurchaseOrderOperationStatus.CategoryNotAllowedInWarehouse,
+                Message = whReason ?? $"Destination warehouse is not authorized to accept products in category '{product.CategoryId}'."
+            };
+        }
+
+        if (lineReq.QuantityOrdered <= 0)
+        {
+            return new PurchaseOrderOperationResult<PurchaseOrderResponse>
+            {
+                Status = PurchaseOrderOperationStatus.InvalidLineQuantity,
+                Message = $"Quantity ordered for product '{product.Name}' must be greater than 0."
+            };
+        }
+
+        if (lineReq.UnitCost < 0)
+        {
+            return new PurchaseOrderOperationResult<PurchaseOrderResponse>
+            {
+                Status = PurchaseOrderOperationStatus.InvalidLineCost,
+                Message = $"Unit cost for product '{product.Name}' cannot be negative."
+            };
+        }
+
+        return null;
+    }
+
+    private async Task AcquirePurchaseOrderLockAsync(Guid purchaseOrderId, int timeoutSeconds = 15)
+    {
+        if (!_context.Database.IsRelational())
+            return;
+
+        string resourceKey = $"PurchaseOrder_{purchaseOrderId:N}";
+        var resourceParam = new Microsoft.Data.SqlClient.SqlParameter("@Resource", resourceKey);
+        var timeoutParam = new Microsoft.Data.SqlClient.SqlParameter("@Timeout", timeoutSeconds * 1000);
+        var resultParam = new Microsoft.Data.SqlClient.SqlParameter
+        {
+            ParameterName = "@Result",
+            SqlDbType = System.Data.SqlDbType.Int,
+            Direction = System.Data.ParameterDirection.Output
+        };
+
+        await _context.Database.ExecuteSqlRawAsync(
+            "EXEC @Result = sp_getapplock @Resource = @Resource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @Timeout",
+            resourceParam, timeoutParam, resultParam);
+
+        int returnCode = (int)(resultParam.Value ?? -99);
+        if (returnCode < 0)
+        {
+            throw new InvalidOperationException($"Could not acquire purchase order lock (code {returnCode}).");
+        }
     }
 }

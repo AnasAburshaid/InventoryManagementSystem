@@ -176,8 +176,8 @@ public class DirectSaleOrderSyncTests : IClassFixture<CustomWebApplicationFactor
             && o.Notes != null && o.Notes.Contains("INV-101")
             && o.Lines.Single().LineNumber == 1 && o.Lines.Single().UnitPrice == 3.50m);
         Assert.Contains(orders, o =>
-            o.TotalOrderedQuantity == 10m && o.TotalAmount == 22.50m
-            && o.Lines.Single().LineNumber == 1 && o.Lines.Single().UnitPrice == 2.25m);
+            o.TotalOrderedQuantity == 10m && o.TotalAmount == 0m
+            && o.Lines.Single().LineNumber == 1 && o.Lines.Single().UnitPrice == 0m);
     }
 
     [Fact]
@@ -276,7 +276,7 @@ public class DirectSaleOrderSyncTests : IClassFixture<CustomWebApplicationFactor
         Assert.Equal(1, line.LineNumber);
         Assert.Equal(12m, line.QuantityOrdered);
         Assert.Equal(12m, line.QuantityFulfilled);
-        Assert.Equal(4.50m, line.UnitPrice);
+        Assert.Equal(0m, line.UnitPrice);
         Assert.Equal(38m, await service.GetCurrentStockAsync(warehouse.Id, product.Id));
     }
 }
