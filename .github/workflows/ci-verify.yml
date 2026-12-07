@@ -24,10 +24,16 @@ jobs:
         run: dotnet build InventoryManagementSystem.slnx -c Release
 
       - name: Run Backend Integration Tests (In-Memory / CI-Safe)
+        env:
+          ConnectionStrings__DefaultConnection: "Server=localhost;Database=UnusedInMemory;Trusted_Connection=True;"
+          Jwt__SigningKey: "ci-test-only-signing-key-minimum-32-characters-long"
+          InitialAdmin__Email: "ci-admin@example.test"
+          InitialAdmin__Password: "CiTestPassword123!"
+          InitialAdmin__FullName: "CI Test Admin"
         run: >
           dotnet test InventoryManagementSystem/InventoryManagementSystem.IntegrationTests.csproj
           -c Release --no-build --verbosity normal
-          --filter "FullyQualifiedName!~StockConcurrencyIntegrationTests&FullyQualifiedName!~StockTransferTransactionIntegrationTests&FullyQualifiedName!~AgentProposalSqlTests&FullyQualifiedName!~PersistsCleanlyAgainstRealSqlServerConstraints&FullyQualifiedName!~UnderSqlServerConstraints&FullyQualifiedName!~EmptySqlServerDatabase"
+          --filter "FullyQualifiedName!~StockConcurrencyIntegrationTests&FullyQualifiedName!~StockTransferTransactionIntegrationTests&FullyQualifiedName!~AgentProposalSqlTests&FullyQualifiedName!~PersistsCleanlyAgainstRealSqlServerConstraints&FullyQualifiedName!~OnRealSqlServer&FullyQualifiedName!~EmptySqlServerDatabase"
 
       - name: Build Docker Image (Verification Only)
         run: docker build -t inventory-api:ci-check .
