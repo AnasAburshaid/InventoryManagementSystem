@@ -1,3 +1,4 @@
+# Triggers backend tests and publishes versioned image to GHCR
 name: Backend CD (GHCR Publish)
 
 on:
