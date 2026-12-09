@@ -143,7 +143,7 @@ public class DeploymentPreparationTests : IClassFixture<CustomWebApplicationFact
     }
 
     [Fact]
-    public async Task PrePhase3SeededSqlServerDatabase_UpgradesToGoodsReceiptMigrationWithoutDataLoss()
+    public async Task PrePhase3SeededSqlServerDatabase_UpgradesToGoodsReceiptMigrationWithoutDataLoss_OnRealSqlServer()
     {
         const string dbName = "InventoryManagementSystem_MigrationUpgradeTestDb";
         const string masterConn = "Server=.;Database=master;Trusted_Connection=True;TrustServerCertificate=True;";
