@@ -173,7 +173,7 @@ namespace InventoryManagementSystem.DataAccess.Persistence.Migrations
                 SET sm.UnitCost = c.UnitCost
                 FROM [StockMovement] sm
                 INNER JOIN UnambiguousPoCosts c
-                    ON sm.ReferenceId = c.PurchaseOrderId
+                    ON sm.ReferenceId = CAST(c.PurchaseOrderId AS nvarchar(100))
                     AND sm.ProductId = c.ProductId
                 WHERE sm.UnitCost IS NULL
                   AND sm.ReferenceType = 'PurchaseOrder'
