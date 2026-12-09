@@ -543,20 +543,20 @@ html.dark .backdrop-blur-sm {
    STOCKLY AUTH DESIGN TOKENS & CONTROL-ROOM LOGIN SURFACE
    ========================================================================== */
 :root {
-  --stockly-bg-start: #0B1220;
-  --stockly-bg-mid: #070B14;
-  --stockly-bg-end: #0F1530;
-  --stockly-card-bg: rgba(16, 24, 39, 0.78);
-  --stockly-card-border: rgba(255, 255, 255, 0.08);
-  --stockly-input-bg: #1A2438;
-  --stockly-input-border: rgba(255, 255, 255, 0.08);
+  --stockly-bg-start: #09101D;
+  --stockly-bg-mid: #060A13;
+  --stockly-bg-end: #0D162B;
+  --stockly-card-bg: rgba(15, 23, 42, 0.88);
+  --stockly-card-border: rgba(148, 163, 184, 0.16);
+  --stockly-input-bg: #141E33;
+  --stockly-input-border: rgba(148, 163, 184, 0.18);
   --stockly-accent: #1F5CFF;
   --stockly-accent-hover: #3A72FF;
   --stockly-accent-active: #1647D6;
-  --stockly-text-primary: #FFFFFF;
+  --stockly-text-primary: #F8FAFC;
   --stockly-text-secondary: #CBD5E1;
-  --stockly-text-muted: #8A97B0;
-  --stockly-icon-muted: #6B7A99;
+  --stockly-text-muted: #94A3B8;
+  --stockly-icon-muted: #64748B;
   --stockly-label: #E2E8F0;
   --stockly-error-text: #FF6B7A;
   --stockly-error-bg: rgba(255, 80, 100, 0.10);
@@ -566,25 +566,25 @@ html.dark .backdrop-blur-sm {
 }
 
 html:not(.dark) .stockly-auth-page {
-  --stockly-bg-start: #EEF4FF;
+  --stockly-bg-start: #F2F5FA;
   --stockly-bg-mid: #F8FAFC;
-  --stockly-bg-end: #E8EEFF;
-  --stockly-card-bg: rgba(255, 255, 255, 0.88);
-  --stockly-card-border: rgba(15, 23, 42, 0.08);
-  --stockly-input-bg: #F1F5F9;
-  --stockly-input-border: rgba(15, 23, 42, 0.12);
+  --stockly-bg-end: #EBF0F9;
+  --stockly-card-bg: #FFFFFF;
+  --stockly-card-border: #DCE3EE;
+  --stockly-input-bg: #F8FAFC;
+  --stockly-input-border: #CBD5E1;
   --stockly-text-primary: #0F172A;
   --stockly-text-secondary: #334155;
-  --stockly-text-muted: #475569;
+  --stockly-text-muted: #64748B;
   --stockly-icon-muted: #64748B;
   --stockly-label: #1E293B;
 }
 
 .stockly-auth-page {
   background: linear-gradient(
-    135deg,
+    145deg,
     var(--stockly-bg-start) 0%,
-    var(--stockly-bg-mid) 50%,
+    var(--stockly-bg-mid) 52%,
     var(--stockly-bg-end) 100%
   );
   color: var(--stockly-text-primary);
@@ -601,8 +601,8 @@ html:not(.dark) .stockly-auth-page {
 
 html:not(.dark) .stockly-auth-grid {
   background-image:
-    linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+    linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
 }
 
 .stockly-auth-card {
@@ -610,9 +610,9 @@ html:not(.dark) .stockly-auth-grid {
   background-color: var(--stockly-card-bg) !important;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid transparent !important;
+  border: 1px solid var(--stockly-card-border) !important;
   border-radius: 20px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.45);
   animation: stockly-card-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) 100ms both;
 }
 
@@ -622,7 +622,7 @@ html:not(.dark) .stockly-auth-grid {
   inset: 0;
   border-radius: 20px;
   padding: 1px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 100%);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -630,7 +630,11 @@ html:not(.dark) .stockly-auth-grid {
 }
 
 html:not(.dark) .stockly-auth-card {
-  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.10);
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.10), 0 4px 12px rgba(15, 23, 42, 0.04);
+}
+
+html:not(.dark) .stockly-auth-card::before {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.06) 0%, rgba(15, 23, 42, 0.02) 100%);
 }
 
 .stockly-left-enter {

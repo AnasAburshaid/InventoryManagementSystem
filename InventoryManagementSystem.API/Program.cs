@@ -19,7 +19,6 @@ using InventoryManagementSystem.Business.StockMovements.Services;
 using InventoryManagementSystem.Business.SupplierProducts.Services;
 using InventoryManagementSystem.Business.Suppliers.Capabilities.Services;
 using InventoryManagementSystem.Business.Suppliers.Services;
-using InventoryManagementSystem.Business.Suppliers.Stock.Services;
 using InventoryManagementSystem.Business.UnitOfMeasures.Services;
 using InventoryManagementSystem.Business.WarehouseAssignments.Services;
 using InventoryManagementSystem.Business.Warehouses.Restrictions.Services;
@@ -169,7 +168,6 @@ builder.Services.AddScoped<IWarehouseRestrictionService, WarehouseRestrictionSer
 builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<ISupplierService, SupplierService>();
 builder.Services.AddScoped<ISupplierCapabilityService, SupplierCapabilityService>();
-builder.Services.AddScoped<ISupplierStockService, SupplierStockService>();
 builder.Services.AddScoped<ISupplierProductService, SupplierProductService>();
 builder.Services.AddScoped<PurchaseOrderNumberGenerator>();
 builder.Services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();

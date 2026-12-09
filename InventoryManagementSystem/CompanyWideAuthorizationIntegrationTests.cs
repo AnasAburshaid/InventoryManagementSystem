@@ -20,16 +20,6 @@ public class CompanyWideAuthorizationIntegrationTests(CustomWebApplicationFactor
     [InlineData("PUT", "capabilities/categories", HttpStatusCode.BadRequest)]
     [InlineData("PUT", "capabilities/brands", HttpStatusCode.BadRequest)]
     [InlineData("PUT", "capabilities/flags", HttpStatusCode.BadRequest)]
-    [InlineData("POST", "stock/replenish", HttpStatusCode.BadRequest)]
-    [InlineData("POST", "stock/replenishments", HttpStatusCode.BadRequest)]
-    [InlineData("POST", "stock/adjust", HttpStatusCode.BadRequest)]
-    [InlineData("POST", "stock/adjustments", HttpStatusCode.BadRequest)]
-    [InlineData("GET", "stock", HttpStatusCode.OK)]
-    [InlineData("GET", "stock/{productId}", HttpStatusCode.NotFound)]
-    [InlineData("GET", "stock/products/{productId}", HttpStatusCode.NotFound)]
-    [InlineData("GET", "stock/history", HttpStatusCode.OK)]
-    [InlineData("GET", "stock/movements", HttpStatusCode.OK)]
-    [InlineData("GET", "stock/products/{productId}/movements", HttpStatusCode.OK)]
     [InlineData("GET", "analytics", HttpStatusCode.NotFound)]
     public async Task SupplierOperations_RequireCompanyAdmin(
         string method, string route, HttpStatusCode expectedAdminResult)

@@ -20,6 +20,8 @@ public class ProductResponse
 
     public decimal SellingPrice { get; set; }
 
+    public decimal? DefaultSellingPrice { get; set; }
+
     public Guid CategoryId { get; set; }
 
     public string CategoryName { get; set; } = null!;

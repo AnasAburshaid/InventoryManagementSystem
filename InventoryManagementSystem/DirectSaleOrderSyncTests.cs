@@ -253,8 +253,7 @@ public class DirectSaleOrderSyncTests : IClassFixture<CustomWebApplicationFactor
         var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = admin } };
         var restrictions = new WarehouseRestrictionService(db);
         var capabilities = new SupplierCapabilityService(db);
-        var stock = new SupplierStockService(db, capabilities);
-        var service = new StockMovementService(db, accessor, restrictions, capabilities, stock,
+        var service = new StockMovementService(db, accessor, restrictions, capabilities,
             new AuditLogService(db, accessor), new SalesOrderNumberGenerator());
 
         var result = await service.RecordMovementAsync(new RecordMovementRequest

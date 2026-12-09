@@ -17,5 +17,6 @@ public enum StockMovementOperationStatus
     ProductNotOfferedBySupplier,
     InsufficientSupplierStock,
     ForbiddenWarehouse,
-    TransferRequiresPairedOperation
+    TransferRequiresPairedOperation,
+    OrderWorkflowReferenceNotAllowed
 }

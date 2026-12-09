@@ -84,9 +84,8 @@ public class AssistantStreamReliabilityTests
         var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = admin } };
         var restrictions = new WarehouseRestrictionService(db);
         var capabilities = new SupplierCapabilityService(db);
-        var stock = new SupplierStockService(db, capabilities);
-        var orders = new PurchaseOrderService(db, accessor, new PurchaseOrderNumberGenerator(), capabilities, stock, restrictions, new AuditLogService(db, accessor));
-        var planner = new PurchaseOrderProposalPlanner(db, new WarehouseAccess(db), restrictions, capabilities, stock);
+        var orders = new PurchaseOrderService(db, accessor, new PurchaseOrderNumberGenerator(), capabilities, restrictions, new AuditLogService(db, accessor));
+        var planner = new PurchaseOrderProposalPlanner(db, new WarehouseAccess(db), restrictions, capabilities);
         var proposalService = new PurchaseOrderProposalService(db, planner, orders, new EphemeralDataProtectionProvider(), TimeProvider.System);
         var tool = new PreparePurchaseOrderProposalTool(proposalService);
 

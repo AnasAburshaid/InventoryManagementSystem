@@ -83,20 +83,6 @@ public class OrderWorkflowIntegrationTests : IClassFixture<CustomWebApplicationF
             IsActive = true
         });
 
-        // Seed 500 units in Supplier Stock so PO can be submitted and reserved
-        db.SupplierStockMovements.Add(new SupplierStockMovement
-        {
-            Id = Guid.NewGuid(),
-            SupplierId = supId,
-            ProductId = prodId,
-            Quantity = 500m,
-            MovementType = SupplierStockMovementType.ExternalReplenishment,
-            ReferenceType = "InitialStock",
-            ReferenceId = "INIT-" + Guid.NewGuid().ToString("N")[..6],
-            CreatedByUserId = "test-admin-id",
-            CreatedAt = DateTime.UtcNow
-        });
-
         var custId = Guid.NewGuid();
         db.Customers.Add(new Customer
         {
@@ -328,7 +314,7 @@ public class OrderWorkflowIntegrationTests : IClassFixture<CustomWebApplicationF
             Assert.Single(movements);
             Assert.Equal(30m, movements[0].Quantity);
             Assert.Equal(StockMovementType.Purchase, movements[0].Type);
-            Assert.Equal("PurchaseOrder", movements[0].ReferenceType);
+            Assert.Equal("GoodsReceipt", movements[0].ReferenceType);
         }
 
         // 7. DUPLICATE RECEIPT ID PREVENTION (Submitting same docRef1 again) -> MUST FAIL
@@ -638,6 +624,89 @@ public class OrderWorkflowIntegrationTests : IClassFixture<CustomWebApplicationF
         var so = await soRes.Content.ReadFromJsonAsync<SalesOrderResponse>();
         Assert.NotNull(so);
         Assert.Equal(0m, so.Lines.First().UnitPrice);
+    }
+
+    [Fact]
+    public async Task GoodsReceiptAndCosting_PersistsReceiptsSnapshotsAndUnitCost()
+    {
+        var client = _factory.CreateClient();
+        var env = await SeedEnvironmentAsync();
+
+        string originalName;
+        string originalSku;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+            var prod = await db.Products.FirstAsync(p => p.Id == env.ProductId);
+            originalName = prod.Name;
+            originalSku = prod.Sku;
+        }
+
+        var createRes = await client.PostAsJsonAsync("/api/purchase-orders", new CreatePurchaseOrderRequest
+        {
+            SupplierId = env.SupplierId,
+            WarehouseId = env.WarehouseId,
+            Lines = new List<CreatePurchaseOrderLineRequest>
+            {
+                new() { ProductId = env.ProductId, QuantityOrdered = 10m, UnitCost = 18.50m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, createRes.StatusCode);
+        var po = await createRes.Content.ReadFromJsonAsync<PurchaseOrderResponse>();
+        Assert.NotNull(po);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/purchase-orders/{po.Id}/submit", null)).StatusCode);
+
+        var lineId = po.Lines.First().Id;
+        var receiveRes = await client.PostAsJsonAsync($"/api/purchase-orders/{po.Id}/receive", new ReceivePurchaseOrderRequest
+        {
+            ReceiptReferenceId = "INV-2026-88",
+            Items = new List<ReceivePurchaseOrderLineItem>
+            {
+                new() { PurchaseOrderLineId = lineId, QuantityToReceive = 4m, Notes = "Box 1 inspected" }
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, receiveRes.StatusCode);
+
+        // Duplicate receipt reference rejected
+        var dupRes = await client.PostAsJsonAsync($"/api/purchase-orders/{po.Id}/receive", new ReceivePurchaseOrderRequest
+        {
+            ReceiptReferenceId = "INV-2026-88",
+            Items = new List<ReceivePurchaseOrderLineItem>
+            {
+                new() { PurchaseOrderLineId = lineId, QuantityToReceive = 2m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, dupRes.StatusCode);
+
+        // Rename catalog product and verify PO & receipt preserve transaction-time snapshot
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+            var prod = await db.Products.FirstAsync(p => p.Id == env.ProductId);
+            prod.Name = "Renamed Product";
+            prod.Sku = "RENAMED-999";
+            await db.SaveChangesAsync();
+
+            var movement = await db.StockMovements.SingleAsync(sm => sm.WarehouseId == env.WarehouseId && sm.Type == StockMovementType.Purchase);
+            Assert.Equal("GoodsReceipt", movement.ReferenceType);
+            Assert.Equal(18.50m, movement.UnitCost);
+        }
+
+        var poAfterRename = await client.GetFromJsonAsync<PurchaseOrderResponse>($"/api/purchase-orders/{po.Id}");
+        Assert.NotNull(poAfterRename);
+        Assert.Equal(originalName, poAfterRename.Lines.Single().ProductName);
+        Assert.Equal(originalSku, poAfterRename.Lines.Single().ProductSku);
+
+        var receipts = await client.GetFromJsonAsync<List<GoodsReceiptResponse>>($"/api/purchase-orders/{po.Id}/receipts");
+        Assert.NotNull(receipts);
+        var receipt = Assert.Single(receipts);
+        Assert.Equal("INV-2026-88", receipt.ReceiptReferenceNumber);
+        var receiptLine = Assert.Single(receipt.Lines);
+        Assert.Equal(4m, receiptLine.QuantityReceived);
+        Assert.Equal(18.50m, receiptLine.UnitCost);
+        Assert.Equal("Box 1 inspected", receiptLine.Notes);
+        Assert.Equal(originalName, receiptLine.ProductName);
     }
 
     #endregion

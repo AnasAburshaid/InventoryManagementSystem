@@ -256,6 +256,16 @@ public class SalesOrderService : ISalesOrderService
                     Message = $"Unit price for product '{product.Name}' cannot be negative."
                 };
             }
+
+            decimal? defaultSellingPrice = product.DefaultSellingPrice ?? (product.SellingPrice > 0m ? product.SellingPrice : null);
+            if (!lineReq.UnitPrice.HasValue && !(defaultSellingPrice > 0m))
+            {
+                return new SalesOrderOperationResult<SalesOrderResponse>
+                {
+                    Status = SalesOrderOperationStatus.InvalidLinePrice,
+                    Message = $"Unit price is required for product '{product.Name}' because it does not have a default selling price."
+                };
+            }
         }
 
         string orderNumber;
@@ -284,9 +294,7 @@ public class SalesOrderService : ISalesOrderService
         foreach (var lineReq in request.Lines)
         {
             var product = existingProducts[lineReq.ProductId];
-            decimal price = lineReq.UnitPrice.HasValue
-                ? lineReq.UnitPrice.Value
-                : await ResolveDefaultUnitPriceAsync(lineReq.ProductId, product.SellingPrice);
+            decimal price = lineReq.UnitPrice ?? (product.DefaultSellingPrice ?? product.SellingPrice);
 
             salesOrder.SalesOrderLines.Add(new SalesOrderLine
             {
@@ -645,9 +653,32 @@ public class SalesOrderService : ISalesOrderService
 
             if (isRelational)
             {
+                await AcquireAppLockAsync($"SO_{so.Id:N}");
                 foreach (var group in requestedByProduct)
                 {
                     await AcquireStockLockAsync(so.WarehouseId, group.Key);
+                }
+            }
+
+            string? docRef = string.IsNullOrWhiteSpace(request.FulfillmentReferenceId)
+                ? null
+                : request.FulfillmentReferenceId.Trim();
+
+            if (!string.IsNullOrWhiteSpace(docRef))
+            {
+                bool alreadyProcessed = await _context.StockMovements.AnyAsync(sm =>
+                    sm.ReferenceType == "SalesOrder" &&
+                    sm.ReferenceId != null &&
+                    sm.ReferenceId.StartsWith(so.SalesOrderNumber + "#L") &&
+                    sm.FulfillmentReferenceNumber == docRef);
+                if (alreadyProcessed)
+                {
+                    if (transaction != null) await transaction.RollbackAsync();
+                    return new SalesOrderOperationResult<SalesOrderResponse>
+                    {
+                        Status = SalesOrderOperationStatus.InvalidStatusTransition,
+                        Message = $"Fulfillment with reference '{request.FulfillmentReferenceId}' has already been processed for this sales order."
+                    };
                 }
             }
 
@@ -685,6 +716,7 @@ public class SalesOrderService : ISalesOrderService
                     Type = StockMovementType.Sale,
                     ReferenceType = "SalesOrder",
                     ReferenceId = $"{so.SalesOrderNumber}#L{line.LineNumber}",
+                    FulfillmentReferenceNumber = docRef,
                     CreatedByUserId = userId,
                     CreatedAt = DateTime.UtcNow
                 };
@@ -863,25 +895,13 @@ public class SalesOrderService : ISalesOrderService
         return SalesOrderStatuses.PartiallyFulfilled;
     }
 
-    private async Task<decimal> ResolveDefaultUnitPriceAsync(Guid productId, decimal productSellingPrice)
+
+
+    private Task AcquireStockLockAsync(Guid warehouseId, Guid productId, int timeoutSeconds = 15) =>
+        AcquireAppLockAsync($"StockLock_{warehouseId:N}_{productId:N}", timeoutSeconds);
+
+    private async Task AcquireAppLockAsync(string resourceKey, int timeoutSeconds = 15)
     {
-        if (productSellingPrice > 0m)
-            return productSellingPrice;
-
-        var recentSalePrice = await _context.SalesOrderLines.AsNoTracking()
-            .Where(l => l.ProductId == productId && l.UnitPrice > 0m)
-            .OrderByDescending(l => l.CreatedAt)
-            .Select(l => (decimal?)l.UnitPrice)
-            .FirstOrDefaultAsync();
-        if (recentSalePrice is > 0m)
-            return recentSalePrice.Value;
-
-        return 0m;
-    }
-
-    private async Task AcquireStockLockAsync(Guid warehouseId, Guid productId, int timeoutSeconds = 15)
-    {
-        string resourceKey = $"StockLock_{warehouseId:N}_{productId:N}";
         var resourceParam = new Microsoft.Data.SqlClient.SqlParameter("@Resource", resourceKey);
         var timeoutParam = new Microsoft.Data.SqlClient.SqlParameter("@Timeout", timeoutSeconds * 1000);
         var resultParam = new Microsoft.Data.SqlClient.SqlParameter

@@ -32,8 +32,16 @@ export const purchaseOrderService = {
         return response.data;
     },
 
-    async receive(id, items) {
-        const response = await api.post(`/purchase-orders/${id}/receive`, { items });
+    async receive(id, items, receiptReferenceId = null) {
+        const response = await api.post(`/purchase-orders/${id}/receive`, {
+            items,
+            ...(receiptReferenceId ? { receiptReferenceId } : {})
+        });
+        return response.data;
+    },
+
+    async getReceipts(id) {
+        const response = await api.get(`/purchase-orders/${id}/receipts`);
         return response.data;
     },
 

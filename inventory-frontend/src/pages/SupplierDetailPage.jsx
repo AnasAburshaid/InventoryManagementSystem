@@ -73,29 +73,9 @@ export const SupplierDetailPage = () => {
     const [addProdSubmitting, setAddProdSubmitting] = useState(false);
     const [addProdError, setAddProdError] = useState('');
 
-    // --- TAB: STOCK LEDGER ---
-    const [stockSummary, setStockSummary] = useState([]);
-    const [stockLoading, setStockLoading] = useState(false);
-    const [stockError, setStockError] = useState('');
-    // Replenishment modal
-    const [isReplenishModalOpen, setIsReplenishModalOpen] = useState(false);
-    const [repProdId, setRepProdId] = useState('');
-    const [repQty, setRepQty] = useState('');
-    const [repCost, setRepCost] = useState('');
-    const [repBatch, setRepBatch] = useState('');
-    const [repNotes, setRepNotes] = useState('');
-    const [repSubmitting, setRepSubmitting] = useState(false);
-    const [repError, setRepError] = useState('');
-    const [repSuccess, setRepSuccess] = useState('');
-
     // --- ELIGIBLE PRODUCTS FOR THIS SUPPLIER ---
     const [eligibleProducts, setEligibleProducts] = useState([]);
     const [eligibleLoading, setEligibleLoading] = useState(false);
-
-    // Stock movement audit modal
-    const [selectedStockProduct, setSelectedStockProduct] = useState(null);
-    const [stockLedgerMovements, setStockLedgerMovements] = useState([]);
-    const [ledgerLoading, setLedgerLoading] = useState(false);
 
     // --- TAB: ANALYTICS ---
     const [analytics, setAnalytics] = useState(null);
@@ -197,29 +177,6 @@ export const SupplierDetailPage = () => {
             fetchCatalog();
         }
     }, [activeTab, fetchCatalog]);
-
-    // Load Stock Summary
-    const fetchStock = useCallback(async () => {
-        if (!id) return;
-        setStockLoading(true);
-        setStockError('');
-        try {
-            const data = await supplierService.getStockSummary(id);
-            setStockSummary(data || []);
-        } catch (err) {
-            console.error('Error fetching supplier stock:', err);
-            const msg = err.response?.data?.message || err.message || 'Failed to load supplier stock ledger.';
-            setStockError(msg);
-        } finally {
-            setStockLoading(false);
-        }
-    }, [id]);
-
-    useEffect(() => {
-        if (permissions.isAdmin && activeTab === 'stock') {
-            fetchStock();
-        }
-    }, [activeTab, fetchStock, permissions.isAdmin]);
 
     // Load Analytics
     const fetchAnalytics = useCallback(async () => {
@@ -350,77 +307,6 @@ export const SupplierDetailPage = () => {
         }
     };
 
-    // Record Replenishment
-    const handleRecordReplenishment = async (e) => {
-        e.preventDefault();
-        if (repSubmitting || repSuccess) return;
-        setRepSubmitting(true);
-        setRepError('');
-        setRepSuccess('');
-
-        if (!repProdId) {
-            setRepError('Please select an authorized product.');
-            setRepSubmitting(false);
-            return;
-        }
-
-        const parsedQty = parseInt(repQty, 10);
-        if (isNaN(parsedQty) || parsedQty <= 0) {
-            setRepError('Please enter a valid whole unit quantity (at least 1).');
-            setRepSubmitting(false);
-            return;
-        }
-
-        const parsedCost = repCost !== '' ? parseFloat(repCost) : null;
-        if (parsedCost !== null && (isNaN(parsedCost) || parsedCost < 0)) {
-            setRepError('Unit cost cannot be negative.');
-            setRepSubmitting(false);
-            return;
-        }
-
-        try {
-            await supplierService.recordReplenishment(id, {
-                productId: repProdId,
-                quantity: parsedQty,
-                unitCost: parsedCost,
-                referenceId: repBatch.trim() || null,
-                notes: repNotes.trim() || null
-            });
-
-            await Promise.all([fetchStock(), fetchCatalog()]);
-            setRepSuccess('Replenishment successfully recorded in supplier ledger!');
-            setTimeout(() => {
-                setIsReplenishModalOpen(false);
-                setRepSuccess('');
-                setRepProdId('');
-                setRepQty('');
-                setRepCost('');
-                setRepBatch('');
-                setRepNotes('');
-            }, 900);
-        } catch (err) {
-            console.error('Record replenishment error:', err);
-            const msg = err.response?.data?.message || err.message || 'Failed to record replenishment.';
-            setRepError(msg);
-        } finally {
-            setRepSubmitting(false);
-        }
-    };
-
-    // View Product Stock Ledger
-    const handleViewStockLedger = async (item) => {
-        setSelectedStockProduct(item);
-        setLedgerLoading(true);
-        try {
-            const data = await supplierService.getStockLedger(id, item.productId);
-            setStockLedgerMovements(data || []);
-        } catch (err) {
-            console.error('Error fetching stock movements:', err);
-        } finally {
-            setLedgerLoading(false);
-        }
-    };
-
     const filteredCatalog = catalog.filter(c =>
         c.productName.toLowerCase().includes(catalogSearch.toLowerCase()) ||
         c.productSku.toLowerCase().includes(catalogSearch.toLowerCase()) ||
@@ -536,18 +422,6 @@ export const SupplierDetailPage = () => {
                     <Tag className="h-4 w-4" />
                     <span>Product Catalog</span>
                 </button>
-
-                {permissions.isAdmin && (<button
-                    onClick={() => setActiveTab('stock')}
-                    className={`flex items-center gap-2 border-b-2 px-5 py-3 text-xs font-semibold transition ${
-                        activeTab === 'stock'
-                            ? 'border-blue-600 text-blue-600'
-                            : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                    <Package className="h-4 w-4" />
-                    <span>Supplier Stock & Ledger</span>
-                </button>)}
 
                 {permissions.isAdmin && (<button
                     onClick={() => setActiveTab('analytics')}
@@ -1046,165 +920,6 @@ export const SupplierDetailPage = () => {
                 </div>
             )}
 
-            {/* TAB 3: SUPPLIER STOCK & LEDGER */}
-            {permissions.isAdmin && activeTab === 'stock' && (
-                <div className="space-y-4">
-                    {stockError && (
-                        <div className="flex items-center gap-2.5 p-3.5 rounded-xl border border-rose-500/30 bg-rose-50 text-xs text-rose-700">
-                            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-                            <span>{stockError}</span>
-                        </div>
-                    )}
-
-                    <div className="flex items-center justify-between gap-4 flex-wrap bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                        <div>
-                            <h3 className="text-sm font-bold text-slate-900">Supplier Stock Tracking & Available-to-Promise</h3>
-                            <p className="text-xs text-slate-500 mt-0.5">
-                                Event-sourced stock ledger tracking replenishments, order reservations, and warehouse dispatches.
-                            </p>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                            <button
-                                onClick={fetchStock}
-                                disabled={stockLoading}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
-                            >
-                                <RefreshCw className={`h-3.5 w-3.5 ${stockLoading ? 'animate-spin text-blue-600' : ''}`} />
-                                <span>Refresh</span>
-                            </button>
-
-                            <button
-                                onClick={() => { setRepError(''); setRepSuccess(''); setIsReplenishModalOpen(true); }}
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500"
-                            >
-                                <Plus className="h-3.5 w-3.5" />
-                                <span>Record Replenishment</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                        <div className="divide-y divide-slate-100 md:hidden">
-                            {stockLoading ? (
-                                <div className="p-8 text-center">
-                                    <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-                                </div>
-                            ) : stockSummary.length === 0 ? (
-                                <div className="p-8 text-center text-xs text-slate-400">
-                                    No stock movements recorded for this supplier. Record a replenishment to initialize vendor inventory.
-                                </div>
-                            ) : (
-                                stockSummary.map((s) => {
-                                    const atp = s.availableToPromiseQuantity ?? s.availableToPromise ?? 0;
-                                    return (
-                                        <div key={s.productId} className="space-y-2.5 p-4 text-xs">
-                                            <div className="flex items-start justify-between gap-2">
-                                                <div className="min-w-0">
-                                                    <div className="font-semibold text-slate-900 truncate">{s.productName}</div>
-                                                    <div className="font-mono text-[11px] text-slate-400">{s.productSku}</div>
-                                                </div>
-                                                <span className={`shrink-0 font-mono font-bold px-2 py-0.5 rounded-md ${
-                                                    atp > 0
-                                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                                        : 'bg-rose-50 text-rose-700 border border-rose-200'
-                                                }`}>
-                                                    ATP {atp.toLocaleString()}
-                                                </span>
-                                            </div>
-                                            <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
-                                                <div>On-Hand: <strong>{(s.onHandQuantity ?? 0).toLocaleString()}</strong></div>
-                                                <div className="text-amber-600">Reserved: <strong>{(s.reservedQuantity ?? 0).toLocaleString()}</strong></div>
-                                            </div>
-                                            <div className="flex items-center justify-between text-[11px] text-slate-500">
-                                                <span>{s.lastReplenishedAt ? new Date(s.lastReplenishedAt).toLocaleDateString() : '—'}</span>
-                                                <button
-                                                    onClick={() => handleViewStockLedger(s)}
-                                                    className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600"
-                                                >
-                                                    <History className="h-3.5 w-3.5" />
-                                                    <span>Audit Log</span>
-                                                </button>
-                                            </div>
-                                        </div>
-                                    );
-                                })
-                            )}
-                        </div>
-                        <div className="hidden md:block overflow-x-auto">
-                            <table className="w-full text-left text-xs">
-                                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
-                                    <tr>
-                                        <th className="px-4 py-3">Product</th>
-                                        <th className="px-4 py-3 text-right">Physical On-Hand</th>
-                                        <th className="px-4 py-3 text-right">Reserved (Active POs)</th>
-                                        <th className="px-4 py-3 text-right">Available-To-Promise (ATP)</th>
-                                        <th className="px-4 py-3">Last Replenished</th>
-                                        <th className="px-4 py-3 text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100 font-mono">
-                                    {stockLoading ? (
-                                        <tr>
-                                            <td colSpan={6} className="p-8 text-center">
-                                                <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-                                            </td>
-                                        </tr>
-                                    ) : stockSummary.length === 0 ? (
-                                        <tr>
-                                            <td colSpan={6} className="p-8 text-center text-slate-400 font-sans">
-                                                No stock movements recorded for this supplier. Record a replenishment to initialize vendor inventory.
-                                            </td>
-                                        </tr>
-                                    ) : (
-                                        stockSummary.map((s) => (
-                                            <tr key={s.productId} className="hover:bg-slate-50/70 transition">
-                                                <td className="px-4 py-3 font-sans">
-                                                    <div className="font-semibold text-slate-900">{s.productName}</div>
-                                                    <div className="font-mono text-[11px] text-slate-400">{s.productSku}</div>
-                                                </td>
-                                                <td className="px-4 py-3 text-right font-bold text-slate-800">
-                                                    {(s.onHandQuantity ?? 0).toLocaleString()}
-                                                </td>
-                                                <td className="px-4 py-3 text-right text-amber-600 font-semibold">
-                                                    {(s.reservedQuantity ?? 0).toLocaleString()}
-                                                </td>
-                                                <td className="px-4 py-3 text-right">
-                                                    {(() => {
-                                                        const atp = s.availableToPromiseQuantity ?? s.availableToPromise ?? 0;
-                                                        return (
-                                                            <span className={`font-bold px-2.5 py-1 rounded-md ${
-                                                                atp > 0
-                                                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                                                    : 'bg-rose-50 text-rose-700 border border-rose-200'
-                                                            }`}>
-                                                                {atp.toLocaleString()}
-                                                            </span>
-                                                        );
-                                                    })()}
-                                                </td>
-                                                <td className="px-4 py-3 text-slate-500 font-sans text-[11px]">
-                                                    {s.lastReplenishedAt ? new Date(s.lastReplenishedAt).toLocaleDateString() : '—'}
-                                                </td>
-                                                <td className="px-4 py-3 text-right font-sans">
-                                                    <button
-                                                        onClick={() => handleViewStockLedger(s)}
-                                                        className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 transition"
-                                                    >
-                                                        <History className="h-3.5 w-3.5" />
-                                                        <span>Audit Log</span>
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        ))
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            )}
-
             {/* TAB 4: ANALYTICS */}
             {permissions.isAdmin && activeTab === 'analytics' && (
                 <div className="space-y-6">
@@ -1260,191 +975,6 @@ export const SupplierDetailPage = () => {
                 </div>
             )}
 
-            {/* MODAL: RECORD REPLENISHMENT */}
-            {permissions.isAdmin && isReplenishModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-4">
-                    <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-2xl space-y-4">
-                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                            <h3 className="text-base font-bold text-slate-900">Record Vendor Replenishment</h3>
-                            <button onClick={() => setIsReplenishModalOpen(false)} className="text-slate-400 hover:text-slate-600">
-                                <X className="h-5 w-5" />
-                            </button>
-                        </div>
-
-                        {repError && (
-                            <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 flex items-center gap-2">
-                                <AlertCircle className="h-4 w-4 shrink-0" />
-                                <span>{repError}</span>
-                            </div>
-                        )}
-
-                        {repSuccess && (
-                            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-700 flex items-center gap-2">
-                                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                                <span>{repSuccess}</span>
-                            </div>
-                        )}
-
-                        <form onSubmit={handleRecordReplenishment} className="space-y-3.5">
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                                    Select Product *
-                                    <span className="ml-1 text-[11px] font-normal text-slate-500">
-                                        ({eligibleProducts.length} authorized products)
-                                    </span>
-                                </label>
-                                {eligibleProducts.length === 0 ? (
-                                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
-                                        This supplier has no authorized categories configured. Please configure allowed categories in the Capabilities tab first.
-                                    </div>
-                                ) : (
-                                    (() => {
-                                        const supplierStockMap = Object.fromEntries(
-                                            stockSummary.map((s) => [s.productId, Number(s.onHandQuantity ?? 0)])
-                                        );
-                                        const enrichedProducts = eligibleProducts.map((p) => {
-                                            const catItem = catalog.find((c) => c.productId === p.id);
-                                            return {
-                                                ...p,
-                                                costPrice: catItem?.lastPurchasePrice ?? p.costPrice ?? 0
-                                            };
-                                        });
-                                        const selectedProd = enrichedProducts.find((p) => p.id === repProdId);
-                                        const selectedCat = catalog.find((c) => c.productId === repProdId);
-                                        return (
-                                            <div className="space-y-2">
-                                                <SearchableProductSelect
-                                                    products={enrichedProducts}
-                                                    value={repProdId}
-                                                    warehouseStockMap={supplierStockMap}
-                                                    priceField="costPrice"
-                                                    accent="blue"
-                                                    onChange={(pid) => {
-                                                        setRepProdId(pid);
-                                                        const catEntry = catalog.find((c) => c.productId === pid);
-                                                        if (catEntry?.lastPurchasePrice != null) {
-                                                            setRepCost(String(catEntry.lastPurchasePrice));
-                                                        } else {
-                                                            setRepCost('');
-                                                        }
-                                                    }}
-                                                />
-                                                {selectedProd && (
-                                                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-2">
-                                                        <span>
-                                                            Supplier: <strong className="text-slate-800">{supplier?.name}</strong> · Unit: <strong className="text-slate-800">{selectedProd.unitOfMeasureCode || 'EA'}</strong>
-                                                        </span>
-                                                        <span>
-                                                            On-hand: <strong className="font-mono text-slate-800">{supplierStockMap[selectedProd.id] ?? 0}</strong>
-                                                            {selectedCat?.lastPurchasePrice != null && (
-                                                                <> · Catalog price: <strong className="font-mono text-slate-800">{formatCurrency(selectedCat.lastPurchasePrice)}</strong></>
-                                                            )}
-                                                        </span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        );
-                                    })()
-                                )}
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Quantity (Units) *</label>
-                                    <div className="flex items-center gap-1.5">
-                                        <button
-                                            type="button"
-                                            onClick={() => setRepQty((prev) => Math.max(1, (parseInt(prev, 10) || 1) - 1))}
-                                            className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold text-sm shrink-0"
-                                            title="Decrease quantity by 1"
-                                        >
-                                            -
-                                        </button>
-                                        <input
-                                            type="number"
-                                            required
-                                            min="1"
-                                            step="1"
-                                            value={repQty}
-                                            onChange={(e) => {
-                                                const val = e.target.value;
-                                                if (val === '') {
-                                                    setRepQty('');
-                                                } else {
-                                                    const intVal = parseInt(val, 10);
-                                                    setRepQty(isNaN(intVal) ? '' : Math.max(1, intVal));
-                                                }
-                                            }}
-                                            placeholder="e.g. 100"
-                                            className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold text-center text-slate-900 outline-none focus:border-blue-500 font-mono"
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() => setRepQty((prev) => (parseInt(prev, 10) || 0) + 1)}
-                                            className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold text-sm shrink-0"
-                                            title="Increase quantity by 1"
-                                        >
-                                            +
-                                        </button>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Unit Cost ($)</label>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        step="0.01"
-                                        value={repCost}
-                                        onChange={(e) => setRepCost(e.target.value)}
-                                        placeholder="Optional"
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500 font-mono"
-                                    />
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Batch / Reference Number</label>
-                                <input
-                                    type="text"
-                                    value={repBatch}
-                                    onChange={(e) => setRepBatch(e.target.value)}
-                                    placeholder="e.g. BATCH-2026-X1"
-                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Notes</label>
-                                <textarea
-                                    rows={2}
-                                    value={repNotes}
-                                    onChange={(e) => setRepNotes(e.target.value)}
-                                    placeholder="Factory production batch details..."
-                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500"
-                                />
-                            </div>
-
-                            <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
-                                <button
-                                    type="button"
-                                    onClick={() => setIsReplenishModalOpen(false)}
-                                    className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={repSubmitting || !repProdId || Boolean(repSuccess)}
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
-                                >
-                                    {repSubmitting ? 'Recording...' : 'Record In Ledger'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-
             {/* MODAL: ADD PRODUCT TO CATALOG */}
             {permissions.isAdmin && isAddProductModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-4">
@@ -1478,19 +1008,13 @@ export const SupplierDetailPage = () => {
                                             : "All authorized products for this supplier are already in the catalog."}
                                     </div>
                                 ) : (
-                                    <select
-                                        required
+                                    <SearchableProductSelect
+                                        products={uncatalogedEligibleProducts}
                                         value={addProdId}
-                                        onChange={(e) => setAddProdId(e.target.value)}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500"
-                                    >
-                                        <option value="">-- Choose Authorized Product ({uncatalogedEligibleProducts.length}) --</option>
-                                        {uncatalogedEligibleProducts.map((p) => (
-                                            <option key={p.id} value={p.id}>
-                                                {p.name} ({p.sku}) — {p.categoryName || 'General'} • {formatMoneyK(p.sellingPrice)}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        onChange={(pid) => setAddProdId(pid)}
+                                        priceField="sellingPrice"
+                                        accent="blue"
+                                    />
                                 )}
                             </div>
 
@@ -1570,78 +1094,6 @@ export const SupplierDetailPage = () => {
                 </div>
             )}
 
-            {/* MODAL: STOCK LEDGER AUDIT */}
-            {permissions.isAdmin && selectedStockProduct && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-4">
-                    <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-2xl space-y-4 max-h-[88dvh] flex flex-col">
-                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                            <div>
-                                <h3 className="text-base font-bold text-slate-900">{selectedStockProduct.productName}</h3>
-                                <div className="text-xs text-slate-500 font-mono mt-0.5">
-                                    On-Hand: {selectedStockProduct.onHandQuantity} • Reserved: {selectedStockProduct.reservedQuantity} • ATP: {selectedStockProduct.availableToPromise}
-                                </div>
-                            </div>
-                            <button onClick={() => setSelectedStockProduct(null)} className="text-slate-400 hover:text-slate-600">
-                                <X className="h-5 w-5" />
-                            </button>
-                        </div>
-
-                        <div className="flex-1 overflow-y-auto">
-                            {ledgerLoading ? (
-                                <div className="p-8 text-center">
-                                    <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-                                </div>
-                            ) : stockLedgerMovements.length === 0 ? (
-                                <div className="p-8 text-center text-xs text-slate-400">
-                                    No ledger movements recorded for this item.
-                                </div>
-                            ) : (
-                                <table className="w-full text-left text-xs font-mono">
-                                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider font-sans text-[11px] sticky top-0">
-                                        <tr>
-                                            <th className="px-3 py-2">Date (UTC)</th>
-                                            <th className="px-3 py-2">Movement Type</th>
-                                            <th className="px-3 py-2 text-right">Quantity</th>
-                                            <th className="px-3 py-2">Reference</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-100 text-[11px]">
-                                        {stockLedgerMovements.map((m) => (
-                                            <tr key={m.id} className="hover:bg-slate-50">
-                                                <td className="px-3 py-2 text-slate-600">{new Date(m.createdAt).toLocaleString()}</td>
-                                                <td className="px-3 py-2 font-sans">
-                                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                                        m.movementType === 'ExternalReplenishment'
-                                                            ? 'bg-emerald-100 text-emerald-800'
-                                                            : m.movementType === 'OrderReserved'
-                                                            ? 'bg-amber-100 text-amber-800'
-                                                            : m.movementType === 'OrderFulfilledToWarehouse'
-                                                            ? 'bg-blue-100 text-blue-800'
-                                                            : 'bg-slate-100 text-slate-800'
-                                                    }`}>
-                                                        {m.movementType}
-                                                    </span>
-                                                </td>
-                                                <td className="px-3 py-2 text-right font-bold text-slate-800">{m.quantity}</td>
-                                                <td className="px-3 py-2 text-slate-600 font-sans">{m.referenceType}: {m.referenceId}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            )}
-                        </div>
-
-                        <div className="flex justify-end pt-3 border-t border-slate-100">
-                            <button
-                                onClick={() => setSelectedStockProduct(null)}
-                                className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700"
-                            >
-                                Close
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     );
 };

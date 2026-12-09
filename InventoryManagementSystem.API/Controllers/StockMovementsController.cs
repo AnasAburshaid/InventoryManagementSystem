@@ -61,6 +61,9 @@ public class StockMovementsController : ControllerBase
         if (result.Status == StockMovementOperationStatus.TransferRequiresPairedOperation)
             return BadRequest(new { message = "Use the stock transfer operation to record both sides of a transfer." });
 
+        if (result.Status == StockMovementOperationStatus.OrderWorkflowReferenceNotAllowed)
+            return BadRequest(new { message = "Order and goods receipt stock movements must be recorded through Purchase Orders or Sales Orders, not direct stock movements." });
+
         if (result.Status == StockMovementOperationStatus.InvalidQuantity)
             return BadRequest(new { message = "Quantity must be greater than zero." });
 

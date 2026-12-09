@@ -15,6 +15,7 @@ import {
     localDateToEndOfDayIso
 } from '../utils/dateUtils';
 import { formatMoneyK, formatCurrency } from '../utils/formatUtils';
+import { clearPendingRef, getOrCreatePendingRef } from '../utils/idempotencyUtils';
 import {
     ShoppingBag,
     Plus,
@@ -100,6 +101,7 @@ export const PurchaseOrdersPage = () => {
 
     // Detail Drawer / Modal state
     const [selectedOrder, setSelectedOrder] = useState(null);
+    const [orderReceipts, setOrderReceipts] = useState([]);
     const canWriteOrder = permissions.canWarehouse(selectedOrder?.warehouseId, 'Supervisor');
     const [detailLoading, setDetailLoading] = useState(false);
     const [detailError, setDetailError] = useState('');
@@ -115,6 +117,7 @@ export const PurchaseOrdersPage = () => {
     // Receive Goods Modal state
     const [isReceiveOpen, setIsReceiveOpen] = useState(false);
     const [receiveQuantities, setReceiveQuantities] = useState({});
+    const [receiveReferenceId, setReceiveReferenceId] = useState(null);
     const [receiveSubmitting, setReceiveSubmitting] = useState(false);
     const [receiveError, setReceiveError] = useState('');
 
@@ -177,8 +180,12 @@ export const PurchaseOrdersPage = () => {
     const refreshSelectedOrder = async (orderId) => {
         setDetailLoading(true);
         try {
-            const updated = await purchaseOrderService.getById(orderId);
+            const [updated, receipts] = await Promise.all([
+                purchaseOrderService.getById(orderId),
+                purchaseOrderService.getReceipts(orderId).catch(() => [])
+            ]);
             setSelectedOrder(updated);
+            setOrderReceipts(receipts || []);
             fetchOrdersOnly();
         } catch (err) {
             console.error('Refresh order error:', err);
@@ -195,6 +202,29 @@ export const PurchaseOrdersPage = () => {
             refreshSelectedOrder(deepLinkId);
         }
     }, [searchParams]);
+
+    useEffect(() => {
+        const orderId = selectedOrder?.id;
+        if (!orderId) {
+            setOrderReceipts([]);
+            return;
+        }
+        let cancelled = false;
+        purchaseOrderService.getReceipts(orderId)
+            .then((receipts) => {
+                if (!cancelled) {
+                    setOrderReceipts(receipts || []);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setOrderReceipts([]);
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedOrder?.id]);
 
     const handleCreateOrder = async (e) => {
         e.preventDefault();
@@ -334,12 +364,14 @@ export const PurchaseOrdersPage = () => {
             initial[line.id] = remaining > 0 ? remaining : 0;
         });
         setReceiveQuantities(initial);
+        setReceiveReferenceId(getOrCreatePendingRef('stockly_pending_po_receipts', selectedOrder.id));
         setReceiveError('');
         setIsReceiveOpen(true);
     };
 
     const handleReceiveSubmit = async (e) => {
         e.preventDefault();
+        if (receiveSubmitting) return;
         setReceiveSubmitting(true);
         setReceiveError('');
 
@@ -357,8 +389,11 @@ export const PurchaseOrdersPage = () => {
         }
 
         try {
-            await purchaseOrderService.receive(selectedOrder.id, items);
+            const refId = receiveReferenceId || getOrCreatePendingRef('stockly_pending_po_receipts', selectedOrder.id);
+            await purchaseOrderService.receive(selectedOrder.id, items, refId);
+            clearPendingRef('stockly_pending_po_receipts', selectedOrder.id);
             setIsReceiveOpen(false);
+            setReceiveReferenceId(null);
             setDetailSuccess('Goods successfully received and inbound stock movements recorded!');
             refreshSelectedOrder(selectedOrder.id);
         } catch (err) {
@@ -1460,6 +1495,57 @@ export const PurchaseOrdersPage = () => {
                                     </table>
                                 </div>
                             </div>
+
+                            {(orderReceipts.length > 0 ||
+                                selectedOrder.status === 'PartiallyReceived' ||
+                                selectedOrder.status === 'Received') && (
+                                <div className="space-y-2.5 pt-2">
+                                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                                        Goods Receipts History ({orderReceipts.length})
+                                    </h4>
+                                    {orderReceipts.length === 0 ? (
+                                        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-500">
+                                            No goods receipt documents recorded for this purchase order yet.
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-2">
+                                            {orderReceipts.map((gr) => (
+                                                <div key={gr.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs space-y-2">
+                                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="font-mono font-bold text-slate-900">{gr.receiptNumber}</span>
+                                                            {gr.receiptReferenceNumber && (
+                                                                <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-blue-700 border border-blue-200">
+                                                                    Ref: {gr.receiptReferenceNumber}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <span className="text-[11px] text-slate-500">
+                                                            {new Date(gr.receivedAt).toLocaleString()}
+                                                        </span>
+                                                    </div>
+                                                    <div className="divide-y divide-slate-200/70 rounded-lg border border-slate-200/80 bg-white">
+                                                        {(gr.lines || []).map((line) => (
+                                                            <div key={line.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                                                                <div className="min-w-0">
+                                                                    <span className="font-semibold text-slate-800">{line.productName}</span>
+                                                                    <span className="ml-2 font-mono text-[11px] text-slate-400">{line.productSku}</span>
+                                                                    {line.notes && (
+                                                                        <p className="text-[11px] text-slate-500 mt-0.5">{line.notes}</p>
+                                                                    )}
+                                                                </div>
+                                                                <span className="font-mono font-bold text-emerald-700 shrink-0">
+                                                                    +{line.quantityReceived} @ ${Number(line.unitCost).toFixed(2)}
+                                                                </span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </div>
 
                         {/* Voucher Bottom Action Toolbar */}

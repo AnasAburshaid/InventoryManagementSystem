@@ -69,6 +69,7 @@ namespace InventoryManagementSystem.Business.Products.Services
                     UnitOfMeasure = product.UnitOfMeasure.Name,
                     ReorderThreshold = product.ReorderThreshold,
                     SellingPrice = product.SellingPrice,
+                    DefaultSellingPrice = product.DefaultSellingPrice,
 
                     CategoryId = product.CategoryId,
                     CategoryName = product.Category.Name,
@@ -100,6 +101,7 @@ namespace InventoryManagementSystem.Business.Products.Services
                     UnitOfMeasure = product.UnitOfMeasure.Name,
                     ReorderThreshold = product.ReorderThreshold,
                     SellingPrice = product.SellingPrice,
+                    DefaultSellingPrice = product.DefaultSellingPrice,
 
                     CategoryId = product.CategoryId,
                     CategoryName = product.Category.Name,
@@ -204,7 +206,8 @@ namespace InventoryManagementSystem.Business.Products.Services
                 ReorderThreshold = request.ReorderThreshold,
                 CategoryId = request.CategoryId,
                 BrandId = request.BrandId,
-                SellingPrice = request.SellingPrice,
+                SellingPrice = request.DefaultSellingPrice ?? request.SellingPrice,
+                DefaultSellingPrice = request.DefaultSellingPrice,
                 IsActive = true
             };
 
@@ -225,6 +228,7 @@ namespace InventoryManagementSystem.Business.Products.Services
                     UnitOfMeasure = unitOfMeasure.Name,
                     ReorderThreshold = product.ReorderThreshold,
                     SellingPrice = product.SellingPrice,
+                    DefaultSellingPrice = product.DefaultSellingPrice,
 
                     CategoryId = product.CategoryId,
                     CategoryName = category.Name,
@@ -334,7 +338,8 @@ namespace InventoryManagementSystem.Business.Products.Services
             product.ReorderThreshold = request.ReorderThreshold;
             product.CategoryId = request.CategoryId;
             product.BrandId = request.BrandId;
-            product.SellingPrice = request.SellingPrice;
+            product.SellingPrice = request.DefaultSellingPrice ?? request.SellingPrice;
+            product.DefaultSellingPrice = request.DefaultSellingPrice;
 
             await _context.SaveChangesAsync();
 
@@ -352,6 +357,7 @@ namespace InventoryManagementSystem.Business.Products.Services
                     UnitOfMeasure = unitOfMeasure.Name,
                     ReorderThreshold = product.ReorderThreshold,
                     SellingPrice = product.SellingPrice,
+                    DefaultSellingPrice = product.DefaultSellingPrice,
                     CategoryId = product.CategoryId,
                     CategoryName = category.Name,
                     BrandId = product.BrandId,
@@ -443,19 +449,6 @@ namespace InventoryManagementSystem.Business.Products.Services
                     Count = stockMovementCount,
                     Reason = $"Referenced by {stockMovementCount} stock movement ledger record(s).",
                     ActionRequired = "Stock movements are part of the immutable audit ledger and cannot be deleted. Deactivate this product instead to prevent future orders or movements.",
-                    IsImmutableHistory = true
-                });
-            }
-
-            int supplierMovementCount = await _context.SupplierStockMovements.CountAsync(m => m.ProductId == product.Id);
-            if (supplierMovementCount > 0)
-            {
-                blockers.Add(new DeleteBlockerItem
-                {
-                    Entity = "SupplierStockMovements",
-                    Count = supplierMovementCount,
-                    Reason = $"Referenced by {supplierMovementCount} supplier stock ledger record(s).",
-                    ActionRequired = "Supplier stock movements are immutable audit records. Deactivate this product instead.",
                     IsImmutableHistory = true
                 });
             }

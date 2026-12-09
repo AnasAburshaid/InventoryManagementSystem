@@ -71,7 +71,7 @@ export default function SearchableProductSelect({
                 <div className="flex min-w-0 items-center gap-2">
                     <Package className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                     {selected ? (
-                        <span className="truncate font-semibold text-slate-900 dark:text-white">
+                        <span className="font-semibold text-slate-900 dark:text-white break-words whitespace-normal leading-snug">
                             {selected.name} ({selected.sku || selected.SKU})
                         </span>
                     ) : (
@@ -118,7 +118,7 @@ export default function SearchableProductSelect({
                             />
                         </div>
                     </div>
-                    <div className="max-h-56 overflow-y-auto p-1">
+                    <div className="max-h-64 overflow-y-auto p-1">
                         {filtered.length === 0 ? (
                             <p className="px-3 py-4 text-center text-xs text-slate-500">No matching products</p>
                         ) : (
@@ -136,20 +136,20 @@ export default function SearchableProductSelect({
                                             setOpen(false);
                                             setQuery('');
                                         }}
-                                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition ${
+                                        className={`flex w-full items-start justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition ${
                                             isSelected
                                                 ? 'bg-blue-50 text-blue-900 dark:bg-blue-950/50 dark:text-blue-200'
                                                 : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
                                         }`}
                                     >
-                                        <div className="min-w-0">
-                                            <div className="truncate font-semibold">{p.name}</div>
-                                            <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="font-semibold break-words whitespace-normal leading-snug">{p.name}</div>
+                                            <div className="truncate text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                                                 <span className="font-mono">{p.sku || p.SKU}</span>
                                                 {p.categoryName ? ` · ${p.categoryName}` : ''}
                                             </div>
                                         </div>
-                                        <div className="flex shrink-0 items-center gap-2">
+                                        <div className="flex shrink-0 items-center gap-2 pt-0.5">
                                             {stock !== null && (
                                                 <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                                     Stock: {stock}

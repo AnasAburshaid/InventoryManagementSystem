@@ -22,7 +22,6 @@ public class StockMovementService : IStockMovementService
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IWarehouseRestrictionService _warehouseRestrictionService;
     private readonly ISupplierCapabilityService _supplierCapabilityService;
-    private readonly ISupplierStockService _supplierStockService;
     private readonly IAuditLogService? _auditLogService;
     private readonly SalesOrderNumberGenerator _salesOrderNumberGenerator;
 
@@ -31,7 +30,6 @@ public class StockMovementService : IStockMovementService
         IHttpContextAccessor httpContextAccessor,
         IWarehouseRestrictionService warehouseRestrictionService,
         ISupplierCapabilityService supplierCapabilityService,
-        ISupplierStockService supplierStockService,
         IAuditLogService? auditLogService = null,
         SalesOrderNumberGenerator? salesOrderNumberGenerator = null)
     {
@@ -40,7 +38,6 @@ public class StockMovementService : IStockMovementService
         _httpContextAccessor = httpContextAccessor;
         _warehouseRestrictionService = warehouseRestrictionService;
         _supplierCapabilityService = supplierCapabilityService;
-        _supplierStockService = supplierStockService;
         _auditLogService = auditLogService;
         _salesOrderNumberGenerator = salesOrderNumberGenerator ?? new SalesOrderNumberGenerator();
     }
@@ -60,6 +57,13 @@ public class StockMovementService : IStockMovementService
 
         if (request.Type is StockMovementType.TransferIn or StockMovementType.TransferOut)
             return new StockMovementOperationResult<StockMovementResponse> { Status = StockMovementOperationStatus.TransferRequiresPairedOperation };
+
+        if (string.Equals(request.ReferenceType, "PurchaseOrder", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(request.ReferenceType, "GoodsReceipt", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(request.ReferenceType, "SalesOrder", StringComparison.OrdinalIgnoreCase))
+        {
+            return new StockMovementOperationResult<StockMovementResponse> { Status = StockMovementOperationStatus.OrderWorkflowReferenceNotAllowed };
+        }
 
         // Rule 1: Quantity > 0
         if (request.Quantity <= 0)
@@ -126,16 +130,6 @@ public class StockMovementService : IStockMovementService
                 return new StockMovementOperationResult<StockMovementResponse>
                 {
                     Status = StockMovementOperationStatus.ProductNotOfferedBySupplier
-                };
-            }
-
-            var supplierStock = await _supplierStockService.GetProductStockSummaryAsync(supplierId.Value, request.ProductId);
-            decimal availableAtp = supplierStock?.AvailableToPromiseQuantity ?? 0m;
-            if (request.Quantity > availableAtp)
-            {
-                return new StockMovementOperationResult<StockMovementResponse>
-                {
-                    Status = StockMovementOperationStatus.InsufficientSupplierStock
                 };
             }
         }
@@ -224,11 +218,18 @@ public class StockMovementService : IStockMovementService
             }
 
             // Create the Append-Only record
+            decimal? movementUnitCost = null;
+            if (request.Type == StockMovementType.Purchase && request.UnitPrice is >= 0m)
+            {
+                movementUnitCost = decimal.Round(request.UnitPrice.Value, 2);
+            }
+
             var movement = new StockMovement
             {
                 ProductId = request.ProductId,
                 WarehouseId = request.WarehouseId,
                 Quantity = request.Quantity,
+                UnitCost = movementUnitCost,
                 Type = request.Type,
                 AdjustmentReasonId = request.AdjustmentReasonId,
                 ReferenceType = request.ReferenceType ?? (request.AdjustmentReasonId.HasValue ? "Adjustment" : null),
@@ -240,14 +241,6 @@ public class StockMovementService : IStockMovementService
             {
                 _context.StockMovements.Add(movement);
                 await _context.SaveChangesAsync();
-
-                await _supplierStockService.FulfillStockForReceiptAsync(
-                    supplierId.Value,
-                    request.ProductId,
-                    request.Quantity,
-                    "DIRECT-RECEIPT",
-                    1,
-                    userId);
 
                 if (transaction != null) await transaction.CommitAsync();
             }

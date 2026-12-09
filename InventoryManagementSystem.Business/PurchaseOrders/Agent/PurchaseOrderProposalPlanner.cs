@@ -13,7 +13,7 @@ namespace InventoryManagementSystem.Business.PurchaseOrders.Agent;
 
 public sealed class PurchaseOrderProposalPlanner(
     InventoryDbContext context, WarehouseAccess access, IWarehouseRestrictionService restrictions,
-    ISupplierCapabilityService capabilities, ISupplierStockService supplierStock)
+    ISupplierCapabilityService capabilities)
 {
     private const int MaxProducts = 30;
 
@@ -176,10 +176,6 @@ public sealed class PurchaseOrderProposalPlanner(
         }
         decimal? price = source?.LastPurchasePrice is > 0 ? source.LastPurchasePrice : null;
         decimal? availability = null;
-
-        if (source is not null && await context.SupplierStockMovements.AsNoTracking()
-            .AnyAsync(m => m.ProductId == product.Id && m.SupplierId == source.SupplierId, ct))
-            availability = (await supplierStock.GetProductStockSummaryAsync(source.SupplierId, product.Id))?.AvailableToPromiseQuantity;
 
         var unit = await context.UnitOfMeasures.AsNoTracking().SingleOrDefaultAsync(
             unit => unit.Id == product.UnitOfMeasureId && unit.IsActive, ct);

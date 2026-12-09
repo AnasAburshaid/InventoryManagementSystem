@@ -359,13 +359,17 @@ export default function OrderCreateWorkbench({
         }
 
         const supPrice = supplierPricesMap[product.id]?.price;
-        const whSellPrice = warehousePriceMap[product.id]?.sellingPrice;
-        const fallbackSellPrice = (product.sellingPrice ?? product.SellingPrice) > 0
-            ? (product.sellingPrice ?? product.SellingPrice)
+        const rawSellingPrice = product.sellingPrice ?? product.SellingPrice;
+        const productDefaultSellPrice =
+            product.defaultSellingPrice
+            ?? product.DefaultSellingPrice
+            ?? (rawSellingPrice > 0 ? rawSellingPrice : null);
+        const fallbackSellPrice = productDefaultSellPrice != null && productDefaultSellPrice > 0
+            ? productDefaultSellPrice
             : '';
         const defaultPrice = isPurchase
             ? (supPrice != null && supPrice > 0 ? supPrice : '')
-            : (whSellPrice != null && whSellPrice > 0 ? whSellPrice : fallbackSellPrice);
+            : fallbackSellPrice;
 
         onLinesChange([
             ...activeLines,
@@ -812,7 +816,7 @@ export default function OrderCreateWorkbench({
                                                             </span>
                                                             <input
                                                                 type="number"
-                                                                min="0"
+                                                                min="0.01"
                                                                 step="0.01"
                                                                 required
                                                                 aria-label="Unit Price"

@@ -52,9 +52,8 @@ public class StockConcurrencyIntegrationTests : IAsyncLifetime
         var accessor = new HttpContextAccessor { HttpContext = httpContext };
         var restrictionService = new WarehouseRestrictionService(db);
         var capabilityService = new SupplierCapabilityService(db);
-        var supplierStockService = new SupplierStockService(db, capabilityService);
 
-        return new StockMovementService(db, accessor, restrictionService, capabilityService, supplierStockService);
+        return new StockMovementService(db, accessor, restrictionService, capabilityService);
     }
 
     private async Task<(Guid productId, Guid warehouseId)> SeedWarehouseStockAsync(InventoryDbContext db, decimal initialStock)

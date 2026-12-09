@@ -30,6 +30,13 @@ public partial class PurchaseOrderLine
     [Column(TypeName = "decimal(18, 2)")]
     public decimal UnitCost { get; set; }
 
+    [StringLength(200)]
+    public string? ProductNameSnapshot { get; set; }
+
+    [StringLength(50)]
+    [Unicode(false)]
+    public string? ProductSkuSnapshot { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     [ForeignKey("PurchaseOrderId")]

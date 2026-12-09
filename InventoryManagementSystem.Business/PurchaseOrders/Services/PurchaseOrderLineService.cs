@@ -167,6 +167,8 @@ public class PurchaseOrderLineService : IPurchaseOrderLineService
             QuantityOrdered = request.QuantityOrdered,
             QuantityReceived = 0,
             UnitCost = request.UnitCost,
+            ProductNameSnapshot = product.Name,
+            ProductSkuSnapshot = product.Sku,
             CreatedAt = DateTime.UtcNow
         };
 

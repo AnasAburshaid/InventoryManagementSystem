@@ -263,6 +263,7 @@ CREATE TABLE [Product] (
     [CreatedAt] datetime2 NOT NULL DEFAULT ((sysutcdatetime())),
     [IsActive] bit NOT NULL DEFAULT CAST(1 AS bit),
     [SellingPrice] decimal(18,2) NOT NULL,
+    [DefaultSellingPrice] decimal(18,2) NULL,
     [BrandId] uniqueidentifier NULL,
     CONSTRAINT [PK_Product] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_Product_Brand] FOREIGN KEY ([BrandId]) REFERENCES [Brand] ([Id]),
@@ -377,10 +378,12 @@ CREATE TABLE [StockMovement] (
     [ProductId] uniqueidentifier NOT NULL,
     [WarehouseId] uniqueidentifier NOT NULL,
     [Quantity] decimal(18,4) NOT NULL,
+    [UnitCost] decimal(18,2) NULL,
     [MovementType] nvarchar(max) NOT NULL,
     [AdjustmentReasonId] uniqueidentifier NULL,
     [ReferenceType] nvarchar(50) NULL,
     [ReferenceId] nvarchar(100) NULL,
+    [FulfillmentReferenceNumber] nvarchar(100) NULL,
     [LinkedMovementId] uniqueidentifier NULL,
     [CreatedByUserId] nvarchar(450) NOT NULL,
     [CreatedAt] datetime2 NOT NULL DEFAULT ((sysutcdatetime())),
@@ -447,6 +450,22 @@ CREATE TABLE [WarehouseProductSetting] (
 GO
 
 
+CREATE TABLE [GoodsReceipt] (
+    [Id] uniqueidentifier NOT NULL DEFAULT ((newid())),
+    [ReceiptNumber] nvarchar(30) NOT NULL,
+    [PurchaseOrderId] uniqueidentifier NOT NULL,
+    [WarehouseId] uniqueidentifier NOT NULL,
+    [ReceiptReferenceNumber] nvarchar(100) NULL,
+    [Notes] nvarchar(1000) NULL,
+    [ReceivedByUserId] nvarchar(450) NOT NULL,
+    [ReceivedAt] datetime2 NOT NULL DEFAULT ((sysutcdatetime())),
+    CONSTRAINT [PK_GoodsReceipt] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_GoodsReceipt_PurchaseOrder] FOREIGN KEY ([PurchaseOrderId]) REFERENCES [PurchaseOrder] ([Id]) ON DELETE NO ACTION,
+    CONSTRAINT [FK_GoodsReceipt_Warehouse] FOREIGN KEY ([WarehouseId]) REFERENCES [Warehouse] ([Id]) ON DELETE NO ACTION
+);
+GO
+
+
 CREATE TABLE [PurchaseOrderLine] (
     [Id] uniqueidentifier NOT NULL DEFAULT ((newid())),
     [PurchaseOrderId] uniqueidentifier NOT NULL,
@@ -455,6 +474,8 @@ CREATE TABLE [PurchaseOrderLine] (
     [QuantityOrdered] decimal(18,3) NOT NULL,
     [QuantityReceived] decimal(18,3) NOT NULL DEFAULT 0.0,
     [UnitCost] decimal(18,2) NOT NULL,
+    [ProductNameSnapshot] nvarchar(200) NULL,
+    [ProductSkuSnapshot] varchar(50) NULL,
     [CreatedAt] datetime2 NOT NULL DEFAULT ((sysutcdatetime())),
     CONSTRAINT [PK_PurchaseOrderLine] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_PurchaseOrderLine_Product] FOREIGN KEY ([ProductId]) REFERENCES [Product] ([Id]) ON DELETE NO ACTION,
@@ -494,6 +515,25 @@ CREATE TABLE [StockCountItem] (
 GO
 
 
+CREATE TABLE [GoodsReceiptLine] (
+    [Id] uniqueidentifier NOT NULL DEFAULT ((newid())),
+    [GoodsReceiptId] uniqueidentifier NOT NULL,
+    [PurchaseOrderLineId] uniqueidentifier NOT NULL,
+    [ProductId] uniqueidentifier NOT NULL,
+    [QuantityReceived] decimal(18,3) NOT NULL,
+    [UnitCost] decimal(18,2) NOT NULL,
+    [StockMovementId] uniqueidentifier NOT NULL,
+    [Notes] nvarchar(500) NULL,
+    [CreatedAt] datetime2 NOT NULL DEFAULT ((sysutcdatetime())),
+    CONSTRAINT [PK_GoodsReceiptLine] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_GoodsReceiptLine_GoodsReceipt] FOREIGN KEY ([GoodsReceiptId]) REFERENCES [GoodsReceipt] ([Id]) ON DELETE CASCADE,
+    CONSTRAINT [FK_GoodsReceiptLine_Product] FOREIGN KEY ([ProductId]) REFERENCES [Product] ([Id]) ON DELETE NO ACTION,
+    CONSTRAINT [FK_GoodsReceiptLine_PurchaseOrderLine] FOREIGN KEY ([PurchaseOrderLineId]) REFERENCES [PurchaseOrderLine] ([Id]) ON DELETE NO ACTION,
+    CONSTRAINT [FK_GoodsReceiptLine_StockMovement] FOREIGN KEY ([StockMovementId]) REFERENCES [StockMovement] ([Id]) ON DELETE NO ACTION
+);
+GO
+
+
 CREATE UNIQUE INDEX [UQ_AdjustmentReason_Name] ON [AdjustmentReason] ([Name]);
 GO
 
@@ -515,6 +555,42 @@ GO
 
 
 CREATE UNIQUE INDEX [UQ_Category_Name] ON [Category] ([Name]);
+GO
+
+
+CREATE INDEX [IX_GoodsReceipt_PurchaseOrderId] ON [GoodsReceipt] ([PurchaseOrderId]);
+GO
+
+
+CREATE INDEX [IX_GoodsReceipt_ReceivedAt] ON [GoodsReceipt] ([ReceivedAt]);
+GO
+
+
+CREATE INDEX [IX_GoodsReceipt_WarehouseId] ON [GoodsReceipt] ([WarehouseId]);
+GO
+
+
+CREATE UNIQUE INDEX [UQ_GoodsReceipt_ReceiptNumber] ON [GoodsReceipt] ([ReceiptNumber]);
+GO
+
+
+CREATE UNIQUE INDEX [UX_GoodsReceipt_PO_Reference] ON [GoodsReceipt] ([PurchaseOrderId], [ReceiptReferenceNumber]) WHERE [ReceiptReferenceNumber] IS NOT NULL;
+GO
+
+
+CREATE INDEX [IX_GoodsReceiptLine_GoodsReceiptId] ON [GoodsReceiptLine] ([GoodsReceiptId]);
+GO
+
+
+CREATE INDEX [IX_GoodsReceiptLine_ProductId] ON [GoodsReceiptLine] ([ProductId]);
+GO
+
+
+CREATE INDEX [IX_GoodsReceiptLine_PurchaseOrderLineId] ON [GoodsReceiptLine] ([PurchaseOrderLineId]);
+GO
+
+
+CREATE UNIQUE INDEX [UQ_GoodsReceiptLine_StockMovementId] ON [GoodsReceiptLine] ([StockMovementId]);
 GO
 
 
@@ -639,6 +715,10 @@ GO
 
 
 CREATE INDEX [IX_StockMovement_WarehouseId_ProductId_Covering] ON [StockMovement] ([WarehouseId], [ProductId]) INCLUDE ([MovementType], [Quantity], [CreatedAt]);
+GO
+
+
+CREATE UNIQUE INDEX [UX_StockMovement_SO_FulfillmentRef] ON [StockMovement] ([ReferenceType], [ReferenceId], [FulfillmentReferenceNumber]) WHERE [FulfillmentReferenceNumber] IS NOT NULL;
 GO
 
 

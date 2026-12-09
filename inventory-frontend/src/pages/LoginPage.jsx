@@ -5,9 +5,12 @@ import {
     ArrowRight,
     ClipboardList,
     ShoppingBag,
-    ChartNoAxesCombined
+    ChartNoAxesCombined,
+    Sun,
+    Moon
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { Logo } from '../components/ui/Logo';
 import { TextField } from '../components/ui/TextField';
 import { PasswordField } from '../components/ui/PasswordField';
@@ -18,15 +21,28 @@ const REMEMBER_EMAIL_KEY = 'stockly_remember_email';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const FEATURES = [
-    { icon: ClipboardList, label: 'Stock ledger' },
-    { icon: ShoppingBag, label: 'Procurement' },
-    { icon: ChartNoAxesCombined, label: 'Forecasting' }
+    {
+        icon: ClipboardList,
+        title: 'Stock ledger',
+        detail: 'Append-only warehouse movements with live on-hand balances.'
+    },
+    {
+        icon: ShoppingBag,
+        title: 'Procurement and receipts',
+        detail: 'Purchase orders, goods receipts, and sales dispatch in sync.'
+    },
+    {
+        icon: ChartNoAxesCombined,
+        title: 'Demand forecasting',
+        detail: 'Reorder alerts and replenishment planning across warehouses.'
+    }
 ];
 
 export const LoginPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const { login } = useAuth();
+    const { isDark, toggleTheme } = useTheme();
     const emailInputRef = useRef(null);
 
     const [email, setEmail] = useState(() => {
@@ -143,25 +159,38 @@ export const LoginPage = () => {
 
     return (
         <main className="stockly-auth-page min-h-screen w-full relative overflow-hidden flex items-center justify-center px-5 py-10 sm:px-8">
-            {/* Subtle background grid & ambient blue glow */}
+            {/* Subtle background grid & restrained ambient glow */}
             <div className="pointer-events-none absolute inset-0 stockly-auth-grid" aria-hidden="true" />
             <div
-                className="pointer-events-none absolute -top-24 -left-24 h-[440px] w-[440px] rounded-full blur-[120px]"
-                style={{ backgroundColor: 'rgba(31, 92, 255, 0.16)' }}
+                className="pointer-events-none absolute -top-28 -left-28 h-[420px] w-[420px] rounded-full blur-[120px] opacity-70 dark:opacity-100"
+                style={{ backgroundColor: isDark ? 'rgba(31, 92, 255, 0.16)' : 'rgba(31, 92, 255, 0.08)' }}
                 aria-hidden="true"
             />
             <div
-                className="pointer-events-none absolute -bottom-32 right-0 h-[360px] w-[360px] rounded-full blur-[130px]"
-                style={{ backgroundColor: 'rgba(58, 114, 255, 0.10)' }}
+                className="pointer-events-none absolute -bottom-32 right-0 h-[340px] w-[340px] rounded-full blur-[130px] opacity-60 dark:opacity-100"
+                style={{ backgroundColor: isDark ? 'rgba(58, 114, 255, 0.10)' : 'rgba(31, 92, 255, 0.05)' }}
                 aria-hidden="true"
             />
 
-            <div className="relative z-10 w-full max-w-[1060px] grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-                {/* Left Column: Brand & concise value statement */}
+            {/* Theme toggle */}
+            <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
+                <button
+                    type="button"
+                    onClick={toggleTheme}
+                    aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2 text-xs font-medium text-slate-700 shadow-xs backdrop-blur-sm transition hover:bg-white hover:text-slate-900 dark:border-slate-700/80 dark:bg-slate-900/80 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
+                >
+                    {isDark ? <Sun className="h-3.5 w-3.5 text-amber-400" /> : <Moon className="h-3.5 w-3.5 text-blue-600" />}
+                    <span>{isDark ? 'Light mode' : 'Dark mode'}</span>
+                </button>
+            </div>
+
+            <div className="relative z-10 w-full max-w-[1040px] grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center pt-8 sm:pt-0">
+                {/* Left Column: Brand & operational manifest */}
                 <section className="stockly-left-enter lg:col-span-6 space-y-6">
                     <Logo size="lg" />
 
-                    <div className="space-y-4">
+                    <div className="space-y-3.5">
                         <h1
                             className="text-[32px] sm:text-[40px] xl:text-[44px] font-semibold tracking-[-0.03em] leading-[1.12] max-w-[500px]"
                             style={{ color: 'var(--stockly-text-primary)' }}
@@ -172,39 +201,43 @@ export const LoginPage = () => {
                             className="text-[15px] sm:text-[16px] leading-relaxed max-w-[440px]"
                             style={{ color: 'var(--stockly-text-muted)' }}
                         >
-                            Real-time stock ledgers, vendor procurement, and demand forecasting in one calm command center.
+                            Real-time stock ledgers, vendor procurement, and demand forecasting in one workspace.
                         </p>
                     </div>
 
-                    <ul className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-1">
-                        {FEATURES.map(({ icon: Icon, label }) => (
-                            <li
-                                key={label}
-                                className="inline-flex items-center gap-2 text-[14px] font-medium"
-                                style={{ color: 'var(--stockly-text-secondary)' }}
-                            >
+                    <ul className="divide-y divide-slate-200/80 dark:divide-slate-800/80 border-t border-slate-200/80 dark:border-slate-800/80 pt-1 max-w-[460px]">
+                        {FEATURES.map(({ icon: Icon, title, detail }) => (
+                            <li key={title} className="flex items-start gap-3.5 py-3.5">
                                 <span
-                                    className="flex h-7 w-7 items-center justify-center rounded-lg border"
-                                    style={{
-                                        backgroundColor: 'rgba(31, 92, 255, 0.12)',
-                                        borderColor: 'rgba(31, 92, 255, 0.25)',
-                                        color: '#60A5FA'
-                                    }}
+                                    className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-blue-200/80 bg-blue-50 text-blue-600 dark:border-blue-500/25 dark:bg-blue-500/12 dark:text-blue-400"
                                 >
-                                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <Icon className="h-4 w-4" aria-hidden="true" />
                                 </span>
-                                <span>{label}</span>
+                                <div className="min-w-0">
+                                    <p
+                                        className="text-[14px] font-semibold leading-snug"
+                                        style={{ color: 'var(--stockly-text-primary)' }}
+                                    >
+                                        {title}
+                                    </p>
+                                    <p
+                                        className="text-[13px] leading-snug mt-0.5"
+                                        style={{ color: 'var(--stockly-text-muted)' }}
+                                    >
+                                        {detail}
+                                    </p>
+                                </div>
                             </li>
                         ))}
                     </ul>
                 </section>
 
                 {/* Right Column: Login Card */}
-                <section className="lg:col-span-6 w-full max-w-[440px] mx-auto lg:ml-auto lg:mr-0">
-                    <div className="stockly-auth-card p-7 sm:p-10">
+                <section className="lg:col-span-6 w-full max-w-[436px] mx-auto lg:ml-auto lg:mr-0">
+                    <div className="stockly-auth-card p-7 sm:p-9">
                         <div className="mb-7">
                             <h2
-                                className="text-[28px] font-semibold tracking-[-0.025em] leading-tight"
+                                className="text-[26px] sm:text-[28px] font-semibold tracking-[-0.025em] leading-tight"
                                 style={{ color: 'var(--stockly-text-primary)' }}
                             >
                                 Sign in to Stockly
@@ -213,7 +246,7 @@ export const LoginPage = () => {
                                 className="text-[14px] mt-1.5"
                                 style={{ color: 'var(--stockly-text-muted)' }}
                             >
-                                Enter your account credentials to continue.
+                                Enter your credentials to access your warehouse workspace.
                             </p>
                         </div>
 
@@ -262,7 +295,7 @@ export const LoginPage = () => {
                                         type="checkbox"
                                         checked={rememberMe}
                                         onChange={(e) => setRememberMe(e.target.checked)}
-                                        className="h-4 w-4 rounded border-white/20 bg-[#1A2438] text-[#1F5CFF] focus:ring-2 focus:ring-[#1F5CFF]/50 focus:ring-offset-0 cursor-pointer accent-[#1F5CFF]"
+                                        className="h-4 w-4 rounded border-slate-300 bg-white dark:border-white/20 dark:bg-[#1A2438] text-[#1F5CFF] focus:ring-2 focus:ring-[#1F5CFF]/50 focus:ring-offset-0 cursor-pointer accent-[#1F5CFF]"
                                     />
                                     <span>Remember me</span>
                                 </label>
@@ -279,7 +312,7 @@ export const LoginPage = () => {
                         className="text-center mt-5 text-xs"
                         style={{ color: 'var(--stockly-icon-muted)' }}
                     >
-                        Stockly &middot; Authorized access only
+                        Authorized warehouse personnel only
                     </p>
                 </section>
             </div>

@@ -409,6 +409,7 @@ export const StockMovementsPage = () => {
     // Submit Movement
     const handleRecordMovement = async (e) => {
         e.preventDefault();
+        if (submittingMovement) return;
         setPageError('');
         setPageSuccess('');
 
@@ -967,13 +968,6 @@ export const StockMovementsPage = () => {
                                                         {isSelected && <Check className="h-2.5 w-2.5" />}
                                                     </div>
                                                 </div>
-
-                                                <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-[#334155] flex items-center justify-between text-[11px]">
-                                                    <span className="text-slate-500 dark:text-[#94A3B8] font-medium">Available to Promise:</span>
-                                                    <span className={`font-mono font-bold ${s.availableToPromise > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-[#94A3B8]'}`}>
-                                                        {s.availableToPromise} units
-                                                    </span>
-                                                </div>
                                             </div>
                                         );
                                     })}
@@ -1067,11 +1061,6 @@ export const StockMovementsPage = () => {
                                 <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-[#CBD5E1]">
                                     Quantity
                                 </label>
-                                {movementType === 'Purchase' && currentSelectedSupplier && (
-                                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                                        Supplier ATP: {currentSelectedSupplier.availableToPromise}
-                                    </span>
-                                )}
                                 {(movementType === 'Sale' || movementType === 'AdjustmentOut') && (
                                     <span className="text-[11px] font-semibold text-slate-600 dark:text-[#94A3B8]">
                                         Available: {currentStock ?? 0}

@@ -40,6 +40,9 @@ public partial class Product
     [Column(TypeName = "decimal(18, 2)")]
     public decimal SellingPrice { get; set; }
 
+    [Column(TypeName = "decimal(18, 2)")]
+    public decimal? DefaultSellingPrice { get; set; }
+
     public Guid? BrandId { get; set; }
 
     [ForeignKey("BrandId")]

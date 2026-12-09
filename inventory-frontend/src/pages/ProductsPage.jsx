@@ -187,12 +187,25 @@ export const ProductsPage = () => {
             return;
         }
 
+        const rawPrice = String(sellingPrice ?? '').trim();
+        let parsedDefaultPrice = null;
+        if (rawPrice !== '') {
+            const numericPrice = Number(rawPrice);
+            if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+                setModalError('Default selling price must be greater than 0.');
+                setSubmitting(false);
+                return;
+            }
+            parsedDefaultPrice = Math.round(numericPrice * 100) / 100;
+        }
+
         try {
             const payload = {
                 name: name.trim(),
                 unitOfMeasureId: unitOfMeasureId,
                 reorderThreshold: parseInt(reorderThreshold, 10),
-                sellingPrice: parseFloat(sellingPrice),
+                sellingPrice: parsedDefaultPrice ?? 0,
+                defaultSellingPrice: parsedDefaultPrice,
                 categoryId: categoryId,
                 brandId: brandId || null
             };
@@ -204,7 +217,7 @@ export const ProductsPage = () => {
                 const created = await productService.create(payload);
                 setModalSuccess(`Product "${created.name}" created with SKU: ${created.sku}!`);
                 setName('');
-                setSellingPrice(0);
+                setSellingPrice('');
                 setReorderThreshold(10);
             }
             await fetchData();
@@ -225,7 +238,7 @@ export const ProductsPage = () => {
     const openCreateModal = () => {
         setEditingProduct(null);
         setName('');
-        setSellingPrice(0);
+        setSellingPrice('');
         setReorderThreshold(10);
         if (categories.length > 0) setCategoryId(categories[0].id);
         if (unitsOfMeasure.length > 0) setUnitOfMeasureId(unitsOfMeasure[0].id);
@@ -240,7 +253,8 @@ export const ProductsPage = () => {
         setName(prod.name || '');
         setUnitOfMeasureId(prod.unitOfMeasureId || (unitsOfMeasure[0]?.id ?? ''));
         setReorderThreshold(prod.reorderThreshold ?? 0);
-        setSellingPrice(prod.sellingPrice ?? 0);
+        const existingDefault = prod.defaultSellingPrice ?? (prod.sellingPrice > 0 ? prod.sellingPrice : null);
+        setSellingPrice(existingDefault != null ? String(existingDefault) : '');
         setCategoryId(prod.categoryId || (categories[0]?.id ?? ''));
         setBrandId(prod.brandId || '');
         setModalError('');
@@ -448,7 +462,8 @@ export const ProductsPage = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                     {filteredProducts.map((prod) => {
                         const intel = pricingIntelligenceMap[prod.id];
-                        const hasSellingPrice = prod.sellingPrice > 0;
+                        const effectiveDefaultPrice = prod.defaultSellingPrice ?? (prod.sellingPrice > 0 ? prod.sellingPrice : null);
+                        const hasSellingPrice = effectiveDefaultPrice != null && effectiveDefaultPrice > 0;
                         const hasAvgPrice = intel && intel.avgPrice > 0;
 
                         return (
@@ -497,13 +512,13 @@ export const ProductsPage = () => {
                                         {/* Selling Price Display */}
                                         <div className="flex items-baseline justify-between">
                                             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                                                Catalog Selling Price
+                                                Default Selling Price
                                             </span>
                                             <span
                                                 className="text-lg font-extrabold text-slate-900 font-mono"
-                                                title={formatCurrency(prod.sellingPrice)}
+                                                title={hasSellingPrice ? formatCurrency(effectiveDefaultPrice) : 'Not set'}
                                             >
-                                                {hasSellingPrice ? formatMoneyK(prod.sellingPrice) : (
+                                                {hasSellingPrice ? formatMoneyK(effectiveDefaultPrice) : (
                                                     <span className="text-xs font-semibold text-slate-400 font-sans">Not set</span>
                                                 )}
                                             </span>
@@ -622,9 +637,9 @@ export const ProductsPage = () => {
                                             <span className="font-medium">{prod.unitOfMeasureName || prod.unitOfMeasure || 'Piece'}</span>
                                         </div>
                                         <div>
-                                            <span className="block text-[10px] uppercase text-slate-400">Selling Price</span>
+                                            <span className="block text-[10px] uppercase text-slate-400">Default Price</span>
                                             <span className="font-mono font-bold text-slate-900">
-                                                {prod.sellingPrice > 0 ? formatMoneyK(prod.sellingPrice) : 'Unset'}
+                                                {(prod.defaultSellingPrice ?? prod.sellingPrice) > 0 ? formatMoneyK(prod.defaultSellingPrice ?? prod.sellingPrice) : 'Unset'}
                                             </span>
                                         </div>
                                         <div>
@@ -701,8 +716,8 @@ export const ProductsPage = () => {
                                             <td className="px-5 py-4 text-slate-600 font-medium">
                                                 {prod.unitOfMeasureName || prod.unitOfMeasure || 'Piece'}
                                             </td>
-                                            <td className="px-5 py-4 text-right font-mono font-bold text-slate-900" title={formatCurrency(prod.sellingPrice)}>
-                                                {prod.sellingPrice > 0 ? formatMoneyK(prod.sellingPrice) : (
+                                            <td className="px-5 py-4 text-right font-mono font-bold text-slate-900" title={(prod.defaultSellingPrice ?? prod.sellingPrice) > 0 ? formatCurrency(prod.defaultSellingPrice ?? prod.sellingPrice) : 'Unset'}>
+                                                {(prod.defaultSellingPrice ?? prod.sellingPrice) > 0 ? formatMoneyK(prod.defaultSellingPrice ?? prod.sellingPrice) : (
                                                     <span className="text-slate-400 font-sans text-xs">Unset</span>
                                                 )}
                                             </td>
@@ -845,16 +860,20 @@ export const ProductsPage = () => {
 
                                 <div>
                                     <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                                        Selling Price ($)
+                                        Default Selling Price ($)
                                     </label>
                                     <input
                                         type="number"
-                                        min="0"
+                                        min="0.01"
                                         step="0.01"
+                                        placeholder="Optional"
                                         value={sellingPrice}
                                         onChange={(e) => setSellingPrice(e.target.value)}
                                         className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-mono font-bold text-slate-900 outline-none transition focus:border-blue-500"
                                     />
+                                    <p className="mt-1 text-[11px] text-slate-400">
+                                        Optional. Suggested automatically on Sales Orders.
+                                    </p>
                                 </div>
                             </div>
 

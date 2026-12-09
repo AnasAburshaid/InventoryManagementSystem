@@ -32,8 +32,11 @@ export const salesOrderService = {
         return response.data;
     },
 
-    async fulfill(id, items) {
-        const response = await api.post(`/sales-orders/${id}/fulfill`, { items });
+    async fulfill(id, items, fulfillmentReferenceId = null) {
+        const response = await api.post(`/sales-orders/${id}/fulfill`, {
+            items,
+            ...(fulfillmentReferenceId ? { fulfillmentReferenceId } : {})
+        });
         return response.data;
     },
 

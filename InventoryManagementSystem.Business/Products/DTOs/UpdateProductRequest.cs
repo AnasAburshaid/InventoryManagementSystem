@@ -21,4 +21,7 @@ public class UpdateProductRequest
 
     [Range(0, double.MaxValue)]
     public decimal SellingPrice { get; set; }
+
+    [Range(0.01, double.MaxValue, ErrorMessage = "Default selling price must be greater than 0.")]
+    public decimal? DefaultSellingPrice { get; set; }
 }

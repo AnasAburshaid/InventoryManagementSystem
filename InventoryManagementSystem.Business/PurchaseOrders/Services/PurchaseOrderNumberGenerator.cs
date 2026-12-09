@@ -10,4 +10,11 @@ public class PurchaseOrderNumberGenerator
         string randomPart = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
         return $"PO-{datePart}-{randomPart}";
     }
+
+    public string GenerateReceiptNumber()
+    {
+        string datePart = DateTime.UtcNow.ToString("yyyyMMdd");
+        string randomPart = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+        return $"GR-{datePart}-{randomPart}";
+    }
 }

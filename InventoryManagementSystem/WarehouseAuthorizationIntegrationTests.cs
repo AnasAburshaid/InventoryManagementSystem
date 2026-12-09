@@ -449,12 +449,7 @@ public class WarehouseAuthorizationIntegrationTests : IClassFixture<CustomWebApp
             CanSupplyAllBrands = true, CanSupplyAllCategories = true
         };
         db.AddRange(supplier,
-            new SupplierProduct { Id = Guid.NewGuid(), SupplierId = supplier.Id, ProductId = env.ProductId, IsActive = true },
-            new SupplierStockMovement
-            {
-                Id = Guid.NewGuid(), SupplierId = supplier.Id, ProductId = env.ProductId,
-                MovementType = SupplierStockMovementType.ExternalReplenishment, Quantity = 12m, CreatedByUserId = AdminUserId
-            });
+            new SupplierProduct { Id = Guid.NewGuid(), SupplierId = supplier.Id, ProductId = env.ProductId, IsActive = true });
         await db.SaveChangesAsync();
 
         var path = $"/api/products/{env.ProductId}/eligible-suppliers";
@@ -470,12 +465,12 @@ public class WarehouseAuthorizationIntegrationTests : IClassFixture<CustomWebApp
         var supervisorResult = Assert.Single((await supervisor.GetFromJsonAsync<EligibleStockFields[]>(path))!);
         Assert.Null(supervisorResult.OnHandQuantity);
         Assert.Null(supervisorResult.ReservedQuantity);
-        Assert.Equal(12m, supervisorResult.AvailableToPromiseQuantity);
+        Assert.Null(supervisorResult.AvailableToPromiseQuantity);
 
         var adminResult = Assert.Single((await admin.GetFromJsonAsync<EligibleStockFields[]>(path))!);
-        Assert.Equal(12m, adminResult.OnHandQuantity);
-        Assert.Equal(0m, adminResult.ReservedQuantity);
-        Assert.Equal(12m, adminResult.AvailableToPromiseQuantity);
+        Assert.Null(adminResult.OnHandQuantity);
+        Assert.Null(adminResult.ReservedQuantity);
+        Assert.Null(adminResult.AvailableToPromiseQuantity);
     }
 
     private sealed record EligibleStockFields(decimal? OnHandQuantity, decimal? ReservedQuantity, decimal? AvailableToPromiseQuantity);

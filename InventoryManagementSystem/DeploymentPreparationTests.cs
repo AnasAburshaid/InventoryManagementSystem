@@ -19,6 +19,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -67,33 +69,28 @@ public class DeploymentPreparationTests : IClassFixture<CustomWebApplicationFact
             await using var identityDb = new ApplicationIdentityDbContext(identityOpts);
             await using var inventoryDb = new InventoryDbContext(inventoryOpts);
 
-            // 1. Apply Identity migrations cleanly
+            // 1. Apply Identity & Inventory migrations cleanly
             await identityDb.Database.MigrateAsync();
+            await inventoryDb.Database.MigrateAsync();
 
-            // 2. Generate and execute InventoryDbContext DDL script cleanly on the empty DB
+            // 2. Verify generated InventoryDbContext DDL includes Phase 3/4 tables and indexes
             string inventoryDdl = inventoryDb.Database.GenerateCreateScript();
             Assert.Contains("CREATE TABLE [StockMovement]", inventoryDdl);
+            Assert.Contains("CREATE TABLE [GoodsReceipt]", inventoryDdl);
+            Assert.Contains("CREATE TABLE [GoodsReceiptLine]", inventoryDdl);
+            Assert.Contains("UX_GoodsReceipt_PO_Reference", inventoryDdl);
             Assert.Contains("IX_AuditLog_CreatedAt", inventoryDdl);
             Assert.Contains("IX_StockMovement_WarehouseId_ProductId_Covering", inventoryDdl);
 
-            // Split on GO batches if any and execute
-            var batches = inventoryDdl.Split(new[] { "\r\nGO\r\n", "\nGO\n", "\r\nGO", "\nGO" }, StringSplitOptions.RemoveEmptyEntries);
             await using (var conn = new SqlConnection(testConn))
             {
                 await conn.OpenAsync();
-                foreach (var batch in batches)
-                {
-                    if (string.IsNullOrWhiteSpace(batch)) continue;
-                    await using var cmd = conn.CreateCommand();
-                    cmd.CommandText = batch;
-                    await cmd.ExecuteNonQueryAsync();
-                }
 
-                // 3. Verify all 31 tables exist (7 Identity + __EFMigrationsHistory + 23 Inventory? Let's assert >= 31)
+                // 3. Verify all 33+ tables exist (7 Identity + __EFMigrationsHistory + 25 Inventory)
                 await using var countCmd = conn.CreateCommand();
                 countCmd.CommandText = "SELECT COUNT(*) FROM sys.tables;";
                 int tableCount = Convert.ToInt32(await countCmd.ExecuteScalarAsync());
-                Assert.True(tableCount >= 31, $"Expected at least 31 tables, found {tableCount}");
+                Assert.True(tableCount >= 33, $"Expected at least 33 tables, found {tableCount}");
 
                 // 4. Verify sp_getapplock works inside a transaction on the initialized DB
                 await using var tx = conn.BeginTransaction();
@@ -129,6 +126,119 @@ public class DeploymentPreparationTests : IClassFixture<CustomWebApplicationFact
                 + inventoryDdl + "\nGO\n";
 
             await File.WriteAllTextAsync(Path.Combine(dbDir, "init_azure_sql_schema.sql"), combined);
+        }
+        finally
+        {
+            await using var master = new SqlConnection(masterConn);
+            await master.OpenAsync();
+            await using var dropCmd = master.CreateCommand();
+            dropCmd.CommandText = $@"
+                IF DB_ID('{dbName}') IS NOT NULL
+                BEGIN
+                    ALTER DATABASE [{dbName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+                    DROP DATABASE [{dbName}];
+                END;";
+            await dropCmd.ExecuteNonQueryAsync();
+        }
+    }
+
+    [Fact]
+    public async Task PrePhase3SeededSqlServerDatabase_UpgradesToGoodsReceiptMigrationWithoutDataLoss()
+    {
+        const string dbName = "InventoryManagementSystem_MigrationUpgradeTestDb";
+        const string masterConn = "Server=.;Database=master;Trusted_Connection=True;TrustServerCertificate=True;";
+        const string testConn = $"Server=.;Database={dbName};Trusted_Connection=True;TrustServerCertificate=True;";
+
+        await using (var master = new SqlConnection(masterConn))
+        {
+            await master.OpenAsync();
+            await using var dropCmd = master.CreateCommand();
+            dropCmd.CommandText = $@"
+                IF DB_ID('{dbName}') IS NOT NULL
+                BEGIN
+                    ALTER DATABASE [{dbName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+                    DROP DATABASE [{dbName}];
+                END;
+                CREATE DATABASE [{dbName}];";
+            await dropCmd.ExecuteNonQueryAsync();
+        }
+
+        try
+        {
+            var identityOpts = new DbContextOptionsBuilder<ApplicationIdentityDbContext>()
+                .UseSqlServer(testConn)
+                .Options;
+            var inventoryOpts = new DbContextOptionsBuilder<InventoryDbContext>()
+                .UseSqlServer(testConn)
+                .Options;
+
+            await using var identityDb = new ApplicationIdentityDbContext(identityOpts);
+            await using var inventoryDb = new InventoryDbContext(inventoryOpts);
+
+            await identityDb.Database.MigrateAsync();
+
+            // 1. Initialize at the pre-Phase 3 baseline migration
+            var migrator = inventoryDb.GetService<IMigrator>();
+            await migrator.MigrateAsync("20261209160042_InitialInventoryBaseline");
+
+            // 2. Seed pre-Phase 3 rows directly via SQL
+            var catId = Guid.NewGuid();
+            var uomId = Guid.NewGuid();
+            var prodId = Guid.NewGuid();
+            var whId = Guid.NewGuid();
+            var supId = Guid.NewGuid();
+            var poId = Guid.NewGuid();
+            var polId = Guid.NewGuid();
+
+            await using (var conn = new SqlConnection(testConn))
+            {
+                await conn.OpenAsync();
+                await using var seedCmd = conn.CreateCommand();
+                seedCmd.CommandText = @"
+                    INSERT INTO [Category] ([Id], [Name], [IsActive], [CreatedAt]) VALUES (@catId, N'Hardware', 1, SYSUTCDATETIME());
+                    INSERT INTO [UnitOfMeasure] ([Id], [Name], [Code], [IsActive], [CreatedAt]) VALUES (@uomId, N'Piece', 'PCS', 1, SYSUTCDATETIME());
+                    INSERT INTO [Product] ([Id], [SKU], [Name], [CategoryId], [UnitOfMeasureId], [SellingPrice], [ReorderThreshold], [IsActive], [CreatedAt])
+                    VALUES (@prodId, 'SKU-MIG-01', N'Industrial Valve', @catId, @uomId, 49.99, 5, 1, SYSUTCDATETIME());
+                    INSERT INTO [Warehouse] ([Id], [Name], [Code], [IsActive], [CreatedAt]) VALUES (@whId, N'Main Hub', 'WH-MAIN', 1, SYSUTCDATETIME());
+                    INSERT INTO [Supplier] ([Id], [Name], [IsActive], [CanSupplyAllCategories], [CanSupplyAllBrands], [CreatedAt])
+                    VALUES (@supId, N'Acme Supply', 1, 1, 1, SYSUTCDATETIME());
+                    INSERT INTO [PurchaseOrder] ([Id], [PurchaseOrderNumber], [SupplierId], [WarehouseId], [OrderDate], [Status], [CreatedByUserId], [CreatedAt])
+                    VALUES (@poId, 'PO-MIG-0001', @supId, @whId, SYSUTCDATETIME(), 'Received', 'seed-user', SYSUTCDATETIME());
+                    INSERT INTO [PurchaseOrderLine] ([Id], [PurchaseOrderId], [LineNumber], [ProductId], [QuantityOrdered], [QuantityReceived], [UnitCost])
+                    VALUES (@polId, @poId, 1, @prodId, 10, 10, 24.50);
+                    INSERT INTO [StockMovement] ([Id], [WarehouseId], [ProductId], [MovementType], [Quantity], [ReferenceType], [ReferenceId], [CreatedByUserId], [CreatedAt])
+                    VALUES (NEWID(), @whId, @prodId, 'Purchase', 10, 'PurchaseOrder', @poId, 'seed-user', SYSUTCDATETIME());";
+                seedCmd.Parameters.AddWithValue("@catId", catId);
+                seedCmd.Parameters.AddWithValue("@uomId", uomId);
+                seedCmd.Parameters.AddWithValue("@prodId", prodId);
+                seedCmd.Parameters.AddWithValue("@whId", whId);
+                seedCmd.Parameters.AddWithValue("@supId", supId);
+                seedCmd.Parameters.AddWithValue("@poId", poId);
+                seedCmd.Parameters.AddWithValue("@polId", polId);
+                await seedCmd.ExecuteNonQueryAsync();
+            }
+
+            // 3. Upgrade to latest migration (AddGoodsReceiptAndCostSnapshots)
+            await inventoryDb.Database.MigrateAsync();
+
+            // 4. Verify snapshots & UnitCost backfilled cleanly and GoodsReceipt tables exist
+            await using (var conn = new SqlConnection(testConn))
+            {
+                await conn.OpenAsync();
+                await using var checkCmd = conn.CreateCommand();
+                checkCmd.CommandText = @"
+                    SELECT pol.ProductNameSnapshot, pol.ProductSkuSnapshot, sm.UnitCost, OBJECT_ID('dbo.GoodsReceipt')
+                    FROM [PurchaseOrderLine] pol
+                    INNER JOIN [StockMovement] sm ON sm.ReferenceId = pol.PurchaseOrderId AND sm.ProductId = pol.ProductId
+                    WHERE pol.Id = @polId;";
+                checkCmd.Parameters.AddWithValue("@polId", polId);
+                await using var reader = await checkCmd.ExecuteReaderAsync();
+                Assert.True(await reader.ReadAsync());
+                Assert.Equal("Industrial Valve", reader.GetString(0));
+                Assert.Equal("SKU-MIG-01", reader.GetString(1));
+                Assert.Equal(24.50m, reader.GetDecimal(2));
+                Assert.False(reader.IsDBNull(3));
+            }
         }
         finally
         {

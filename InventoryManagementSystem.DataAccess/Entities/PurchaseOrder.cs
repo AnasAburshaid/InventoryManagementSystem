@@ -51,4 +51,7 @@ public partial class PurchaseOrder
 
     [InverseProperty("PurchaseOrder")]
     public virtual ICollection<PurchaseOrderLine> PurchaseOrderLines { get; set; } = new List<PurchaseOrderLine>();
+
+    [InverseProperty("PurchaseOrder")]
+    public virtual ICollection<GoodsReceipt> GoodsReceipts { get; set; } = new List<GoodsReceipt>();
 }

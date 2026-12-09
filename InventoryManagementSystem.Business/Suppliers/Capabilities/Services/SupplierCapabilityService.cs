@@ -241,27 +241,6 @@ public class SupplierCapabilityService : ISupplierCapabilityService
         if (supplierProducts.Count == 0)
             return Array.Empty<EligibleSupplierDto>();
 
-        // Stock aggregates for this product across these suppliers
-        var supplierIds = supplierProducts.Select(sp => sp.SupplierId).Distinct().ToList();
-        var stockAggregates = await _context.SupplierStockMovements
-            .AsNoTracking()
-            .Where(sm => sm.ProductId == productId && supplierIds.Contains(sm.SupplierId))
-            .GroupBy(sm => sm.SupplierId)
-            .Select(g => new
-            {
-                SupplierId = g.Key,
-                OnHand = g.Sum(m =>
-                    (m.MovementType == SupplierStockMovementType.ExternalReplenishment ||
-                     m.MovementType == SupplierStockMovementType.AdjustmentIn) ? m.Quantity :
-                    (m.MovementType == SupplierStockMovementType.OrderFulfilledToWarehouse ||
-                     m.MovementType == SupplierStockMovementType.AdjustmentOut) ? -m.Quantity : 0m),
-                Reserved = g.Sum(m =>
-                    (m.MovementType == SupplierStockMovementType.OrderReserved) ? m.Quantity :
-                    (m.MovementType == SupplierStockMovementType.OrderReleased) ? -m.Quantity :
-                    (m.MovementType == SupplierStockMovementType.OrderFulfilledToWarehouse && m.ReferenceType == "PurchaseOrder" && (m.ReferenceId == null || !m.ReferenceId.Contains("DIRECT-RECEIPT"))) ? -m.Quantity : 0m)
-            })
-            .ToDictionaryAsync(x => x.SupplierId);
-
         var results = new List<EligibleSupplierDto>();
 
         foreach (var sp in supplierProducts)
@@ -284,11 +263,6 @@ public class SupplierCapabilityService : ISupplierCapabilityService
                 if (!hasBrand) continue;
             }
 
-            stockAggregates.TryGetValue(supplier.Id, out var agg);
-            decimal onHand = Math.Max(0m, agg?.OnHand ?? 0m);
-            decimal reserved = Math.Max(0m, agg?.Reserved ?? 0m);
-            decimal atp = Math.Max(0m, onHand - reserved);
-
             results.Add(new EligibleSupplierDto
             {
                 SupplierId = supplier.Id,
@@ -299,15 +273,14 @@ public class SupplierCapabilityService : ISupplierCapabilityService
                 LastPurchasePrice = sp.LastPurchasePrice,
                 LeadTimeDays = sp.LeadTimeDays,
                 IsPreferred = sp.IsPreferred,
-                OnHandQuantity = Math.Max(0m, onHand),
-                ReservedQuantity = Math.Max(0m, reserved),
-                AvailableToPromiseQuantity = Math.Max(0m, atp)
+                OnHandQuantity = null,
+                ReservedQuantity = null,
+                AvailableToPromiseQuantity = null
             });
         }
 
         return results
             .OrderByDescending(r => r.IsPreferred)
-            .ThenByDescending(r => r.AvailableToPromiseQuantity > 0)
             .ThenBy(r => r.SupplierName)
             .ToList();
     }

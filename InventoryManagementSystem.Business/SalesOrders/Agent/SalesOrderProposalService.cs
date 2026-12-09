@@ -136,7 +136,7 @@ public sealed class SalesOrderProposalService(
             .Select(s => s.SellingPrice)
             .FirstOrDefaultAsync(ct);
 
-        var effectiveSellingPrice = whSellingPrice ?? matchedProduct.SellingPrice;
+        var effectiveSellingPrice = whSellingPrice ?? matchedProduct.DefaultSellingPrice ?? matchedProduct.SellingPrice;
 
         var line = new SalesProposalLine(
             ProductId: matchedProduct.Id,

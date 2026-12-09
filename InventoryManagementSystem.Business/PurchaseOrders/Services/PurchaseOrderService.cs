@@ -24,7 +24,6 @@ public class PurchaseOrderService : IPurchaseOrderService
     private readonly OrderWarehouseScope _warehouseScope;
     private readonly PurchaseOrderNumberGenerator _numberGenerator;
     private readonly ISupplierCapabilityService _capabilityService;
-    private readonly ISupplierStockService _supplierStockService;
     private readonly IWarehouseRestrictionService _warehouseRestrictionService;
     private readonly IAuditLogService? _auditLogService;
 
@@ -33,7 +32,6 @@ public class PurchaseOrderService : IPurchaseOrderService
         IHttpContextAccessor httpContextAccessor,
         PurchaseOrderNumberGenerator numberGenerator,
         ISupplierCapabilityService capabilityService,
-        ISupplierStockService supplierStockService,
         IWarehouseRestrictionService warehouseRestrictionService,
         IAuditLogService? auditLogService = null)
     {
@@ -42,7 +40,6 @@ public class PurchaseOrderService : IPurchaseOrderService
         _warehouseScope = new OrderWarehouseScope(context, httpContextAccessor);
         _numberGenerator = numberGenerator;
         _capabilityService = capabilityService;
-        _supplierStockService = supplierStockService;
         _warehouseRestrictionService = warehouseRestrictionService;
         _auditLogService = auditLogService;
     }
@@ -285,6 +282,7 @@ public class PurchaseOrderService : IPurchaseOrderService
         int lineNumber = 1;
         foreach (var lineReq in request.Lines)
         {
+            var product = existingProducts[lineReq.ProductId];
             purchaseOrder.PurchaseOrderLines.Add(new PurchaseOrderLine
             {
                 Id = Guid.NewGuid(),
@@ -294,6 +292,8 @@ public class PurchaseOrderService : IPurchaseOrderService
                 QuantityOrdered = lineReq.QuantityOrdered,
                 QuantityReceived = 0,
                 UnitCost = lineReq.UnitCost,
+                ProductNameSnapshot = product.Name,
+                ProductSkuSnapshot = product.Sku,
                 CreatedAt = DateTime.UtcNow
             });
         }
@@ -425,6 +425,7 @@ public class PurchaseOrderService : IPurchaseOrderService
             int lineNumber = 1;
             foreach (var lineReq in request.Lines)
             {
+                var product = existingProducts[lineReq.ProductId];
                 po.PurchaseOrderLines.Add(new PurchaseOrderLine
                 {
                     Id = Guid.NewGuid(),
@@ -434,6 +435,8 @@ public class PurchaseOrderService : IPurchaseOrderService
                     QuantityOrdered = lineReq.QuantityOrdered,
                     QuantityReceived = 0,
                     UnitCost = lineReq.UnitCost,
+                    ProductNameSnapshot = product.Name,
+                    ProductSkuSnapshot = product.Sku,
                     CreatedAt = DateTime.UtcNow
                 });
             }
@@ -496,21 +499,51 @@ public class PurchaseOrderService : IPurchaseOrderService
             };
         }
 
-        string userId = GetCurrentUserId();
+        var supplier = await _context.Suppliers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == po.SupplierId);
+        if (supplier == null || !supplier.IsActive)
+        {
+            return new PurchaseOrderOperationResult<PurchaseOrderResponse>
+            {
+                Status = supplier == null ? PurchaseOrderOperationStatus.SupplierNotFound : PurchaseOrderOperationStatus.SupplierInactive,
+                Message = supplier == null ? "Supplier was not found." : $"Supplier '{supplier.Name}' is inactive and cannot receive orders."
+            };
+        }
+
+        var warehouse = await _context.Warehouses.AsNoTracking().FirstOrDefaultAsync(w => w.Id == po.WarehouseId);
+        if (warehouse == null || !warehouse.IsActive)
+        {
+            return new PurchaseOrderOperationResult<PurchaseOrderResponse>
+            {
+                Status = warehouse == null ? PurchaseOrderOperationStatus.WarehouseNotFound : PurchaseOrderOperationStatus.WarehouseInactive,
+                Message = warehouse == null ? "Warehouse was not found." : $"Warehouse '{warehouse.Name}' is inactive and cannot receive orders."
+            };
+        }
+
+        var lineProductIds = po.PurchaseOrderLines.Select(l => l.ProductId).Distinct().ToList();
+        var lineProducts = await _context.Products.AsNoTracking()
+            .Where(p => lineProductIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id);
+
+        foreach (var line in po.PurchaseOrderLines)
+        {
+            lineProducts.TryGetValue(line.ProductId, out var product);
+            var validationError = await ValidateDraftLineAsync(
+                po.SupplierId,
+                po.WarehouseId,
+                new CreatePurchaseOrderLineRequest
+                {
+                    ProductId = line.ProductId,
+                    QuantityOrdered = line.QuantityOrdered,
+                    UnitCost = line.UnitCost
+                },
+                product);
+            if (validationError != null)
+                return validationError;
+        }
+
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
-            var (reserveSuccess, reserveError) = await _supplierStockService.ReserveStockForPurchaseOrderAsync(po, userId);
-            if (!reserveSuccess)
-            {
-                await transaction.RollbackAsync();
-                return new PurchaseOrderOperationResult<PurchaseOrderResponse>
-                {
-                    Status = PurchaseOrderOperationStatus.InsufficientSupplierStock,
-                    Message = reserveError ?? "Insufficient supplier stock available."
-                };
-            }
-
             po.Status = PurchaseOrderStatuses.Ordered;
             po.UpdatedAt = DateTime.UtcNow;
 
@@ -657,16 +690,15 @@ public class PurchaseOrderService : IPurchaseOrderService
                 }
             }
 
-            string docRef = string.IsNullOrWhiteSpace(request.ReceiptReferenceId)
-                ? Guid.NewGuid().ToString("N")[..8].ToUpper()
+            string? docRef = string.IsNullOrWhiteSpace(request.ReceiptReferenceId)
+                ? null
                 : request.ReceiptReferenceId.Trim();
 
-            if (!string.IsNullOrWhiteSpace(request.ReceiptReferenceId))
+            if (!string.IsNullOrWhiteSpace(docRef))
             {
-                bool alreadyProcessed = await _context.StockMovements.AnyAsync(sm =>
-                    sm.ReferenceType == "PurchaseOrder" &&
-                    sm.ReferenceId != null &&
-                    sm.ReferenceId.Contains($"#DOC#{docRef}"));
+                bool alreadyProcessed = await _context.GoodsReceipts.AnyAsync(gr =>
+                    gr.PurchaseOrderId == po.Id &&
+                    gr.ReceiptReferenceNumber == docRef);
                 if (alreadyProcessed)
                 {
                     await transaction.RollbackAsync();
@@ -677,6 +709,18 @@ public class PurchaseOrderService : IPurchaseOrderService
                     };
                 }
             }
+
+            var goodsReceipt = new GoodsReceipt
+            {
+                Id = Guid.NewGuid(),
+                ReceiptNumber = _numberGenerator.GenerateReceiptNumber(),
+                PurchaseOrderId = po.Id,
+                WarehouseId = po.WarehouseId,
+                ReceiptReferenceNumber = docRef,
+                ReceivedByUserId = userId,
+                ReceivedAt = DateTime.UtcNow
+            };
+            _context.GoodsReceipts.Add(goodsReceipt);
 
             foreach (var item in request.Items)
             {
@@ -689,23 +733,28 @@ public class PurchaseOrderService : IPurchaseOrderService
                     ProductId = line.ProductId,
                     WarehouseId = po.WarehouseId,
                     Quantity = item.QuantityToReceive,
+                    UnitCost = line.UnitCost,
                     Type = StockMovementType.Purchase,
-                    ReferenceType = "PurchaseOrder",
-                    ReferenceId = $"{po.PurchaseOrderNumber}#L{line.LineNumber}#DOC#{docRef}",
+                    ReferenceType = "GoodsReceipt",
+                    ReferenceId = goodsReceipt.ReceiptNumber,
                     CreatedByUserId = userId,
                     CreatedAt = DateTime.UtcNow
                 };
 
                 _context.StockMovements.Add(stockMovement);
 
-                // Supplier stock fulfillment hook
-                await _supplierStockService.FulfillStockForReceiptAsync(
-                    po.SupplierId,
-                    line.ProductId,
-                    item.QuantityToReceive,
-                    po.PurchaseOrderNumber,
-                    line.LineNumber,
-                    userId);
+                _context.GoodsReceiptLines.Add(new GoodsReceiptLine
+                {
+                    Id = Guid.NewGuid(),
+                    GoodsReceiptId = goodsReceipt.Id,
+                    PurchaseOrderLineId = line.Id,
+                    ProductId = line.ProductId,
+                    QuantityReceived = item.QuantityToReceive,
+                    UnitCost = line.UnitCost,
+                    StockMovementId = stockMovement.Id,
+                    Notes = string.IsNullOrWhiteSpace(item.Notes) ? null : item.Notes.Trim(),
+                    CreatedAt = DateTime.UtcNow
+                });
             }
 
             bool allLinesFullyReceived = po.PurchaseOrderLines.All(l => l.QuantityReceived >= l.QuantityOrdered);
@@ -783,15 +832,9 @@ public class PurchaseOrderService : IPurchaseOrderService
             };
         }
 
-        string userId = GetCurrentUserId();
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
-            if (po.Status == PurchaseOrderStatuses.Ordered)
-            {
-                await _supplierStockService.ReleaseReservationForPurchaseOrderAsync(po, userId);
-            }
-
             po.Status = PurchaseOrderStatuses.Cancelled;
             po.UpdatedAt = DateTime.UtcNow;
 
@@ -901,8 +944,8 @@ public class PurchaseOrderService : IPurchaseOrderService
                     PurchaseOrderId = l.PurchaseOrderId,
                     LineNumber = l.LineNumber,
                     ProductId = l.ProductId,
-                    ProductName = l.Product?.Name ?? string.Empty,
-                    ProductSku = l.Product?.Sku ?? string.Empty,
+                    ProductName = !string.IsNullOrWhiteSpace(l.ProductNameSnapshot) ? l.ProductNameSnapshot : (l.Product?.Name ?? string.Empty),
+                    ProductSku = !string.IsNullOrWhiteSpace(l.ProductSkuSnapshot) ? l.ProductSkuSnapshot : (l.Product?.Sku ?? string.Empty),
                     QuantityOrdered = l.QuantityOrdered,
                     QuantityReceived = l.QuantityReceived,
                     UnitCost = l.UnitCost,
@@ -975,6 +1018,61 @@ public class PurchaseOrderService : IPurchaseOrderService
         }
 
         return null;
+    }
+
+    public async Task<IReadOnlyCollection<GoodsReceiptResponse>?> GetReceiptsAsync(Guid purchaseOrderId)
+    {
+        var po = await _warehouseScope.PurchaseOrders()
+            .AsNoTracking()
+            .Select(p => new { p.Id, p.WarehouseId, p.PurchaseOrderNumber, WarehouseName = p.Warehouse.Name })
+            .FirstOrDefaultAsync(p => p.Id == purchaseOrderId);
+
+        if (po == null || !await _warehouseScope.CanReadAsync(po.WarehouseId))
+            return null;
+
+        var receipts = await _context.GoodsReceipts
+            .AsNoTracking()
+            .Where(gr => gr.PurchaseOrderId == purchaseOrderId)
+            .Include(gr => gr.GoodsReceiptLines)
+                .ThenInclude(l => l.PurchaseOrderLine)
+            .Include(gr => gr.GoodsReceiptLines)
+                .ThenInclude(l => l.Product)
+            .OrderByDescending(gr => gr.ReceivedAt)
+            .ToListAsync();
+
+        return receipts.Select(gr => new GoodsReceiptResponse
+        {
+            Id = gr.Id,
+            ReceiptNumber = gr.ReceiptNumber,
+            PurchaseOrderId = gr.PurchaseOrderId,
+            PurchaseOrderNumber = po.PurchaseOrderNumber,
+            WarehouseId = gr.WarehouseId,
+            WarehouseName = po.WarehouseName,
+            ReceiptReferenceNumber = gr.ReceiptReferenceNumber,
+            Notes = gr.Notes,
+            ReceivedByUserId = gr.ReceivedByUserId,
+            ReceivedAt = gr.ReceivedAt,
+            Lines = gr.GoodsReceiptLines
+                .OrderBy(l => l.PurchaseOrderLine.LineNumber)
+                .Select(l => new GoodsReceiptLineResponse
+                {
+                    Id = l.Id,
+                    PurchaseOrderLineId = l.PurchaseOrderLineId,
+                    LineNumber = l.PurchaseOrderLine.LineNumber,
+                    ProductId = l.ProductId,
+                    ProductName = !string.IsNullOrWhiteSpace(l.PurchaseOrderLine.ProductNameSnapshot)
+                        ? l.PurchaseOrderLine.ProductNameSnapshot
+                        : (l.Product?.Name ?? string.Empty),
+                    ProductSku = !string.IsNullOrWhiteSpace(l.PurchaseOrderLine.ProductSkuSnapshot)
+                        ? l.PurchaseOrderLine.ProductSkuSnapshot
+                        : (l.Product?.Sku ?? string.Empty),
+                    QuantityReceived = l.QuantityReceived,
+                    UnitCost = l.UnitCost,
+                    StockMovementId = l.StockMovementId,
+                    Notes = l.Notes
+                })
+                .ToList()
+        }).ToList();
     }
 
     private async Task AcquirePurchaseOrderLockAsync(Guid purchaseOrderId, int timeoutSeconds = 15)

@@ -15,6 +15,7 @@ import {
     localDateToEndOfDayIso
 } from '../utils/dateUtils';
 import { formatMoneyK, formatCurrency } from '../utils/formatUtils';
+import { clearPendingRef, getOrCreatePendingRef } from '../utils/idempotencyUtils';
 import {
     ShoppingCart,
     Plus,
@@ -222,8 +223,8 @@ export const SalesOrdersPage = () => {
                 setCreateSubmitting(false);
                 return;
             }
-            if (parseFloat(line.unitPrice) < 0 || isNaN(line.unitPrice)) {
-                setCreateError(`Unit price for line item #${i + 1} cannot be negative.`);
+            if (line.unitPrice === '' || line.unitPrice === null || line.unitPrice === undefined || parseFloat(line.unitPrice) <= 0 || isNaN(parseFloat(line.unitPrice))) {
+                setCreateError(`Please enter a valid unit price greater than 0 for line item #${i + 1}.`);
                 setCreateSubmitting(false);
                 return;
             }
@@ -283,6 +284,11 @@ export const SalesOrdersPage = () => {
             setLineSubmitting(false);
             return;
         }
+        if (newLineUnitPrice === '' || newLineUnitPrice === null || newLineUnitPrice === undefined || isNaN(parseFloat(newLineUnitPrice)) || parseFloat(newLineUnitPrice) <= 0) {
+            setDetailError('Please enter a valid unit price greater than 0.');
+            setLineSubmitting(false);
+            return;
+        }
 
         try {
             await salesOrderService.addLine(selectedOrder.id, {
@@ -295,7 +301,7 @@ export const SalesOrdersPage = () => {
             setIsAddingLine(false);
             setNewLineProductId('');
             setNewLineQuantity(1);
-            setNewLineUnitPrice(0);
+            setNewLineUnitPrice('');
             refreshSelectedOrder(selectedOrder.id);
         } catch (err) {
             console.error('Add SO line error:', err);
@@ -335,6 +341,7 @@ export const SalesOrdersPage = () => {
 
     const handleFulfillSubmit = async (e) => {
         e.preventDefault();
+        if (fulfillSubmitting) return;
         setFulfillSubmitting(true);
         setFulfillError('');
 
@@ -352,7 +359,9 @@ export const SalesOrdersPage = () => {
         }
 
         try {
-            await salesOrderService.fulfill(selectedOrder.id, items);
+            const refId = getOrCreatePendingRef('stockly_pending_so_fulfillments', selectedOrder.id);
+            await salesOrderService.fulfill(selectedOrder.id, items, refId);
+            clearPendingRef('stockly_pending_so_fulfillments', selectedOrder.id);
             setIsFulfillOpen(false);
             setDetailSuccess('Goods successfully dispatched and outbound Stock Movements recorded!');
             refreshSelectedOrder(selectedOrder.id);
@@ -1116,9 +1125,8 @@ export const SalesOrdersPage = () => {
                                                 value={newLineProductId}
                                                 onChange={(pid, prod) => {
                                                     setNewLineProductId(pid);
-                                                    if (prod && prod.sellingPrice !== undefined) {
-                                                        setNewLineUnitPrice(prod.sellingPrice);
-                                                    }
+                                                    const suggested = prod?.defaultSellingPrice ?? (prod?.sellingPrice > 0 ? prod.sellingPrice : null);
+                                                    setNewLineUnitPrice(suggested != null ? Number(suggested).toFixed(2) : '');
                                                 }}
                                                 priceField="sellingPrice"
                                                 accent="violet"
@@ -1139,7 +1147,7 @@ export const SalesOrdersPage = () => {
                                         <div className="w-28">
                                             <input
                                                 type="number"
-                                                min="0"
+                                                min="0.01"
                                                 step="0.01"
                                                 required
                                                 placeholder="Unit Price ($)"

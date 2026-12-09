@@ -122,7 +122,26 @@ public class SalesOrderLineService : ISalesOrderLineService
             };
         }
 
-        decimal price = request.UnitPrice ?? product.SellingPrice;
+        if (request.UnitPrice.HasValue && request.UnitPrice.Value < 0)
+        {
+            return new SalesOrderOperationResult<SalesOrderLineResponse>
+            {
+                Status = SalesOrderOperationStatus.InvalidLinePrice,
+                Message = $"Unit price for product '{product.Name}' cannot be negative."
+            };
+        }
+
+        decimal? defaultSellingPrice = product.DefaultSellingPrice ?? (product.SellingPrice > 0m ? product.SellingPrice : null);
+        if (!request.UnitPrice.HasValue && !(defaultSellingPrice > 0m))
+        {
+            return new SalesOrderOperationResult<SalesOrderLineResponse>
+            {
+                Status = SalesOrderOperationStatus.InvalidLinePrice,
+                Message = $"Unit price is required for product '{product.Name}' because it does not have a default selling price."
+            };
+        }
+
+        decimal price = request.UnitPrice ?? defaultSellingPrice!.Value;
 
         int nextLineNumber = so.SalesOrderLines.Any()
             ? so.SalesOrderLines.Max(l => l.LineNumber) + 1

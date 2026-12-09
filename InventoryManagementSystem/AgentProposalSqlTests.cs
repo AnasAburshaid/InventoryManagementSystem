@@ -230,10 +230,9 @@ public class AgentProposalSqlTests : IAsyncLifetime
         var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = user } };
         var restrictions = new WarehouseRestrictionService(db);
         var capabilities = new SupplierCapabilityService(db);
-        var stock = new SupplierStockService(db, capabilities);
         var orders = new PurchaseOrderService(db, accessor, new PurchaseOrderNumberGenerator(),
-            capabilities, stock, restrictions, new AuditLogService(db, accessor));
-        var planner = new PurchaseOrderProposalPlanner(db, new WarehouseAccess(db), restrictions, capabilities, stock);
+            capabilities, restrictions, new AuditLogService(db, accessor));
+        var planner = new PurchaseOrderProposalPlanner(db, new WarehouseAccess(db), restrictions, capabilities);
         return new PurchaseOrderProposalService(db, planner, orders, _protection, _clock);
     }
 

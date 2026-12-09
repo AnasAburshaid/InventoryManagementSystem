@@ -337,78 +337,10 @@ public class SupplierWarehouseCapabilityIntegrationTests : IClassFixture<CustomW
         var stockRes = await _client.GetAsync($"/api/warehouses/{ctx.ElectronicsWarehouseId}/stock-movements/products/{ctx.PhoneProductId}/current-stock");
         var stockContent = await stockRes.Content.ReadAsStringAsync();
         Assert.Equal(10m, decimal.Parse(stockContent));
-
-        // Verify supplier ATP reduced from 50 to 40
-        var supStockRes = await _client.GetAsync($"/api/suppliers/{ctx.ElectronicsSupplierId}/stock/{ctx.PhoneProductId}");
-        var supStock = await supStockRes.Content.ReadFromJsonAsync<SupplierStockSummaryResponse>();
-        Assert.NotNull(supStock);
-        Assert.Equal(40m, supStock.AvailableToPromiseQuantity);
-        Assert.Equal(40m, supStock.OnHandQuantity);
     }
 
     [Fact]
-    public async Task Test4_SupplierReplenishment_IncreasesOnHandAndATP()
-    {
-        // ARRANGE
-        var ctx = await SeedScenarioAsync();
-
-        var replenishReq = new RecordSupplierReplenishmentRequest
-        {
-            ProductId = ctx.PhoneProductId,
-            Quantity = 100m,
-            UnitCost = 440.00m,
-            ReferenceId = "EXT-REP-2026",
-            Notes = "Container from Shenzhen"
-        };
-
-        // ACT
-        var response = await _client.PostAsJsonAsync($"/api/suppliers/{ctx.ElectronicsSupplierId}/stock/replenish", replenishReq);
-        Assert.True(response.IsSuccessStatusCode);
-
-        // ASSERT: On-Hand was 50, now 150
-        var stockRes = await _client.GetAsync($"/api/suppliers/{ctx.ElectronicsSupplierId}/stock/{ctx.PhoneProductId}");
-        var summary = await stockRes.Content.ReadFromJsonAsync<SupplierStockSummaryResponse>();
-        Assert.NotNull(summary);
-        Assert.Equal(150m, summary.OnHandQuantity);
-        Assert.Equal(150m, summary.AvailableToPromiseQuantity);
-    }
-
-    [Fact]
-    public async Task Test5_PurchaseOrderReservation_ReducesATP_WithoutChangingOnHandStock()
-    {
-        // ARRANGE: Supplier has 50 phones
-        var ctx = await SeedScenarioAsync();
-
-        var createPoReq = new CreatePurchaseOrderRequest
-        {
-            SupplierId = ctx.ElectronicsSupplierId,
-            WarehouseId = ctx.ElectronicsWarehouseId,
-            Lines = new List<CreatePurchaseOrderLineRequest>
-            {
-                new() { ProductId = ctx.PhoneProductId, QuantityOrdered = 20m, UnitCost = 450.00m }
-            }
-        };
-
-        var createRes = await _client.PostAsJsonAsync("/api/purchase-orders", createPoReq);
-        Assert.Equal(HttpStatusCode.Created, createRes.StatusCode);
-        var po = await createRes.Content.ReadFromJsonAsync<PurchaseOrderResponse>();
-        Assert.NotNull(po);
-
-        // ACT: Submit PO
-        var submitRes = await _client.PostAsync($"/api/purchase-orders/{po.Id}/submit", null);
-        Assert.Equal(HttpStatusCode.OK, submitRes.StatusCode);
-
-        // ASSERT: On-Hand = 50, Reserved = 20, ATP = 30
-        var stockRes = await _client.GetAsync($"/api/suppliers/{ctx.ElectronicsSupplierId}/stock/{ctx.PhoneProductId}");
-        var summary = await stockRes.Content.ReadFromJsonAsync<SupplierStockSummaryResponse>();
-        Assert.NotNull(summary);
-        Assert.Equal(50m, summary.OnHandQuantity);
-        Assert.Equal(20m, summary.ReservedQuantity);
-        Assert.Equal(30m, summary.AvailableToPromiseQuantity);
-    }
-
-    [Fact]
-    public async Task Test6_WarehouseReceipt_TransfersStockFromSupplierToWarehouse_WithoutDoubleCounting()
+    public async Task Test6_WarehouseReceipt_IncreasesWarehouseStock_WithoutSupplierStockDependency()
     {
         // ARRANGE: PO for 20 units submitted
         var ctx = await SeedScenarioAsync();
@@ -443,25 +375,14 @@ public class SupplierWarehouseCapabilityIntegrationTests : IClassFixture<CustomW
         var receiveRes = await _client.PostAsJsonAsync($"/api/purchase-orders/{po.Id}/receive", receiveReq);
         Assert.Equal(HttpStatusCode.OK, receiveRes.StatusCode);
 
-        // ASSERT 1: Supplier stock is deducted (On-Hand: 50 -> 30, Reserved: 20 -> 0, ATP: 30)
-        var supStockRes = await _client.GetAsync($"/api/suppliers/{ctx.ElectronicsSupplierId}/stock/{ctx.PhoneProductId}");
-        var supSummary = await supStockRes.Content.ReadFromJsonAsync<SupplierStockSummaryResponse>();
-        Assert.NotNull(supSummary);
-        Assert.Equal(30m, supSummary.OnHandQuantity);
-        Assert.Equal(0m, supSummary.ReservedQuantity);
-        Assert.Equal(30m, supSummary.AvailableToPromiseQuantity);
-
-        // ASSERT 2: Warehouse stock increased to exactly 20
+        // ASSERT: Warehouse stock increased to exactly 20
         var whStockRes = await _client.GetAsync($"/api/warehouses/{ctx.ElectronicsWarehouseId}/stock-movements/products/{ctx.PhoneProductId}/current-stock");
         var whStock = decimal.Parse(await whStockRes.Content.ReadAsStringAsync());
         Assert.Equal(20m, whStock);
-
-        // Conservation of inventory: 30 (supplier) + 20 (warehouse) == 50 (initial)
-        Assert.Equal(50m, supSummary.OnHandQuantity + whStock);
     }
 
     [Fact]
-    public async Task Test7_PartialReceipt_AndCancellation_PreservesRemainingReservation()
+    public async Task Test7_PartialReceipt_AndCancellation_PreservesPartiallyReceivedGuard()
     {
         // ARRANGE: Supplier starts with 50 units. Order 40 units.
         var ctx = await SeedScenarioAsync();
@@ -494,14 +415,6 @@ public class SupplierWarehouseCapabilityIntegrationTests : IClassFixture<CustomW
         var partRes = await _client.PostAsJsonAsync($"/api/purchase-orders/{po.Id}/receive", partialReceiveReq);
         Assert.Equal(HttpStatusCode.OK, partRes.StatusCode);
 
-        // ASSERT 1: Supplier On-Hand = 35 (50 - 15), Reserved = 25 (40 - 15), ATP = 10 (35 - 25)
-        var supStockRes1 = await _client.GetAsync($"/api/suppliers/{ctx.ElectronicsSupplierId}/stock/{ctx.PhoneProductId}");
-        var sup1 = await supStockRes1.Content.ReadFromJsonAsync<SupplierStockSummaryResponse>();
-        Assert.NotNull(sup1);
-        Assert.Equal(35m, sup1.OnHandQuantity);
-        Assert.Equal(25m, sup1.ReservedQuantity);
-        Assert.Equal(10m, sup1.AvailableToPromiseQuantity);
-
         // ACT 2: Attempting to cancel a partially received PO is rejected
         var cancelRes = await _client.PostAsync($"/api/purchase-orders/{po.Id}/cancel?reason=Backorder+cancelled", null);
         Assert.Equal(HttpStatusCode.BadRequest, cancelRes.StatusCode);
@@ -520,13 +433,9 @@ public class SupplierWarehouseCapabilityIntegrationTests : IClassFixture<CustomW
         var finalRes = await _client.PostAsJsonAsync($"/api/purchase-orders/{po.Id}/receive", finalReceiveReq);
         Assert.Equal(HttpStatusCode.OK, finalRes.StatusCode);
 
-        // ASSERT 2: Full order received. On-Hand = 10 (50 - 40), Reserved = 0, ATP = 10
-        var supStockRes2 = await _client.GetAsync($"/api/suppliers/{ctx.ElectronicsSupplierId}/stock/{ctx.PhoneProductId}");
-        var sup2 = await supStockRes2.Content.ReadFromJsonAsync<SupplierStockSummaryResponse>();
-        Assert.NotNull(sup2);
-        Assert.Equal(10m, sup2.OnHandQuantity);
-        Assert.Equal(0m, sup2.ReservedQuantity);
-        Assert.Equal(10m, sup2.AvailableToPromiseQuantity);
+        var finalPo = await finalRes.Content.ReadFromJsonAsync<PurchaseOrderResponse>();
+        Assert.NotNull(finalPo);
+        Assert.Equal("Received", finalPo.Status);
     }
 
     [Fact]
@@ -574,56 +483,6 @@ public class SupplierWarehouseCapabilityIntegrationTests : IClassFixture<CustomW
     }
 
     [Fact]
-    public async Task Test9_ConcurrentPurchaseOrders_CompeteForLimitedStock_PreventOverselling()
-    {
-        // ARRANGE: Supplier has 50 units
-        var ctx = await SeedScenarioAsync();
-
-        // Order 1: 30 units
-        var po1Res = await _client.PostAsJsonAsync("/api/purchase-orders", new CreatePurchaseOrderRequest
-        {
-            SupplierId = ctx.ElectronicsSupplierId,
-            WarehouseId = ctx.ElectronicsWarehouseId,
-            Lines = new List<CreatePurchaseOrderLineRequest>
-            {
-                new() { ProductId = ctx.PhoneProductId, QuantityOrdered = 30m, UnitCost = 450.00m }
-            }
-        });
-        var po1 = await po1Res.Content.ReadFromJsonAsync<PurchaseOrderResponse>();
-        Assert.NotNull(po1);
-
-        // Order 2: 30 units (30 + 30 = 60 > 50)
-        var po2Res = await _client.PostAsJsonAsync("/api/purchase-orders", new CreatePurchaseOrderRequest
-        {
-            SupplierId = ctx.ElectronicsSupplierId,
-            WarehouseId = ctx.ElectronicsWarehouseId,
-            Lines = new List<CreatePurchaseOrderLineRequest>
-            {
-                new() { ProductId = ctx.PhoneProductId, QuantityOrdered = 30m, UnitCost = 450.00m }
-            }
-        });
-        var po2 = await po2Res.Content.ReadFromJsonAsync<PurchaseOrderResponse>();
-        Assert.NotNull(po2);
-
-        // ACT: Competing submissions
-        var t1 = _client.PostAsync($"/api/purchase-orders/{po1.Id}/submit", null);
-        var t2 = _client.PostAsync($"/api/purchase-orders/{po2.Id}/submit", null);
-        var responses = await Task.WhenAll(t1, t2);
-
-        // ASSERT: Exactly one succeeds, one fails
-        Assert.Equal(1, responses.Count(r => r.IsSuccessStatusCode));
-        Assert.Equal(1, responses.Count(r => !r.IsSuccessStatusCode));
-
-        // Total reserved cannot exceed on-hand
-        var stockRes = await _client.GetAsync($"/api/suppliers/{ctx.ElectronicsSupplierId}/stock/{ctx.PhoneProductId}");
-        var summary = await stockRes.Content.ReadFromJsonAsync<SupplierStockSummaryResponse>();
-        Assert.NotNull(summary);
-        Assert.Equal(50m, summary.OnHandQuantity);
-        Assert.Equal(30m, summary.ReservedQuantity);
-        Assert.Equal(20m, summary.AvailableToPromiseQuantity);
-    }
-
-    [Fact]
     public async Task Test10_SupplierProductCatalog_ReturnsProductsWithCategoryName()
     {
         // ARRANGE
@@ -642,28 +501,6 @@ public class SupplierWarehouseCapabilityIntegrationTests : IClassFixture<CustomW
         Assert.NotNull(phoneItem.CategoryName);
         Assert.Contains("Electronics", phoneItem.CategoryName, StringComparison.OrdinalIgnoreCase);
         Assert.True(phoneItem.IsPreferred);
-    }
-
-    [Fact]
-    public async Task Test11_SupplierStockSummary_ReturnsDatabaseAggregatedBalances_AndLastReplenishedAt()
-    {
-        // ARRANGE
-        var ctx = await SeedScenarioAsync();
-
-        // ACT: Get stock summary for Qusai Electronics
-        var response = await _client.GetAsync($"/api/suppliers/{ctx.ElectronicsSupplierId}/stock");
-
-        // ASSERT: 200 OK, populated balances and LastReplenishedAt
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var summaries = await response.Content.ReadFromJsonAsync<List<SupplierStockSummaryResponse>>();
-        Assert.NotNull(summaries);
-        Assert.NotEmpty(summaries);
-
-        var phoneStock = summaries.First(s => s.ProductId == ctx.PhoneProductId);
-        Assert.Equal(50m, phoneStock.OnHandQuantity);
-        Assert.Equal(50m, phoneStock.AvailableToPromiseQuantity);
-        Assert.NotNull(phoneStock.LastReplenishedAt);
-        Assert.True(phoneStock.LastReplenishedAt <= DateTime.UtcNow);
     }
 
     [Fact]

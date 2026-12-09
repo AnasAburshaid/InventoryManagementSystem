@@ -17,6 +17,9 @@ public partial class StockMovement
     [Column(TypeName = "decimal(18, 4)")]
     public decimal Quantity { get; set; }
 
+    [Column(TypeName = "decimal(18, 2)")]
+    public decimal? UnitCost { get; set; }
+
     public StockMovementType Type { get; set; }
 
     public Guid? AdjustmentReasonId { get; set; }
@@ -26,6 +29,9 @@ public partial class StockMovement
 
     [StringLength(100)]
     public string? ReferenceId { get; set; }
+
+    [StringLength(100)]
+    public string? FulfillmentReferenceNumber { get; set; }
 
     public Guid? LinkedMovementId { get; set; }
 

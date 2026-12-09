@@ -345,6 +345,18 @@ public class AnalyticsService : IAnalyticsService
             .Where(s => s.WarehouseId == filter.WarehouseId && s.SellingPrice != null)
             .ToDictionaryAsync(s => s.ProductId, s => s.SellingPrice);
 
+        var ledgerCostStats = await _context.StockMovements
+            .AsNoTracking()
+            .Where(sm => sm.WarehouseId == filter.WarehouseId && sm.Type == StockMovementType.Purchase && sm.UnitCost.HasValue)
+            .GroupBy(sm => sm.ProductId)
+            .Select(g => new
+            {
+                ProductId = g.Key,
+                TotalQty = g.Sum(sm => sm.Quantity),
+                TotalCost = g.Sum(sm => sm.Quantity * sm.UnitCost!.Value)
+            })
+            .ToDictionaryAsync(x => x.ProductId);
+
         var receivedCostStats = await _context.PurchaseOrderLines
             .AsNoTracking()
             .Where(l => l.PurchaseOrder.WarehouseId == filter.WarehouseId && l.QuantityReceived > 0)
@@ -378,7 +390,11 @@ public class AnalyticsService : IAnalyticsService
                 : (p.SellingPrice > 0 ? p.SellingPrice : null);
 
             decimal? avgCost = null;
-            if (receivedCostStats.TryGetValue(p.Id, out var costStat) && costStat.TotalQty > 0)
+            if (ledgerCostStats.TryGetValue(p.Id, out var ledgerStat) && ledgerStat.TotalQty > 0)
+            {
+                avgCost = decimal.Round(ledgerStat.TotalCost / ledgerStat.TotalQty, 2, MidpointRounding.AwayFromZero);
+            }
+            else if (receivedCostStats.TryGetValue(p.Id, out var costStat) && costStat.TotalQty > 0)
             {
                 avgCost = decimal.Round(costStat.TotalCost / costStat.TotalQty, 2, MidpointRounding.AwayFromZero);
             }
@@ -580,33 +596,19 @@ public class AnalyticsService : IAnalyticsService
 
         if (supplier == null) return null;
 
-        // Load all stock movements for this supplier
-        var stockMovements = await _context.SupplierStockMovements
+        // Load received quantities per product from PurchaseOrders for this supplier
+        var receivedByProduct = await _context.PurchaseOrderLines
             .AsNoTracking()
-            .Where(ssm => ssm.SupplierId == supplierId)
-            .ToListAsync();
+            .Where(l => l.PurchaseOrder.SupplierId == supplierId && l.QuantityReceived > 0)
+            .GroupBy(l => l.ProductId)
+            .Select(g => new { ProductId = g.Key, TotalReceived = g.Sum(l => l.QuantityReceived) })
+            .ToDictionaryAsync(x => x.ProductId, x => x.TotalReceived);
 
         var productPerformance = new List<SupplierProductPerformanceDto>();
 
         foreach (var sp in supplier.SupplierProducts.Where(p => p.IsActive))
         {
-            var pMovements = stockMovements.Where(m => m.ProductId == sp.ProductId).ToList();
-
-            decimal replenishments = pMovements.Where(m => m.MovementType == SupplierStockMovementType.ExternalReplenishment).Sum(m => m.Quantity);
-            decimal adjIn = pMovements.Where(m => m.MovementType == SupplierStockMovementType.AdjustmentIn).Sum(m => m.Quantity);
-            decimal adjOut = pMovements.Where(m => m.MovementType == SupplierStockMovementType.AdjustmentOut).Sum(m => m.Quantity);
-            decimal fulfilled = pMovements.Where(m => m.MovementType == SupplierStockMovementType.OrderFulfilledToWarehouse).Sum(m => m.Quantity);
-
-            decimal onHand = Math.Max(0m, replenishments + adjIn - adjOut - fulfilled);
-
-            decimal reserved = pMovements.Where(m => m.MovementType == SupplierStockMovementType.OrderReserved).Sum(m => m.Quantity)
-                             - pMovements.Where(m => m.MovementType == SupplierStockMovementType.OrderReleased ||
-                                                    (m.MovementType == SupplierStockMovementType.OrderFulfilledToWarehouse &&
-                                                     m.ReferenceType == "PurchaseOrder" &&
-                                                     (m.ReferenceId == null || !m.ReferenceId.Contains("DIRECT-RECEIPT")))).Sum(m => m.Quantity);
-            reserved = Math.Max(0m, reserved);
-
-            decimal atp = Math.Max(0m, onHand - reserved);
+            decimal fulfilled = receivedByProduct.TryGetValue(sp.ProductId, out var qty) ? qty : 0m;
 
             productPerformance.Add(new SupplierProductPerformanceDto
             {
@@ -618,16 +620,14 @@ public class AnalyticsService : IAnalyticsService
                 LastPurchasePrice = sp.LastPurchasePrice,
                 LeadTimeDays = sp.LeadTimeDays,
                 IsPreferred = sp.IsPreferred,
-                OnHand = onHand,
-                Reserved = reserved,
-                AvailableToPromise = atp,
+                OnHand = 0m,
+                Reserved = 0m,
+                AvailableToPromise = 0m,
                 TotalSupplied = fulfilled
             });
         }
 
-        var totalFulfilled = stockMovements
-            .Where(m => m.MovementType == SupplierStockMovementType.OrderFulfilledToWarehouse)
-            .Sum(m => m.Quantity);
+        var totalFulfilled = receivedByProduct.Values.Sum();
 
         var totalPOs = await _context.PurchaseOrders
             .CountAsync(po => po.SupplierId == supplierId && po.Status == "Received");

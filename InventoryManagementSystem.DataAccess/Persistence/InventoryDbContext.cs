@@ -26,6 +26,8 @@ public partial class InventoryDbContext : DbContext
     public virtual DbSet<UnitOfMeasure> UnitOfMeasures { get; set; }
     public virtual DbSet<PurchaseOrder> PurchaseOrders { get; set; }
     public virtual DbSet<PurchaseOrderLine> PurchaseOrderLines { get; set; }
+    public virtual DbSet<GoodsReceipt> GoodsReceipts { get; set; }
+    public virtual DbSet<GoodsReceiptLine> GoodsReceiptLines { get; set; }
     public virtual DbSet<SalesOrder> SalesOrders { get; set; }
     public virtual DbSet<SalesOrderLine> SalesOrderLines { get; set; }
 
@@ -192,6 +194,10 @@ public partial class InventoryDbContext : DbContext
                 .HasConversion<string>()
                 .HasColumnName("MovementType");
 
+            entity.HasIndex(e => new { e.ReferenceType, e.ReferenceId, e.FulfillmentReferenceNumber }, "UX_StockMovement_SO_FulfillmentRef")
+                .IsUnique()
+                .HasFilter("[FulfillmentReferenceNumber] IS NOT NULL");
+
             entity.HasIndex(e => new { e.WarehouseId, e.CreatedAt }, "IX_StockMovement_WarehouseId_CreatedAt");
             entity.HasIndex(e => new { e.WarehouseId, e.ProductId }, "IX_StockMovement_WarehouseId_ProductId_Covering")
                 .IncludeProperties(e => new { e.Type, e.Quantity, e.CreatedAt });
@@ -235,6 +241,58 @@ public partial class InventoryDbContext : DbContext
                 .HasForeignKey(d => d.ProductId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("FK_PurchaseOrderLine_Product");
+        });
+
+        modelBuilder.Entity<GoodsReceipt>(entity =>
+        {
+            entity.Property(e => e.Id).HasDefaultValueSql("(newid())");
+            entity.Property(e => e.ReceivedAt).HasDefaultValueSql("(sysutcdatetime())");
+
+            entity.HasIndex(e => new { e.PurchaseOrderId, e.ReceiptReferenceNumber }, "UX_GoodsReceipt_PO_Reference")
+                .IsUnique()
+                .HasFilter("[ReceiptReferenceNumber] IS NOT NULL");
+
+            entity.HasOne(d => d.PurchaseOrder)
+                .WithMany(p => p.GoodsReceipts)
+                .HasForeignKey(d => d.PurchaseOrderId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_GoodsReceipt_PurchaseOrder");
+
+            entity.HasOne(d => d.Warehouse)
+                .WithMany()
+                .HasForeignKey(d => d.WarehouseId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_GoodsReceipt_Warehouse");
+        });
+
+        modelBuilder.Entity<GoodsReceiptLine>(entity =>
+        {
+            entity.Property(e => e.Id).HasDefaultValueSql("(newid())");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
+
+            entity.HasOne(d => d.GoodsReceipt)
+                .WithMany(p => p.GoodsReceiptLines)
+                .HasForeignKey(d => d.GoodsReceiptId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_GoodsReceiptLine_GoodsReceipt");
+
+            entity.HasOne(d => d.PurchaseOrderLine)
+                .WithMany()
+                .HasForeignKey(d => d.PurchaseOrderLineId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_GoodsReceiptLine_PurchaseOrderLine");
+
+            entity.HasOne(d => d.Product)
+                .WithMany()
+                .HasForeignKey(d => d.ProductId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_GoodsReceiptLine_Product");
+
+            entity.HasOne(d => d.StockMovement)
+                .WithMany()
+                .HasForeignKey(d => d.StockMovementId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_GoodsReceiptLine_StockMovement");
         });
 
         modelBuilder.Entity<SalesOrder>(entity =>

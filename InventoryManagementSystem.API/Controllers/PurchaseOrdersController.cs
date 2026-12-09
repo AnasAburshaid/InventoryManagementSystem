@@ -177,6 +177,20 @@ public class PurchaseOrdersController : ControllerBase
         }
     }
 
+    [HttpGet("{id:guid}/receipts")]
+    [ProducesResponseType(typeof(IReadOnlyCollection<GoodsReceiptResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyCollection<GoodsReceiptResponse>>> GetReceipts(Guid id)
+    {
+        var receipts = await _purchaseOrderService.GetReceiptsAsync(id);
+        if (receipts == null)
+        {
+            return NotFound(new { message = "Purchase order was not found." });
+        }
+
+        return Ok(receipts);
+    }
+
     [HttpPost("{id:guid}/receive")]
     [ProducesResponseType(typeof(PurchaseOrderResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

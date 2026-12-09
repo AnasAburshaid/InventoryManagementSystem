@@ -19,6 +19,7 @@ public interface IPurchaseOrderService
     Task<PurchaseOrderOperationResult<PurchaseOrderResponse>> UpdateAsync(Guid id, UpdatePurchaseOrderRequest request);
     Task<PurchaseOrderOperationResult<PurchaseOrderResponse>> SubmitAsync(Guid id);
     Task<PurchaseOrderOperationResult<PurchaseOrderResponse>> ReceiveGoodsAsync(Guid id, ReceivePurchaseOrderRequest request);
+    Task<IReadOnlyCollection<GoodsReceiptResponse>?> GetReceiptsAsync(Guid purchaseOrderId);
     Task<PurchaseOrderOperationResult<PurchaseOrderResponse>> CancelAsync(Guid id, string? reason = null);
     Task<PurchaseOrderOperationResult<bool>> DeleteAsync(Guid id);
 }

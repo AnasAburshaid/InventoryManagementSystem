@@ -168,10 +168,10 @@ export default function ProductCatalogPicker({
                         const addedQty = addedQuantities[p.id] || 0;
                         const isAdded = addedQty > 0;
                         const supplierMeta = supplierPricesMap[p.id];
-                        const whPriceMeta = warehousePriceMap[p.id];
+                        const defaultSellPrice = p.defaultSellingPrice ?? p.DefaultSellingPrice ?? (p.sellingPrice > 0 ? p.sellingPrice : 0);
                         const displayPrice = isSales
-                            ? (whPriceMeta?.sellingPrice ?? p.sellingPrice ?? 0)
-                            : (supplierMeta?.price ?? p.sellingPrice ?? 0);
+                            ? defaultSellPrice
+                            : (supplierMeta?.price ?? defaultSellPrice ?? 0);
                         const isZeroStock = warehouseId && onHand <= 0;
                         const exceedsStock = isSales && warehouseId && addedQty > onHand;
 
@@ -224,8 +224,8 @@ export default function ProductCatalogPicker({
                                             )}
                                             <span className="font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
                                                 {displayPrice > 0
-                                                    ? `${isSales ? (whPriceMeta?.hasWarehouseSellingPrice ? 'Warehouse selling price: ' : 'Selling price: ') : 'Supplier price: '}${formatCurrency(displayPrice)}`
-                                                    : (isSales ? 'Selling price not configured' : 'Supplier price not recorded')}
+                                                    ? `${isSales ? 'Default selling price: ' : 'Supplier price: '}${formatCurrency(displayPrice)}`
+                                                    : (isSales ? 'Default selling price not set' : 'Supplier price not recorded')}
                                             </span>
                                             {exceedsStock && (
                                                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
