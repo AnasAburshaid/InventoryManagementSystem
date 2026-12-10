@@ -43,8 +43,17 @@ dist/
 __pycache__/
 *.pyc
 
-# Local AI planning & notes
+# Local AI planning, skills & notes
+.agents/
+.claude/
+.ralph/
+AGENTS.md
 AI_PLAN.md
 FINALPLAN.md
 DEPLOYMENT_PLAN.md
 SmallTest.md
+docs/PLAN.md
+docs/TASK.md
+docs/superpowers/
+*REVIEW*.md
+*PLAN*.md
