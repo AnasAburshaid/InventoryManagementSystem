@@ -58,6 +58,7 @@ export default function OrderCreateWorkbench({
     const [supplierPriceState, setSupplierPriceState] = useState({ supplierId: '', map: {}, eligibleIds: null });
     const [allSupplierLinks, setAllSupplierLinks] = useState([]);
     const [productFirstModal, setProductFirstModal] = useState(null); // { product, loading, suppliers: [], error: '' }
+    const [mobilePane, setMobilePane] = useState('catalog'); // 'catalog' | 'cart'
 
     useEffect(() => {
         if (!isOpen || !isPurchase) return;
@@ -423,29 +424,29 @@ export default function OrderCreateWorkbench({
         : (submitting ? 'Creating Sales Order...' : 'Create Draft Sales Order');
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-2 sm:p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-0 sm:p-4 backdrop-blur-sm">
             <form
                 onSubmit={handleFormSubmit}
-                className="relative flex h-[92vh] max-h-[860px] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-950"
+                className="relative flex h-[100dvh] sm:h-[92vh] sm:max-h-[860px] w-full max-w-7xl flex-col overflow-hidden rounded-none sm:rounded-2xl border-0 sm:border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-950"
             >
                 {/* Top Header */}
-                <div className="flex items-center justify-between gap-4 border-b border-slate-200 bg-slate-50/80 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900/80">
-                    <div className="flex items-center gap-3">
+                <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/80 px-4 py-3 sm:px-5 sm:py-3.5 dark:border-slate-800 dark:bg-slate-900/80 shrink-0">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                         <div
-                            className={`flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-sm ${
+                            className={`flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ${
                                 isPurchase ? 'bg-blue-600' : 'bg-violet-600'
                             }`}
                         >
-                            <HeaderIcon className="h-5 w-5" />
+                            <HeaderIcon className="h-4 w-4 sm:h-5 sm:w-5" />
                         </div>
-                        <div>
-                            <h2 className="text-base font-bold text-slate-900 dark:text-white sm:text-lg">
+                        <div className="min-w-0">
+                            <h2 className="text-base font-bold text-slate-900 dark:text-white sm:text-lg truncate">
                                 {isPurchase ? 'Create Purchase Order' : 'Create Sales Order'}
                             </h2>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                            <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
                                 {isPurchase
-                                    ? 'Saves as Draft — warehouse stock remains unchanged until confirmed and received.'
-                                    : 'Saves as Draft — warehouse stock remains unchanged until confirmed and dispatched.'}
+                                    ? 'Saves as Draft until confirmed and received.'
+                                    : 'Saves as Draft until confirmed and dispatched.'}
                             </p>
                         </div>
                     </div>
@@ -453,14 +454,57 @@ export default function OrderCreateWorkbench({
                         type="button"
                         onClick={onClose}
                         aria-label="Close"
-                        className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
+                        className="inline-flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 active:scale-[0.97] touch-manipulation dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
                     >
                         <X className="h-4 w-4" />
                     </button>
                 </div>
 
-                {/* Order Metadata Strip (Warehouse first for PO) */}
-                <div className="grid grid-cols-1 gap-3 border-b border-slate-200 bg-white px-5 py-3.5 sm:grid-cols-2 lg:grid-cols-12 dark:border-slate-800 dark:bg-slate-950">
+                {/* Mobile 2-Tab Switcher (prevents nested scroll traps on phones) */}
+                <div
+                    role="tablist"
+                    aria-label="Order creation steps"
+                    className="grid grid-cols-2 gap-1.5 border-b border-slate-200 bg-slate-100 p-2 dark:border-slate-800 dark:bg-slate-900 lg:hidden shrink-0"
+                >
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={mobilePane === 'catalog'}
+                        onClick={() => setMobilePane('catalog')}
+                        className={`min-h-[44px] rounded-xl px-3 py-2 text-xs font-bold transition touch-manipulation ${
+                            mobilePane === 'catalog'
+                                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                                : 'text-slate-600 dark:text-slate-400'
+                        }`}
+                    >
+                        1. Details &amp; Products
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={mobilePane === 'cart'}
+                        onClick={() => setMobilePane('cart')}
+                        className={`min-h-[44px] rounded-xl px-3 py-2 text-xs font-bold transition touch-manipulation flex items-center justify-center gap-1.5 ${
+                            mobilePane === 'cart'
+                                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                                : 'text-slate-600 dark:text-slate-400'
+                        }`}
+                    >
+                        <span>2. Order Cart</span>
+                        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
+                            activeLines.length > 0
+                                ? (isPurchase ? 'bg-blue-600 text-white' : 'bg-violet-600 text-white')
+                                : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                        }`}>
+                            {activeLines.length}
+                        </span>
+                    </button>
+                </div>
+
+                {/* Mobile: single smooth scroll container for Metadata + Active Pane; Desktop: pinned metadata + split-pane */}
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain lg:overflow-hidden">
+                    {/* Metadata Strip (scrolls naturally with catalog on mobile; pinned above split-pane on lg+) */}
+                    <div className={`${mobilePane === 'catalog' ? 'grid' : 'hidden'} lg:grid grid-cols-1 gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-5 sm:py-3.5 sm:grid-cols-2 lg:grid-cols-12 dark:border-slate-800 dark:bg-slate-950 shrink-0`}>
                     <div className="lg:col-span-3 lg:order-1">
                         <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                             {isPurchase ? 'Destination Warehouse *' : 'Warehouse *'}
@@ -479,7 +523,7 @@ export default function OrderCreateWorkbench({
                                     }
                                 }}
                                 aria-label="Warehouse"
-                                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-xs font-medium text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-base sm:text-xs font-medium text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                             >
                                 <option value="">Select Warehouse</option>
                                 {warehouses.map((w) => (
@@ -512,7 +556,7 @@ export default function OrderCreateWorkbench({
                                 required
                                 value={orderDate}
                                 onChange={(e) => onOrderDateChange(e.target.value)}
-                                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-2.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-2.5 text-base sm:text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                             />
                         </div>
                     </div>
@@ -526,7 +570,7 @@ export default function OrderCreateWorkbench({
                                 type="date"
                                 value={expectedDate}
                                 onChange={(e) => onExpectedDateChange(e.target.value)}
-                                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base sm:text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                             />
                         </div>
                     )}
@@ -543,17 +587,17 @@ export default function OrderCreateWorkbench({
                                     value={notes}
                                     onChange={(e) => onNotesChange(e.target.value)}
                                     placeholder="Customer PO, delivery instructions..."
-                                    className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-xs text-slate-900 focus:border-violet-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-base sm:text-xs text-slate-900 focus:border-violet-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                                 />
                             </div>
                         </div>
                     )}
                 </div>
 
-                {/* Split-Pane Main Workspace */}
-                <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-12">
+                {/* Split-Pane Main Workspace (flows inside outer scroll on mobile; side-by-side split-scroll on lg+) */}
+                <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:grid-cols-12">
                     {/* Left: Product Discovery Catalog */}
-                    <div className="relative flex min-h-0 flex-col border-b border-slate-200 p-4 lg:col-span-7 lg:border-b-0 lg:border-r dark:border-slate-800">
+                    <div className={`${mobilePane === 'catalog' ? 'flex' : 'hidden'} lg:flex relative min-h-0 flex-col border-b border-slate-200 p-3 sm:p-4 lg:col-span-7 lg:border-b-0 lg:border-r dark:border-slate-800`}>
                         {!warehouseId ? (
                             <div className="flex h-full min-h-[260px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center dark:border-slate-700 dark:bg-slate-900/40">
                                 <Warehouse className="mb-2.5 h-8 w-8 text-slate-400" />
@@ -644,7 +688,7 @@ export default function OrderCreateWorkbench({
                     </div>
 
                     {/* Right: Order Lines & Review */}
-                    <div className="flex min-h-0 flex-col bg-slate-50/70 lg:col-span-5 dark:bg-slate-900/40">
+                    <div className={`${mobilePane === 'cart' ? 'flex' : 'hidden'} lg:flex min-h-0 flex-col bg-slate-50/70 lg:col-span-5 dark:bg-slate-900/40`}>
                         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
                             <div className="flex items-center gap-2">
                                 <PackageCheck className="h-4 w-4 text-slate-600 dark:text-slate-300" />
@@ -674,7 +718,7 @@ export default function OrderCreateWorkbench({
                                     value={notes}
                                     onChange={(e) => onNotesChange(e.target.value)}
                                     placeholder="Optional notes or supplier reference..."
-                                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                                    className="w-full min-h-[42px] sm:min-h-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-base sm:text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                 />
                             </div>
                         )}
@@ -690,7 +734,7 @@ export default function OrderCreateWorkbench({
                         )}
 
                         {/* Cart Items */}
-                        <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
+                        <div className="space-y-2.5 p-4 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
                             {activeLines.length === 0 ? (
                                 <div className="flex h-full min-h-[180px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/60 p-6 text-center dark:border-slate-700 dark:bg-slate-900/40">
                                     <ShoppingCart className="mb-2 h-8 w-8 text-slate-300 dark:text-slate-600" />
@@ -748,25 +792,26 @@ export default function OrderCreateWorkbench({
                                                     type="button"
                                                     onClick={() => handleRemoveLine(index)}
                                                     aria-label={`Remove ${product?.name || 'line'}`}
-                                                    className="rounded-lg p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                                                    className="inline-flex h-10 w-10 sm:h-auto sm:w-auto items-center justify-center rounded-lg p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600 touch-manipulation dark:hover:bg-red-950/40 dark:hover:text-red-400"
                                                 >
                                                     <Trash2 className="h-4 w-4" />
                                                 </button>
                                             </div>
 
-                                            <div className="mt-2.5 flex items-center justify-between gap-2">
+                                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                                                 {/* Quantity Stepper */}
                                                 <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
                                                     <button
                                                         type="button"
                                                         onClick={() => handleUpdateLine(index, 'quantityOrdered', Math.max(1, qty - 1))}
                                                         aria-label="Decrease quantity"
-                                                        className="px-2 py-1.5 text-slate-600 transition hover:text-slate-900 active:scale-[0.95] dark:text-slate-300 dark:hover:text-white"
+                                                        className="inline-flex h-10 w-10 sm:h-auto sm:w-auto items-center justify-center px-2 py-1.5 text-slate-600 transition hover:text-slate-900 active:scale-[0.95] touch-manipulation dark:text-slate-300 dark:hover:text-white"
                                                     >
                                                         <Minus className="h-3.5 w-3.5" />
                                                     </button>
                                                     <input
                                                         type="number"
+                                                        inputMode="numeric"
                                                         min="1"
                                                         step="1"
                                                         required
@@ -785,13 +830,13 @@ export default function OrderCreateWorkbench({
                                                                 );
                                                             }
                                                         }}
-                                                        className="w-12 bg-transparent text-center font-mono text-xs font-bold tabular-nums text-slate-900 focus:outline-none dark:text-white"
+                                                        className="w-12 bg-transparent text-center font-mono text-base sm:text-xs font-bold tabular-nums text-slate-900 focus:outline-none dark:text-white"
                                                     />
                                                     <button
                                                         type="button"
                                                         onClick={() => handleUpdateLine(index, 'quantityOrdered', qty + 1)}
                                                         aria-label="Increase quantity"
-                                                        className="px-2 py-1.5 text-slate-600 transition hover:text-slate-900 active:scale-[0.95] dark:text-slate-300 dark:hover:text-white"
+                                                        className="inline-flex h-10 w-10 sm:h-auto sm:w-auto items-center justify-center px-2 py-1.5 text-slate-600 transition hover:text-slate-900 active:scale-[0.95] touch-manipulation dark:text-slate-300 dark:hover:text-white"
                                                     >
                                                         <Plus className="h-3.5 w-3.5" />
                                                     </button>
@@ -816,13 +861,14 @@ export default function OrderCreateWorkbench({
                                                             </span>
                                                             <input
                                                                 type="number"
+                                                                inputMode="decimal"
                                                                 min="0.01"
                                                                 step="0.01"
                                                                 required
                                                                 aria-label="Unit Price"
                                                                 value={line[priceField]}
                                                                 onChange={(e) => handleUpdateLine(index, priceField, e.target.value)}
-                                                                className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-5 pr-2 text-right font-mono text-xs font-semibold tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                                                className="w-full min-h-[40px] sm:min-h-0 rounded-lg border border-slate-200 bg-white py-1.5 pl-5 pr-2 text-right font-mono text-base sm:text-xs font-semibold tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                                                             />
                                                         </div>
                                                     )}
@@ -857,8 +903,8 @@ export default function OrderCreateWorkbench({
                             )}
                         </div>
 
-                        {/* Validation / Status Feedback + Sticky Footer */}
-                        <div className="border-t border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
+                        {/* Validation / Status Feedback + Desktop Sticky Footer */}
+                        <div className="hidden lg:block border-t border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
                             {error && (
                                 <div className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
                                     {error}
@@ -906,6 +952,60 @@ export default function OrderCreateWorkbench({
                                 </button>
                             </div>
                         </div>
+                    </div>
+                </div>
+                </div>
+
+                {/* Mobile Sticky Bottom Action Bar (lg:hidden) */}
+                <div className="lg:hidden shrink-0 border-t border-slate-200 bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-950 space-y-2.5">
+                    {error && (
+                        <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+                            {error}
+                        </div>
+                    )}
+                    {success && (
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                            {success}
+                        </div>
+                    )}
+                    <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
+                                {totalUnits} {totalUnits === 1 ? 'unit' : 'units'} · {activeLines.length} {activeLines.length === 1 ? 'line' : 'lines'}
+                            </span>
+                            <span
+                                className={`font-mono text-base font-extrabold tabular-nums ${
+                                    isPurchase
+                                        ? 'text-blue-600 dark:text-blue-400'
+                                        : 'text-violet-600 dark:text-violet-400'
+                                }`}
+                            >
+                                {formatCurrency(grandTotal)}
+                            </span>
+                        </div>
+                        {mobilePane === 'catalog' ? (
+                            <button
+                                type="button"
+                                onClick={() => setMobilePane('cart')}
+                                className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-sm transition active:scale-[0.98] touch-manipulation ${
+                                    isPurchase ? 'bg-blue-600' : 'bg-violet-600'
+                                }`}
+                            >
+                                <span>Review Cart ({activeLines.length})</span>
+                            </button>
+                        ) : (
+                            <button
+                                type="submit"
+                                disabled={submitting || activeLines.length === 0 || !partnerId || !warehouseId || missingPoPriceCount > 0}
+                                className={`inline-flex min-h-[44px] flex-1 max-w-[240px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-sm transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 touch-manipulation ${
+                                    isPurchase
+                                        ? 'bg-blue-600 hover:bg-blue-700'
+                                        : 'bg-violet-600 hover:bg-violet-700'
+                                }`}
+                            >
+                                {submitLabel}
+                            </button>
+                        )}
                     </div>
                 </div>
             </form>

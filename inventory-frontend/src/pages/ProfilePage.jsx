@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { profileService } from '../services/profileService';
 
 const panel = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700';
-const button = 'rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60';
+const button = 'min-h-[44px] w-full sm:w-auto rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 touch-manipulation';
 
 function errorMessages(error, fallback) {
     const { data, status } = error.response || {};
@@ -32,7 +32,7 @@ function Field({ id, label, hint, ...input }) {
         <div>
             <label htmlFor={id} className="mb-1.5 block text-sm font-medium">{label}</label>
             <input id={id} {...input} aria-describedby={hint ? `${id}-hint` : undefined}
-                className="w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60 dark:border-slate-600" />
+                className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 bg-transparent px-3 py-2.5 text-base sm:text-sm focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60 dark:border-slate-600" />
             {hint && <p id={`${id}-hint`} className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">{hint}</p>}
         </div>
     );

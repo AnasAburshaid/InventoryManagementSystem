@@ -349,9 +349,9 @@ export const WarehouseDetailPage = () => {
                         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 shadow-sm">
                             <Warehouse className="h-6 w-6" />
                         </div>
-                        <div>
-                            <div className="flex items-center gap-2.5">
-                                <h1 className="text-2xl font-bold text-slate-900">{warehouse.name}</h1>
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 break-words">{warehouse.name}</h1>
                                 <span className="font-mono text-xs font-semibold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
                                     {warehouse.code}
                                 </span>
@@ -383,10 +383,10 @@ export const WarehouseDetailPage = () => {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex border-b border-slate-200">
+            <div className="flex overflow-x-auto flex-nowrap whitespace-nowrap border-b border-slate-200 -mx-1 px-1">
                 <button
                     onClick={() => setActiveTab('inventory')}
-                    className={`flex items-center gap-2 border-b-2 px-5 py-3 text-xs font-semibold transition ${
+                    className={`flex min-h-[44px] shrink-0 items-center gap-2 border-b-2 px-4 sm:px-5 py-3 text-xs font-semibold transition touch-manipulation ${
                         activeTab === 'inventory'
                             ? 'border-blue-600 text-blue-600'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -398,7 +398,7 @@ export const WarehouseDetailPage = () => {
 
                 {canViewHistory && (<button
                     onClick={() => setActiveTab('history')}
-                    className={`flex items-center gap-2 border-b-2 px-5 py-3 text-xs font-semibold transition ${
+                    className={`flex min-h-[44px] shrink-0 items-center gap-2 border-b-2 px-4 sm:px-5 py-3 text-xs font-semibold transition touch-manipulation ${
                         activeTab === 'history'
                             ? 'border-blue-600 text-blue-600'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -410,7 +410,7 @@ export const WarehouseDetailPage = () => {
 
                 <button
                     onClick={() => setActiveTab('categories')}
-                    className={`flex items-center gap-2 border-b-2 px-5 py-3 text-xs font-semibold transition ${
+                    className={`flex min-h-[44px] shrink-0 items-center gap-2 border-b-2 px-4 sm:px-5 py-3 text-xs font-semibold transition touch-manipulation ${
                         activeTab === 'categories'
                             ? 'border-blue-600 text-blue-600'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -422,7 +422,7 @@ export const WarehouseDetailPage = () => {
 
                 <button
                     onClick={() => setActiveTab('analytics')}
-                    className={`flex items-center gap-2 border-b-2 px-5 py-3 text-xs font-semibold transition ${
+                    className={`flex min-h-[44px] shrink-0 items-center gap-2 border-b-2 px-4 sm:px-5 py-3 text-xs font-semibold transition touch-manipulation ${
                         activeTab === 'analytics'
                             ? 'border-blue-600 text-blue-600'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -445,7 +445,7 @@ export const WarehouseDetailPage = () => {
                                 value={invSearch}
                                 onChange={(e) => { setInvSearch(e.target.value); setInventoryPage(1); }}
                                 placeholder="Search products, SKU..."
-                                className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-xs text-slate-900 outline-none focus:bg-white focus:border-blue-500"
+                                className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:border-blue-500"
                             />
                         </div>
 
@@ -453,7 +453,7 @@ export const WarehouseDetailPage = () => {
                             <select
                                 value={invCategory}
                                 onChange={(e) => { setInvCategory(e.target.value); setInventoryPage(1); }}
-                                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none focus:bg-white focus:border-blue-500"
+                                className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:border-blue-500"
                             >
                                 <option value="">All Categories</option>
                                 {categories.map(c => (
@@ -466,7 +466,7 @@ export const WarehouseDetailPage = () => {
                             <select
                                 value={invBrand}
                                 onChange={(e) => { setInvBrand(e.target.value); setInventoryPage(1); }}
-                                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none focus:bg-white focus:border-blue-500"
+                                className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:border-blue-500"
                             >
                                 <option value="">All Brands</option>
                                 {brands.map(b => (
@@ -479,7 +479,7 @@ export const WarehouseDetailPage = () => {
                             <select
                                 value={invStatus}
                                 onChange={(e) => { setInvStatus(e.target.value); setInventoryPage(1); }}
-                                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none focus:bg-white focus:border-blue-500 font-medium"
+                                className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:border-blue-500 font-medium"
                             >
                                 <option value="All">All Statuses</option>
                                 <option value="InStock">In Stock Only</option>
@@ -870,7 +870,7 @@ export const WarehouseDetailPage = () => {
                                         type="date"
                                         value={histFromDate}
                                         onChange={(e) => { setHistFromDate(e.target.value); setHistoryPage(1); }}
-                                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-500"
+                                        className="min-h-[42px] sm:min-h-0 rounded-lg border border-slate-300 px-3 py-1.5 text-base sm:text-xs text-slate-800 outline-none focus:border-blue-500"
                                     />
                                 </div>
                                 <div className="flex items-center gap-2 text-xs">
@@ -879,7 +879,7 @@ export const WarehouseDetailPage = () => {
                                         type="date"
                                         value={histToDate}
                                         onChange={(e) => { setHistToDate(e.target.value); setHistoryPage(1); }}
-                                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-500"
+                                        className="min-h-[42px] sm:min-h-0 rounded-lg border border-slate-300 px-3 py-1.5 text-base sm:text-xs text-slate-800 outline-none focus:border-blue-500"
                                     />
                                 </div>
                             </div>
@@ -894,15 +894,15 @@ export const WarehouseDetailPage = () => {
                                     value={histSearch}
                                     onChange={(e) => { setHistSearch(e.target.value); setHistoryPage(1); }}
                                     placeholder="Filter by product name, SKU, or document ref..."
-                                    className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-xs text-slate-900 outline-none focus:bg-white focus:border-blue-500"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:border-blue-500"
                                 />
                             </div>
 
-                            <div className="w-48">
+                            <div className="w-full sm:w-48">
                                 <select
                                     value={histType}
                                     onChange={(e) => { setHistType(e.target.value); setHistoryPage(1); }}
-                                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none focus:bg-white focus:border-blue-500"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:border-blue-500"
                                 >
                                     <option value="">All Movement Types</option>
                                     <option value="Purchase">Purchase (Receipt)</option>
@@ -917,7 +917,7 @@ export const WarehouseDetailPage = () => {
                             <button
                                 onClick={fetchHistory}
                                 disabled={historyLoading}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
+                                className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50 touch-manipulation"
                             >
                                 <RefreshCw className={`h-3.5 w-3.5 ${historyLoading ? 'animate-spin text-blue-600' : ''}`} />
                                 <span>Filter</span>
@@ -1518,13 +1518,14 @@ export const WarehouseDetailPage = () => {
                             </div>
                             <button
                                 onClick={() => setSelectedProduct(null)}
-                                className="text-slate-400 hover:text-slate-600 transition"
+                                aria-label="Close product movements"
+                                className="inline-flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 transition touch-manipulation"
                             >
                                 <X className="h-5 w-5" />
                             </button>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto overflow-x-auto">
+                        <div className="flex-1 overflow-y-auto overscroll-contain overflow-x-auto">
                             {productMovementsLoading ? (
                                 <div className="p-8 text-center">
                                     <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
@@ -1534,7 +1535,31 @@ export const WarehouseDetailPage = () => {
                                     No physical stock movements recorded for this product in this warehouse.
                                 </div>
                             ) : (
-                                <table className="w-full text-left text-xs">
+                                <>
+                                    <div className="sm:hidden divide-y divide-slate-100">
+                                        {productMovements.map((pm) => (
+                                            <div key={pm.id} className="py-3 space-y-1.5 text-xs">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                                        pm.netQuantityChange > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'
+                                                    }`}>
+                                                        {pm.movementType}
+                                                    </span>
+                                                    <span className={`font-mono font-bold ${
+                                                        pm.netQuantityChange > 0 ? 'text-emerald-600' : 'text-rose-600'
+                                                    }`}>
+                                                        {pm.netQuantityChange > 0 ? '+' : ''}{pm.netQuantityChange}
+                                                    </span>
+                                                </div>
+                                                <div className="text-slate-700">{pm.referenceType}: {pm.referenceId}</div>
+                                                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                                                    <span className="font-mono">{new Date(pm.createdAt).toLocaleDateString()}</span>
+                                                    <span>{pm.otherWarehouseName || '—'}</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    <table className="hidden sm:table w-full text-left text-xs">
                                     <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider sticky top-0">
                                         <tr>
                                             <th className="px-3 py-2">Date (UTC)</th>
@@ -1566,13 +1591,14 @@ export const WarehouseDetailPage = () => {
                                         ))}
                                     </tbody>
                                 </table>
+                                </>
                             )}
                         </div>
 
                         <div className="flex justify-end pt-3 border-t border-slate-100">
                             <button
                                 onClick={() => setSelectedProduct(null)}
-                                className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition"
+                                className="min-h-[44px] sm:min-h-0 w-full sm:w-auto px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition touch-manipulation"
                             >
                                 Close
                             </button>
@@ -1635,12 +1661,13 @@ export const WarehouseDetailPage = () => {
                             </label>
                             <input
                                 type="number"
+                                inputMode="decimal"
                                 step="0.01"
                                 min="0"
                                 value={priceInput}
                                 onChange={(e) => setPriceInput(e.target.value)}
                                 placeholder="Leave blank to clear warehouse override"
-                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 focus:border-violet-500 focus:outline-none"
+                                className="w-full min-h-[44px] rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm font-mono text-slate-900 focus:border-violet-500 focus:outline-none"
                             />
                             <p className="mt-1.5 text-[11px] text-slate-500">
                                 Applies to new Sales Orders created for <strong>{warehouse?.name}</strong>. Existing Sales Orders retain their recorded prices.
@@ -1651,14 +1678,14 @@ export const WarehouseDetailPage = () => {
                             <button
                                 type="button"
                                 onClick={() => setEditingPriceItem(null)}
-                                className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                className="min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 touch-manipulation"
                             >
                                 Cancel
                             </button>
                             <button
                                 type="submit"
                                 disabled={savingPrice}
-                                className="px-4 py-2 rounded-lg bg-violet-600 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
+                                className="min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial px-4 py-2 rounded-lg bg-violet-600 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-60 touch-manipulation"
                             >
                                 {savingPrice ? 'Saving...' : 'Save Selling Price'}
                             </button>

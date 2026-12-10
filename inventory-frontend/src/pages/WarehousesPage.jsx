@@ -202,14 +202,14 @@ export const WarehousesPage = () => {
                     <button
                         onClick={fetchWarehouses}
                         disabled={loading}
-                        className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+                        className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 touch-manipulation cursor-pointer"
                     >
                         <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-blue-600' : ''}`} />
                         <span>Refresh</span>
                     </button>
                     {permissions.isAdmin && (<button
                         onClick={openCreateModal}
-                        className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-500 shadow-blue-500/20"
+                        className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-500 shadow-blue-500/20 touch-manipulation cursor-pointer"
                     >
                         <Plus className="h-4 w-4" />
                         <span>New Warehouse</span>
@@ -233,8 +233,18 @@ export const WarehousesPage = () => {
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Search by warehouse name, code, or address..."
-                        className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                        className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-200 bg-white pl-10 pr-9 py-2.5 text-base sm:text-xs text-slate-900 placeholder-slate-400 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                     />
+                    {search && (
+                        <button
+                            type="button"
+                            onClick={() => setSearch('')}
+                            aria-label="Clear warehouse search"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        >
+                            <X className="h-3.5 w-3.5" />
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -306,7 +316,7 @@ export const WarehousesPage = () => {
                             </div>
 
                             <div className="mt-5 border-t border-slate-100 pt-4 flex items-center justify-between gap-2 text-xs">
-                                <div className="flex items-center gap-1.5">
+                                <div className="flex items-center gap-1">
                                     {permissions.isAdmin && (
                                         <>
                                             {!wh.isActive && (
@@ -314,32 +324,35 @@ export const WarehousesPage = () => {
                                                     type="button"
                                                     onClick={(e) => handleReactivateWarehouse(e, wh)}
                                                     title="Activate warehouse"
-                                                    className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 transition"
+                                                    aria-label={`Activate ${wh.name}`}
+                                                    className="inline-flex h-10 w-10 sm:h-auto sm:w-auto items-center justify-center rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 transition touch-manipulation"
                                                 >
-                                                    <Power className="h-3.5 w-3.5" />
+                                                    <Power className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                                                 </button>
                                             )}
                                             <button
                                                 type="button"
                                                 onClick={(e) => openEditModal(e, wh)}
                                                 title="Edit warehouse"
-                                                className="rounded-lg p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-600 transition"
+                                                aria-label={`Edit ${wh.name}`}
+                                                className="inline-flex h-10 w-10 sm:h-auto sm:w-auto items-center justify-center rounded-lg p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-600 transition touch-manipulation"
                                             >
-                                                <Pencil className="h-3.5 w-3.5" />
+                                                <Pencil className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={(e) => openDeleteModal(e, wh)}
                                                 title="Delete warehouse"
-                                                className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 transition"
+                                                aria-label={`Delete ${wh.name}`}
+                                                className="inline-flex h-10 w-10 sm:h-auto sm:w-auto items-center justify-center rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 transition touch-manipulation"
                                             >
-                                                <Trash2 className="h-3.5 w-3.5" />
+                                                <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                                             </button>
                                         </>
                                     )}
                                 </div>
-                                <span className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 group-hover:bg-blue-100 transition">
-                                    <span>View Inventory & Details</span>
+                                <span className="inline-flex min-h-[40px] sm:min-h-0 items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 group-hover:bg-blue-100 transition">
+                                    <span>View Inventory &amp; Details</span>
                                     <ArrowRight className="h-3.5 w-3.5" />
                                 </span>
                             </div>
@@ -361,7 +374,8 @@ export const WarehousesPage = () => {
                             </div>
                             <button
                                 onClick={() => { setIsModalOpen(false); setEditingWarehouse(null); }}
-                                className="text-slate-400 hover:text-slate-600 transition"
+                                aria-label="Close modal"
+                                className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 transition touch-manipulation"
                             >
                                 <X className="h-5 w-5" />
                             </button>
@@ -394,7 +408,7 @@ export const WarehousesPage = () => {
                                     value={modalName}
                                     onChange={(e) => setModalName(e.target.value)}
                                     placeholder="e.g. Central Logistics Hub"
-                                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                                    className="w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base sm:text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                                 />
                             </div>
 
@@ -408,7 +422,7 @@ export const WarehousesPage = () => {
                                     value={modalAddress}
                                     onChange={(e) => setModalAddress(e.target.value)}
                                     placeholder="e.g. 742 Evergreen Terrace, Sector 4"
-                                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base sm:text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                                 />
                                 <p className="text-[11px] text-slate-400 mt-1">
                                     The warehouse code (e.g. WH-001) will be generated automatically.
@@ -419,14 +433,14 @@ export const WarehousesPage = () => {
                                 <button
                                     type="button"
                                     onClick={() => setIsModalOpen(false)}
-                                    className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                                    className="min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition touch-manipulation"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={submitting}
-                                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-60 transition"
+                                    className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-60 transition touch-manipulation"
                                 >
                                     {submitting ? (
                                         <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />

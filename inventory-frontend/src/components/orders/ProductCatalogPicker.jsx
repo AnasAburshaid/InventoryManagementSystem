@@ -92,14 +92,14 @@ export default function ProductCatalogPicker({
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Search by product name, SKU, barcode, or brand…"
-                        className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-8 text-xs text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-9 text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                     />
                     {search && (
                         <button
                             type="button"
                             aria-label="Clear product search"
                             onClick={() => setSearch('')}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                         >
                             <X className="h-3.5 w-3.5" />
                         </button>
@@ -115,7 +115,7 @@ export default function ProductCatalogPicker({
                                 key={cat.name}
                                 type="button"
                                 onClick={() => setCategoryFilter(cat.name)}
-                                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                                className={`inline-flex min-h-[36px] sm:min-h-0 shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition touch-manipulation ${
                                     active
                                         ? isSales
                                             ? 'bg-violet-600 text-white'
@@ -133,7 +133,7 @@ export default function ProductCatalogPicker({
                 </div>
 
                 {/* Stock Availability Filter */}
-                <div className="flex items-center gap-1.5 text-[11px]">
+                <div className="flex items-center gap-1.5 text-[11px] flex-wrap">
                     <span className="font-medium text-slate-500 dark:text-slate-400">Stock:</span>
                     {[
                         { id: 'all', label: 'All' },
@@ -144,7 +144,7 @@ export default function ProductCatalogPicker({
                             key={opt.id}
                             type="button"
                             onClick={() => setStockFilter(opt.id)}
-                            className={`rounded-md px-2 py-0.5 font-semibold transition ${
+                            className={`min-h-[32px] sm:min-h-0 rounded-md px-2.5 py-1 sm:px-2 sm:py-0.5 font-semibold transition touch-manipulation ${
                                 stockFilter === opt.id
                                     ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900'
                                     : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300'
@@ -157,7 +157,7 @@ export default function ProductCatalogPicker({
             </div>
 
             {/* Product List */}
-            <div className="max-h-[340px] divide-y divide-slate-200/80 overflow-y-auto dark:divide-slate-800">
+            <div className="lg:max-h-[340px] divide-y divide-slate-200/80 lg:overflow-y-auto overscroll-contain dark:divide-slate-800">
                 {filteredProducts.length === 0 ? (
                     <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
                         No products match your search or category filter.
@@ -244,7 +244,7 @@ export default function ProductCatalogPicker({
                                 <button
                                     type="button"
                                     onClick={() => onAddProduct(p)}
-                                    className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition active:scale-[0.97] ${
+                                    className={`inline-flex min-h-[44px] sm:min-h-0 shrink-0 items-center gap-1 rounded-lg px-3 py-2 sm:px-2.5 sm:py-1.5 text-xs font-semibold transition active:scale-[0.97] touch-manipulation ${
                                         isAdded
                                             ? 'border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
                                             : isSales

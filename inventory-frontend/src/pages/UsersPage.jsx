@@ -264,12 +264,12 @@ export const UsersPage = () => {
                         Create team accounts, assign default Member roles, promote Supervisors/Managers, and control warehouse access.
                     </p>
                 </div>
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                     <button
                         type="button"
                         onClick={loadData}
                         disabled={loading}
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-xs hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-60 transition"
+                        className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-xs hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-60 transition touch-manipulation"
                     >
                         <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-blue-600 dark:text-blue-400' : ''}`} />
                         <span>Refresh</span>
@@ -280,7 +280,7 @@ export const UsersPage = () => {
                             setCreateError('');
                             setIsCreateOpen(true);
                         }}
-                        className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 transition"
+                        className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 transition touch-manipulation"
                     >
                         <UserPlus className="h-4 w-4" />
                         <span>Create User</span>
@@ -341,7 +341,7 @@ export const UsersPage = () => {
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search users by name, email, or role..."
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-10 pr-4 py-2.5 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                 />
             </div>
 
@@ -385,7 +385,7 @@ export const UsersPage = () => {
                                             value={u.globalRole === 'Admin' ? 'Admin' : 'Employee'}
                                             disabled={isSelf}
                                             onChange={(e) => handleChangeGlobalRole(u, e.target.value)}
-                                            className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 disabled:opacity-60 outline-none"
+                                            className="min-h-[40px] rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-base sm:text-xs font-semibold text-slate-800 dark:text-slate-100 disabled:opacity-60 outline-none"
                                         >
                                             <option value="Employee">Member (Standard)</option>
                                             <option value="Admin">System Admin (All Access)</option>
@@ -394,7 +394,7 @@ export const UsersPage = () => {
                                             type="button"
                                             disabled={isSelf}
                                             onClick={() => handleToggleUserStatus(u)}
-                                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold border transition disabled:opacity-40 ${
+                                            className={`inline-flex min-h-[40px] items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold border transition disabled:opacity-40 touch-manipulation ${
                                                 u.isActive
                                                     ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200'
                                                     : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200'
@@ -416,13 +416,13 @@ export const UsersPage = () => {
                                                     {activeAssignments.map((a) => (
                                                         <div
                                                             key={a.assignmentId}
-                                                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium ${WAREHOUSE_ROLE_COLORS[a.role] || WAREHOUSE_ROLE_COLORS.Employee}`}
+                                                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${WAREHOUSE_ROLE_COLORS[a.role] || WAREHOUSE_ROLE_COLORS.Employee}`}
                                                         >
                                                             <span className="font-semibold">{a.warehouseName}</span>
                                                             <select
                                                                 value={a.role}
                                                                 onChange={(e) => handleChangeWarehouseRole(a, e.target.value)}
-                                                                className="rounded bg-white/90 dark:bg-slate-900 px-1 py-0.5 text-[11px] font-bold text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-600 outline-none"
+                                                                className="min-h-[36px] rounded bg-white/90 dark:bg-slate-900 px-1.5 py-0.5 text-base sm:text-[11px] font-bold text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-600 outline-none"
                                                             >
                                                                 <option value="Employee">Member</option>
                                                                 <option value="Supervisor">Supervisor</option>
@@ -431,9 +431,10 @@ export const UsersPage = () => {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleRemoveWarehousePermission(u, a)}
-                                                                className="rounded p-0.5 text-slate-500 dark:text-slate-300 hover:bg-red-100 dark:hover:bg-red-900/60 hover:text-red-700"
+                                                                aria-label={`Remove ${a.warehouseName} permission`}
+                                                                className="flex h-8 w-8 items-center justify-center rounded text-slate-500 dark:text-slate-300 hover:bg-red-100 dark:hover:bg-red-900/60 hover:text-red-700 touch-manipulation"
                                                             >
-                                                                <Trash2 className="h-3 w-3" />
+                                                                <Trash2 className="h-3.5 w-3.5" />
                                                             </button>
                                                         </div>
                                                     ))}
@@ -442,9 +443,9 @@ export const UsersPage = () => {
                                             <button
                                                 type="button"
                                                 onClick={() => openAssignModal(u)}
-                                                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-blue-300 dark:border-blue-600 bg-blue-50/50 dark:bg-blue-950/40 px-2.5 py-1 text-[11px] font-semibold text-blue-700 dark:text-blue-300"
+                                                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-dashed border-blue-300 dark:border-blue-600 bg-blue-50/50 dark:bg-blue-950/40 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 touch-manipulation"
                                             >
-                                                <Plus className="h-3 w-3" />
+                                                <Plus className="h-3.5 w-3.5" />
                                                 <span>Grant Warehouse Permission</span>
                                             </button>
                                         </div>
@@ -594,7 +595,7 @@ export const UsersPage = () => {
             {/* Create User Modal */}
             {isCreateOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-4">
-                    <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-2xl max-h-[90dvh] overflow-y-auto">
+                    <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-2xl max-h-[90dvh] overflow-y-auto overscroll-contain">
                         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
                             <div className="flex items-center gap-2">
                                 <UserPlus className="h-5 w-5 text-blue-600 dark:text-blue-400" />
@@ -603,7 +604,8 @@ export const UsersPage = () => {
                             <button
                                 type="button"
                                 onClick={() => setIsCreateOpen(false)}
-                                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
+                                aria-label="Close modal"
+                                className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition touch-manipulation"
                             >
                                 <X className="h-5 w-5" />
                             </button>
@@ -628,7 +630,7 @@ export const UsersPage = () => {
                                     value={fullName}
                                     onChange={(e) => setFullName(e.target.value)}
                                     placeholder="e.g. Sara Al-Mansoor"
-                                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
                                 />
                             </div>
 
@@ -642,7 +644,7 @@ export const UsersPage = () => {
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
                                     placeholder="sara@company.com"
-                                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
                                 />
                             </div>
 
@@ -657,7 +659,7 @@ export const UsersPage = () => {
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
                                     placeholder="Min 8 chars, upper, lower, digit, symbol"
-                                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
                                 />
                             </div>
 
@@ -668,7 +670,7 @@ export const UsersPage = () => {
                                 <select
                                     value={globalRole}
                                     onChange={(e) => setGlobalRole(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-base sm:text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
                                 >
                                     <option value="Employee">Member (Default system permissions + assigned warehouses)</option>
                                     <option value="Admin">System Admin (Full access across all warehouses &amp; settings)</option>
@@ -680,17 +682,17 @@ export const UsersPage = () => {
                                     <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
                                         Warehouse Permissions (Optional — defaults to Member)
                                     </p>
-                                    <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+                                    <div className="space-y-2 max-h-44 overflow-y-auto overscroll-contain pr-1">
                                         {warehouses.map((wh) => {
                                             const selected = initialAssignments.find(a => a.warehouseId === wh.id);
                                             return (
-                                                <div key={wh.id} className="flex items-center justify-between gap-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2">
-                                                    <label className="flex items-center gap-2 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer">
+                                                <div key={wh.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2">
+                                                    <label className="flex min-h-[36px] items-center gap-2 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer touch-manipulation">
                                                         <input
                                                             type="checkbox"
                                                             checked={Boolean(selected)}
                                                             onChange={() => handleToggleInitialWarehouse(wh.id)}
-                                                            className="rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500"
+                                                            className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500"
                                                         />
                                                         <span>{wh.name} <span className="font-mono text-slate-400">({wh.code})</span></span>
                                                     </label>
@@ -698,7 +700,7 @@ export const UsersPage = () => {
                                                         <select
                                                             value={selected.role}
                                                             onChange={(e) => handleInitialWarehouseRoleChange(wh.id, e.target.value)}
-                                                            className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-800 dark:text-slate-100 outline-none"
+                                                            className="min-h-[38px] sm:min-h-0 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-1 text-base sm:text-[11px] font-semibold text-slate-800 dark:text-slate-100 outline-none"
                                                         >
                                                             <option value="Employee">Member (Default)</option>
                                                             <option value="Supervisor">Supervisor</option>
@@ -716,14 +718,14 @@ export const UsersPage = () => {
                                 <button
                                     type="button"
                                     onClick={() => setIsCreateOpen(false)}
-                                    className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                                    className="min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition touch-manipulation"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={creating}
-                                    className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-60 transition"
+                                    className="min-h-[44px] sm:min-h-0 rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-60 transition touch-manipulation"
                                 >
                                     {creating ? 'Creating...' : 'Create User'}
                                 </button>
@@ -736,7 +738,7 @@ export const UsersPage = () => {
             {/* Grant Warehouse Permission Modal */}
             {assignTargetUser && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-4">
-                    <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-2xl">
+                    <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-2xl">
                         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
                             <div>
                                 <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Grant Warehouse Permission</h3>
@@ -745,7 +747,8 @@ export const UsersPage = () => {
                             <button
                                 type="button"
                                 onClick={() => setAssignTargetUser(null)}
-                                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
+                                aria-label="Close modal"
+                                className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition touch-manipulation"
                             >
                                 <X className="h-5 w-5" />
                             </button>
@@ -767,7 +770,7 @@ export const UsersPage = () => {
                                     required
                                     value={assignWarehouseId}
                                     onChange={(e) => setAssignWarehouseId(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
                                 >
                                     {warehouses.map((wh) => (
                                         <option key={wh.id} value={wh.id}>
@@ -784,7 +787,7 @@ export const UsersPage = () => {
                                 <select
                                     value={assignRole}
                                     onChange={(e) => setAssignRole(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-base sm:text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
                                 >
                                     <option value="Employee">Member (View inventory, orders, counts, forecasts)</option>
                                     <option value="Supervisor">Supervisor (Create/edit orders, movements, audit logs)</option>
@@ -796,14 +799,14 @@ export const UsersPage = () => {
                                 <button
                                     type="button"
                                     onClick={() => setAssignTargetUser(null)}
-                                    className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                                    className="min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition touch-manipulation"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={assigning}
-                                    className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-60 transition"
+                                    className="min-h-[44px] sm:min-h-0 rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-60 transition touch-manipulation"
                                 >
                                     {assigning ? 'Saving...' : 'Grant Permission'}
                                 </button>

@@ -45,7 +45,7 @@ export default function PartnerSelector({
 
     useEffect(() => {
         if (!open) return;
-        const timer = setTimeout(() => searchInputRef.current?.focus(), 30);
+        const timer = window.innerWidth >= 640 ? setTimeout(() => searchInputRef.current?.focus(), 30) : null;
         const handleOutside = (event) => {
             if (containerRef.current && !containerRef.current.contains(event.target)) {
                 setOpen(false);
@@ -57,7 +57,7 @@ export default function PartnerSelector({
         document.addEventListener('mousedown', handleOutside);
         document.addEventListener('keydown', handleKey);
         return () => {
-            clearTimeout(timer);
+            if (timer) clearTimeout(timer);
             document.removeEventListener('mousedown', handleOutside);
             document.removeEventListener('keydown', handleKey);
         };
@@ -87,7 +87,7 @@ export default function PartnerSelector({
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 onClick={() => setOpen((prev) => !prev)}
-                className={`flex w-full items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-left transition active:scale-[0.99] dark:border-slate-700 dark:bg-slate-900 ${ringClass}`}
+                className={`flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-left transition active:scale-[0.99] touch-manipulation dark:border-slate-700 dark:bg-slate-900 ${ringClass}`}
             >
                 <div className="flex min-w-0 items-center gap-3">
                     <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${selected ? selectedBadgeClass : 'border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'}`}>
@@ -148,12 +148,12 @@ export default function PartnerSelector({
                                 value={query}
                                 onChange={(e) => setQuery(e.target.value)}
                                 placeholder={`Search ${label.toLowerCase()} by name, email, or phone…`}
-                                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                                className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
                         </div>
                     </div>
 
-                    <ul role="listbox" className="max-h-60 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+                    <ul role="listbox" className="max-h-60 divide-y divide-slate-100 overflow-y-auto overscroll-contain dark:divide-slate-800">
                         {filtered.length === 0 ? (
                             <li className="px-4 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
                                 No matching {label.toLowerCase()}s found.
@@ -172,7 +172,7 @@ export default function PartnerSelector({
                                                 setOpen(false);
                                                 setQuery('');
                                             }}
-                                            className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/80 ${
+                                            className={`flex min-h-[48px] w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/80 touch-manipulation ${
                                                 isSelected ? 'bg-slate-50 dark:bg-slate-800/60' : ''
                                             }`}
                                         >

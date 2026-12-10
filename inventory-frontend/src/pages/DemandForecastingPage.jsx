@@ -5,9 +5,9 @@ import forecastingService from '../services/forecastingService';
 import SearchableProductSelect from '../components/orders/SearchableProductSelect';
 
 const panel = 'min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900';
-const field = 'w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800';
-const button = 'rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800';
-const primary = 'inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-700 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-800 focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:outline-offset-2 disabled:opacity-60';
+const field = 'w-full min-w-0 min-h-[44px] sm:min-h-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-sm dark:border-slate-700 dark:bg-slate-800';
+const button = 'inline-flex min-h-[44px] sm:min-h-0 items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800 touch-manipulation active:scale-[0.98] transition';
+const primary = 'inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-800 focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:outline-offset-2 disabled:opacity-60 touch-manipulation active:scale-[0.98] transition';
 const muted = 'text-sm text-slate-600 dark:text-slate-400';
 const risks = { Critical: 'Critical', High: 'High', Moderate: 'Moderate', Low: 'Low', Overstocked: 'Overstocked', NoDemand: 'No projected demand', Unknown: 'Unknown' };
 const riskClasses = {
@@ -32,17 +32,17 @@ function Stat({ name, value, caption, icon: Icon, accent = 'indigo' }) {
         violet: 'bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400',
     };
     return (
-        <div className={panel + ' p-4 shadow-xs transition hover:shadow-md'}>
+        <div className={panel + ' p-3.5 sm:p-4 shadow-xs transition hover:shadow-md'}>
             <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{name}</p>
+                <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">{name}</p>
                 {Icon && (
-                    <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${accents[accent] || accents.indigo}`}>
-                        <Icon size={16} aria-hidden="true" />
+                    <span className={`flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl ${accents[accent] || accents.indigo}`}>
+                        <Icon size={15} aria-hidden="true" />
                     </span>
                 )}
             </div>
-            <p className="mt-2 break-words text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 dark:text-white">{value}</p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{caption}</p>
+            <p className="mt-2 truncate text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 dark:text-white" title={String(value)}>{value}</p>
+            <p className="mt-1 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{caption}</p>
         </div>
     );
 }
@@ -65,7 +65,7 @@ function Periods({ points, forecast = false }) {
                     <button
                         key={point.date}
                         type="button"
-                        className="group flex h-full min-w-0 flex-1 items-end justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-indigo-500"
+                        className="group flex h-full min-w-0 flex-1 items-end justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-indigo-500 touch-manipulation"
                         aria-label={label(point) + ', ' + fmt(units(point)) + ' units'}
                         aria-pressed={active === point}
                         onClick={() => setSelected(point.date)}
@@ -78,9 +78,9 @@ function Periods({ points, forecast = false }) {
                     </button>
                 ))}
             </div>
-            <div className={muted + ' mt-3 flex justify-between gap-2'}>
+            <div className={muted + ' mt-3 flex flex-wrap justify-between gap-2 text-xs sm:text-sm'}>
                 <span>{label(points[0])} – {label(points.at(-1))}</span>
-                <span aria-live="polite" className="text-right font-semibold">{label(active)} · {fmt(units(active))} units</span>
+                <span aria-live="polite" className="text-right font-semibold tabular-nums">{label(active)} · {fmt(units(active))} units</span>
             </div>
         </>
     );
@@ -97,13 +97,13 @@ function ForecastDetail({ row, result, onClose }) {
     const backtest = result?.backtestAccuracy;
     return (
         <dialog ref={dialog} onCancel={onClose} aria-labelledby="forecast-detail-title"
-            className="m-auto max-h-[85vh] w-[min(34rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-            <div className="flex items-start justify-between gap-4">
-                <div>
-                    <p className={muted}>{row.productSku} · {row.warehouseName}</p>
-                    <h2 id="forecast-detail-title" className="mt-1 text-xl font-bold">{row.productName}</h2>
+            className="m-auto max-h-[88dvh] w-[min(34rem,calc(100%-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-slate-900 shadow-xl backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <p className={muted + ' truncate'}>{row.productSku} · {row.warehouseName}</p>
+                    <h2 id="forecast-detail-title" className="mt-1 text-lg sm:text-xl font-bold break-words">{row.productName}</h2>
                 </div>
-                <button type="button" autoFocus className={button} aria-label="Close forecast details" onClick={onClose}><X size={18} /></button>
+                <button type="button" autoFocus className={button + ' min-w-[44px] shrink-0'} aria-label="Close forecast details" onClick={onClose}><X size={18} /></button>
             </div>
             <dl className="mt-5 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
                 {[
@@ -234,17 +234,17 @@ export default function DemandForecastingPage() {
                     <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Demand forecasting</h1>
                     <p className={muted + ' mt-1.5 sm:mt-2'}>Plan replenishment using completed sales months and current warehouse stock.</p>
                 </div>
-                <div role="group" aria-label="Forecast horizon" className={panel + ' flex w-full sm:w-auto p-1'}>
+                <div role="group" aria-label="Forecast horizon" className={panel + ' flex w-full sm:w-auto p-1 gap-1'}>
                     {[7, 30, 90].map(days => (
                         <button key={days} type="button" aria-pressed={horizon === days} onClick={() => changeFilter(setHorizon, days)}
-                            className={'flex-1 sm:flex-none rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold focus-visible:outline-2 focus-visible:outline-indigo-500 ' + (horizon === days ? 'bg-indigo-700 text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800')}>
+                            className={'flex-1 sm:flex-none min-h-[44px] sm:min-h-0 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold focus-visible:outline-2 focus-visible:outline-indigo-500 touch-manipulation transition ' + (horizon === days ? 'bg-indigo-700 text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800')}>
                             {days} days
                         </button>
                     ))}
                 </div>
             </header>
 
-            <section aria-label="Forecast filters" className={panel + ' grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-5'}>
+            <section aria-label="Forecast filters" className={panel + ' grid gap-2.5 sm:gap-3 p-3.5 sm:p-4 sm:grid-cols-2 xl:grid-cols-5'}>
                 <div className="space-y-1 text-sm font-semibold xl:col-span-2">
                     <span>Product picker</span>
                     <SearchableProductSelect
@@ -281,29 +281,29 @@ export default function DemandForecastingPage() {
 
             {!!filtered.length && (
                 <>
-                    <section aria-label="Forecast overview" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+                    <section aria-label="Forecast overview" className="grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
                         <Stat name="Projected demand" icon={TrendingUp} accent="indigo" value={available.length ? fmt(available.reduce((sum, row) => sum + row.predictedDemand, 0)) : '—'} caption={'Total units across modeled pairs · ' + horizon + ' days'} />
                         <Stat name="Stockout attention" icon={AlertTriangle} accent="amber" value={available.length ? fmt(urgent) : '—'} caption="Pairs projected to stock out within 30 days" />
                         <Stat name="Average confidence" icon={Gauge} accent="emerald" value={available.length ? fmt(available.reduce((sum, row) => sum + row.confidenceScore, 0) / available.length) + '%' : '—'} caption={fmt(filtered.length - available.length) + ' pairs with insufficient history'} />
                         <Stat name="Top demand item" icon={Trophy} accent="violet" value={top?.productName || '—'} caption={top ? top.warehouseName + ' · ' + fmt(top.predictedDemand) + ' units' : 'No modeled products'} />
                     </section>
                     <section aria-labelledby="forecast-review" className={panel + ' p-4 sm:p-5'}>
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div><h2 id="forecast-review" className="text-lg font-bold">Sales and projected demand</h2>
-                                <p className={muted + ' mt-1'}>{selectedRow.productName} · {selectedRow.warehouseName}</p></div>
-                            <button type="button" className={button} onClick={() => setModal(true)}>Forecast details</button>
+                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                            <div className="min-w-0"><h2 id="forecast-review" className="text-base sm:text-lg font-bold">Sales and projected demand</h2>
+                                <p className={muted + ' mt-1 truncate'}>{selectedRow.productName} · {selectedRow.warehouseName}</p></div>
+                            <button type="button" className={button + ' w-full sm:w-auto shrink-0'} onClick={() => setModal(true)}>Forecast details</button>
                         </div>
                         {!detail && <p className={muted + ' mt-4'} role="status">Loading sales history…</p>}
-                        {detail?.error && <div role="alert" className="mt-4 flex items-center gap-3"><p>Sales history could not be loaded.</p><button type="button" className={button} onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
+                        {detail?.error && <div role="alert" className="mt-4 flex flex-wrap items-center gap-3"><p>Sales history could not be loaded.</p><button type="button" className={button} onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
                         {detail?.value && <div className="mt-4 grid gap-5 lg:grid-cols-2">
                             <div className="min-w-0"><h3 className="text-sm font-semibold">Actual sales · units per month</h3><Periods key={detailKey + 'history'} points={detail.value.historyTimeline} /></div>
                             <div className="min-w-0"><h3 className="text-sm font-semibold">Projected demand · units per interval</h3><Periods key={detailKey + 'future'} points={detail.value.futureProjectionTimeline} forecast /></div>
                         </div>}
                     </section>
                     <section aria-labelledby="planning-insights" className={panel + ' p-4 sm:p-5'}>
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div><h2 id="planning-insights" className="text-lg font-bold">Planning insights</h2><p className={muted + ' mt-1'}>Review the stockout and purchasing priorities for your current filters.</p></div>
-                            <button type="button" className={primary} onClick={explain} disabled={!available.length || insight?.loading}>
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <div className="min-w-0"><h2 id="planning-insights" className="text-base sm:text-lg font-bold">Planning insights</h2><p className={muted + ' mt-1'}>Review the stockout and purchasing priorities for your current filters.</p></div>
+                            <button type="button" className={primary + ' w-full sm:w-auto shrink-0'} onClick={explain} disabled={!available.length || insight?.loading}>
                                 <Sparkles size={16} aria-hidden="true" /> {insight?.loading ? 'Generating…' : 'Generate AI explanation'}
                             </button>
                         </div>
@@ -330,41 +330,41 @@ export default function DemandForecastingPage() {
                                 <div
                                     key={key(row)}
                                     onClick={() => setSelected(key(row))}
-                                    className={`space-y-2.5 p-4 transition ${selectedRow === row ? 'bg-indigo-50/80 dark:bg-indigo-950/40' : ''}`}
+                                    className={`space-y-2.5 p-3.5 sm:p-4 transition touch-manipulation ${selectedRow === row ? 'bg-indigo-50/80 dark:bg-indigo-950/40' : ''}`}
                                 >
-                                    <div className="flex items-start justify-between gap-2">
-                                        <div className="min-w-0">
+                                    <div className="flex items-start justify-between gap-2 min-w-0">
+                                        <div className="min-w-0 flex-1">
                                             <button
                                                 type="button"
                                                 onClick={(e) => { e.stopPropagation(); setSelected(key(row)); setModal(true); }}
-                                                className="inline-flex items-center gap-1 text-left font-semibold text-indigo-700 hover:underline dark:text-indigo-300"
+                                                className="inline-flex min-h-[36px] max-w-full items-center gap-1 text-left text-sm font-semibold text-indigo-700 hover:underline dark:text-indigo-300 touch-manipulation"
                                             >
                                                 <span className="truncate">{row.productName}</span>
-                                                <ArrowUpRight size={13} className="shrink-0" aria-hidden="true" />
+                                                <ArrowUpRight size={14} className="shrink-0" aria-hidden="true" />
                                             </button>
-                                            <p className={muted}>{row.productSku} · {row.warehouseName}</p>
+                                            <p className={muted + ' text-xs truncate'}>{row.productSku} · {row.warehouseName}</p>
                                         </div>
-                                        <span className={'shrink-0 inline-block whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ' + (riskClasses[row.stockoutRisk] || 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200')}>
+                                        <span className={'shrink-0 inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ' + (riskClasses[row.stockoutRisk] || 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200')}>
                                             {risks[row.stockoutRisk] || row.stockoutRisk}
                                         </span>
                                     </div>
-                                    <div className="grid grid-cols-3 gap-2 text-xs">
+                                    <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 p-2.5 text-xs">
                                         <div>
-                                            <span className={muted + ' block'}>Available</span>
+                                            <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Available</span>
                                             <span className="font-semibold tabular-nums">{fmt(row.currentStock)}</span>
                                         </div>
                                         <div>
-                                            <span className={muted + ' block'}>Demand</span>
+                                            <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Demand</span>
                                             <span className="font-semibold tabular-nums">{modeled(row) ? fmt(row.predictedDemand) : '—'}</span>
                                         </div>
                                         <div>
-                                            <span className={muted + ' block'}>Est. stockout</span>
+                                            <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Est. stockout</span>
                                             <span className="font-semibold">{date(row.estimatedStockoutDate)}</span>
                                         </div>
                                     </div>
-                                    <div className="flex items-center justify-between text-xs">
-                                        <span className={muted}>Trend: {modeled(row) ? row.demandTrend : '—'}</span>
-                                        <span className={muted}>{modeled(row) ? row.forecastConfidence : 'Insufficient history'}</span>
+                                    <div className="flex items-center justify-between gap-2 text-xs">
+                                        <span className="text-slate-500 dark:text-slate-400 truncate">Trend: {modeled(row) ? row.demandTrend : '—'}</span>
+                                        <span className="text-slate-500 dark:text-slate-400 shrink-0">{modeled(row) ? row.forecastConfidence : 'Insufficient history'}</span>
                                     </div>
                                 </div>
                             ))}

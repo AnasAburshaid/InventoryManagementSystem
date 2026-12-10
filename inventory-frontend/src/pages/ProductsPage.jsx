@@ -351,7 +351,7 @@ export const ProductsPage = () => {
                     <button
                         onClick={fetchData}
                         disabled={loading}
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+                        className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 touch-manipulation cursor-pointer"
                         title="Reload catalog"
                     >
                         <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-blue-600' : ''}`} />
@@ -359,7 +359,7 @@ export const ProductsPage = () => {
                     </button>
                     {permissions.isAdmin && (<button
                         onClick={openCreateModal}
-                        className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-500 shadow-blue-500/20"
+                        className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-500 shadow-blue-500/20 touch-manipulation cursor-pointer"
                     >
                         <Plus className="h-4 w-4" />
                         <span>New Product</span>
@@ -375,7 +375,7 @@ export const ProductsPage = () => {
             )}
 
             {/* Filter and View Mode Toolbar */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm">
                 <div className="relative flex-1 max-w-md">
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                     <input
@@ -383,8 +383,18 @@ export const ProductsPage = () => {
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Search product name, SKU, brand..."
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2 text-xs text-slate-900 placeholder-slate-400 outline-none transition focus:bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                        className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-9 py-2 text-base sm:text-xs text-slate-900 placeholder-slate-400 outline-none transition focus:bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                     />
+                    {search && (
+                        <button
+                            type="button"
+                            onClick={() => setSearch('')}
+                            aria-label="Clear product search"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        >
+                            <X className="h-3.5 w-3.5" />
+                        </button>
+                    )}
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
@@ -392,7 +402,7 @@ export const ProductsPage = () => {
                     <select
                         value={selectedCategoryFilter}
                         onChange={(e) => setSelectedCategoryFilter(e.target.value)}
-                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:bg-white focus:border-blue-500"
+                        className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base sm:text-xs font-semibold text-slate-700 outline-none focus:bg-white focus:border-blue-500"
                     >
                         <option value="ALL">All Categories ({products.length})</option>
                         {categories.map((c) => {
@@ -406,11 +416,11 @@ export const ProductsPage = () => {
                     </select>
 
                     {/* View Switcher: Cards vs Table */}
-                    <div className="flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5">
+                    <div className="flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 shrink-0">
                         <button
                             type="button"
                             onClick={() => setViewMode('cards')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
+                            className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition touch-manipulation ${
                                 viewMode === 'cards'
                                     ? 'bg-white shadow-xs text-blue-600'
                                     : 'text-slate-500 hover:text-slate-700'
@@ -422,7 +432,7 @@ export const ProductsPage = () => {
                         <button
                             type="button"
                             onClick={() => setViewMode('table')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
+                            className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition touch-manipulation ${
                                 viewMode === 'table'
                                     ? 'bg-white shadow-xs text-blue-600'
                                     : 'text-slate-500 hover:text-slate-700'
@@ -576,26 +586,29 @@ export const ProductsPage = () => {
                                                     type="button"
                                                     onClick={() => handleReactivateProduct(prod)}
                                                     title="Activate product"
-                                                    className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 transition"
+                                                    aria-label={`Activate ${prod.name}`}
+                                                    className="inline-flex h-10 w-10 sm:h-auto sm:w-auto items-center justify-center rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 transition touch-manipulation"
                                                 >
-                                                    <Power className="h-3.5 w-3.5" />
+                                                    <Power className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                                                 </button>
                                             )}
                                             <button
                                                 type="button"
                                                 onClick={() => openEditModal(prod)}
                                                 title="Edit product"
-                                                className="rounded-lg p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-600 transition"
+                                                aria-label={`Edit ${prod.name}`}
+                                                className="inline-flex h-10 w-10 sm:h-auto sm:w-auto items-center justify-center rounded-lg p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-600 transition touch-manipulation"
                                             >
-                                                <Pencil className="h-3.5 w-3.5" />
+                                                <Pencil className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => openDeleteModal(prod)}
                                                 title="Delete product"
-                                                className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 transition"
+                                                aria-label={`Delete ${prod.name}`}
+                                                className="inline-flex h-10 w-10 sm:h-auto sm:w-auto items-center justify-center rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 transition touch-manipulation"
                                             >
-                                                <Trash2 className="h-3.5 w-3.5" />
+                                                <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                                             </button>
                                         </div>
                                     )}
@@ -788,17 +801,18 @@ export const ProductsPage = () => {
             {/* Create Product Modal */}
             {permissions.isAdmin && isProductModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-4">
-                    <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-2xl">
+                    <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-2xl">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                            <div className="flex items-center gap-2">
-                                <Package className="h-5 w-5 text-blue-600" />
-                                <h3 className="text-base font-bold text-slate-900">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <Package className="h-5 w-5 text-blue-600 shrink-0" />
+                                <h3 className="text-base font-bold text-slate-900 truncate">
                                     {editingProduct ? `Edit Product (${editingProduct.sku})` : 'Add New Catalog Product'}
                                 </h3>
                             </div>
                             <button
                                 onClick={() => { setIsProductModalOpen(false); setEditingProduct(null); }}
-                                className="text-slate-400 hover:text-slate-600 transition"
+                                aria-label="Close product modal"
+                                className="inline-flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 transition touch-manipulation"
                             >
                                 <X className="h-5 w-5" />
                             </button>
@@ -831,7 +845,7 @@ export const ProductsPage = () => {
                                     value={name}
                                     onChange={(e) => setName(e.target.value)}
                                     placeholder="e.g. Wireless Barcode Scanner"
-                                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                                    className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base sm:text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                                 />
                             </div>
 
@@ -844,7 +858,7 @@ export const ProductsPage = () => {
                                         required
                                         value={unitOfMeasureId}
                                         onChange={(e) => setUnitOfMeasureId(e.target.value)}
-                                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 outline-none transition focus:border-blue-500"
+                                        className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base sm:text-xs text-slate-900 outline-none transition focus:border-blue-500"
                                     >
                                         {unitsOfMeasure.length === 0 ? (
                                             <option value="" disabled>No units available</option>
@@ -864,12 +878,13 @@ export const ProductsPage = () => {
                                     </label>
                                     <input
                                         type="number"
+                                        inputMode="decimal"
                                         min="0.01"
                                         step="0.01"
                                         placeholder="Optional"
                                         value={sellingPrice}
                                         onChange={(e) => setSellingPrice(e.target.value)}
-                                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-mono font-bold text-slate-900 outline-none transition focus:border-blue-500"
+                                        className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base sm:text-xs font-mono font-bold text-slate-900 outline-none transition focus:border-blue-500"
                                     />
                                     <p className="mt-1 text-[11px] text-slate-400">
                                         Optional. Suggested automatically on Sales Orders.
@@ -886,7 +901,7 @@ export const ProductsPage = () => {
                                     <button
                                         type="button"
                                         onClick={() => setShowQuickCategory(!showQuickCategory)}
-                                        className="text-xs font-semibold text-blue-600 hover:text-blue-800 transition"
+                                        className="min-h-[36px] sm:min-h-0 px-2 text-xs font-semibold text-blue-600 hover:text-blue-800 transition touch-manipulation"
                                     >
                                         {showQuickCategory ? 'Cancel' : '+ New Category'}
                                     </button>
@@ -899,12 +914,12 @@ export const ProductsPage = () => {
                                             placeholder="Enter new category name..."
                                             value={quickCategoryName}
                                             onChange={(e) => setQuickCategoryName(e.target.value)}
-                                            className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500"
+                                            className="flex-1 min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-base sm:text-xs text-slate-900 outline-none focus:border-blue-500"
                                         />
                                         <button
                                             type="button"
                                             onClick={handleCreateCategory}
-                                            className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                                            className="min-h-[44px] rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 touch-manipulation"
                                         >
                                             Save
                                         </button>
@@ -914,7 +929,7 @@ export const ProductsPage = () => {
                                         required
                                         value={categoryId}
                                         onChange={(e) => setCategoryId(e.target.value)}
-                                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 outline-none transition focus:border-blue-500"
+                                        className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base sm:text-xs text-slate-900 outline-none transition focus:border-blue-500"
                                     >
                                         {categories.length === 0 ? (
                                             <option value="" disabled>No categories available</option>
@@ -937,7 +952,7 @@ export const ProductsPage = () => {
                                 <select
                                     value={brandId}
                                     onChange={(e) => setBrandId(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 outline-none transition focus:border-blue-500"
+                                    className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base sm:text-xs text-slate-900 outline-none transition focus:border-blue-500"
                                 >
                                     <option value="">-- Generic / No Brand --</option>
                                     {brands.map((b) => (
@@ -954,11 +969,12 @@ export const ProductsPage = () => {
                                 </label>
                                 <input
                                     type="number"
+                                    inputMode="numeric"
                                     min="0"
                                     step="1"
                                     value={reorderThreshold}
                                     onChange={(e) => setReorderThreshold(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-mono text-slate-900 outline-none transition focus:border-blue-500"
+                                    className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base sm:text-xs font-mono text-slate-900 outline-none transition focus:border-blue-500"
                                 />
                             </div>
 
@@ -966,14 +982,14 @@ export const ProductsPage = () => {
                                 <button
                                     type="button"
                                     onClick={() => setIsProductModalOpen(false)}
-                                    className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                                    className="min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition touch-manipulation"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={submitting}
-                                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-60 transition"
+                                    className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-60 transition touch-manipulation"
                                 >
                                     {submitting ? (editingProduct ? 'Saving...' : 'Creating...') : (editingProduct ? 'Save Changes' : 'Create Product')}
                                 </button>

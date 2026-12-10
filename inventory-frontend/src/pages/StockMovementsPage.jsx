@@ -609,7 +609,7 @@ export const StockMovementsPage = () => {
                             }
                         }}
                         disabled={loadingHistory || loadingEligibleSuppliers}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-[#F1F5F9] shadow-2xs hover:bg-slate-50 dark:hover:bg-[#273449] transition disabled:opacity-60 cursor-pointer"
+                        className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-[#F1F5F9] shadow-2xs hover:bg-slate-50 dark:hover:bg-[#273449] transition disabled:opacity-60 cursor-pointer touch-manipulation"
                     >
                         <RefreshCw className={`h-3.5 w-3.5 ${loadingHistory ? 'animate-spin text-blue-600 dark:text-blue-400' : ''}`} />
                         <span>Refresh</span>
@@ -680,10 +680,30 @@ export const StockMovementsPage = () => {
                 </div>
 
                 <div>
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[#94A3B8] mb-2.5 block">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[#94A3B8] mb-2 block">
                         Choose Active Warehouse:
                     </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {/* Mobile Compact Warehouse Dropdown */}
+                    <div className="sm:hidden">
+                        <select
+                            aria-label="Choose active warehouse"
+                            value={selectedWarehouseId}
+                            onChange={(e) => {
+                                setDestWarehouseId('');
+                                setShowTransfer(false);
+                                setSelectedWarehouseId(e.target.value);
+                            }}
+                            className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-base font-bold text-slate-900 dark:text-[#F1F5F9] outline-none focus:border-blue-500"
+                        >
+                            {warehouses.map((w) => (
+                                <option key={w.id} value={w.id}>
+                                    {w.name} ({w.code})
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    {/* Tablet & Desktop Warehouse Cards */}
+                    <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                         {warehouses.map((w) => {
                             const isSelected = selectedWarehouseId === w.id;
                             return (
@@ -750,7 +770,7 @@ export const StockMovementsPage = () => {
                         <button
                             type="button"
                             onClick={() => handleMovementTypeChange('Purchase')}
-                            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-4 py-2 transition text-center ${
+                            className={`flex min-h-[44px] sm:min-h-0 items-center justify-center sm:justify-start gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-4 py-2 transition text-center touch-manipulation ${
                                 movementType === 'Purchase'
                                     ? 'bg-white dark:bg-[#273449] text-emerald-700 dark:text-emerald-400 shadow-xs border border-transparent dark:border-emerald-500/30'
                                     : 'text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F1F5F9]'
@@ -762,7 +782,7 @@ export const StockMovementsPage = () => {
                         <button
                             type="button"
                             onClick={() => handleMovementTypeChange('Sale')}
-                            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-4 py-2 transition text-center ${
+                            className={`flex min-h-[44px] sm:min-h-0 items-center justify-center sm:justify-start gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-4 py-2 transition text-center touch-manipulation ${
                                 movementType === 'Sale'
                                     ? 'bg-white dark:bg-[#273449] text-purple-700 dark:text-purple-400 shadow-xs border border-transparent dark:border-purple-500/30'
                                     : 'text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F1F5F9]'
@@ -774,7 +794,7 @@ export const StockMovementsPage = () => {
                         <button
                             type="button"
                             onClick={() => handleMovementTypeChange('AdjustmentOut')}
-                            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-4 py-2 transition text-center ${
+                            className={`flex min-h-[44px] sm:min-h-0 items-center justify-center sm:justify-start gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-4 py-2 transition text-center touch-manipulation ${
                                 movementType.startsWith('Adjustment')
                                     ? 'bg-white dark:bg-[#273449] text-blue-700 dark:text-blue-400 shadow-xs border border-transparent dark:border-blue-500/30'
                                     : 'text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F1F5F9]'
@@ -853,8 +873,8 @@ export const StockMovementsPage = () => {
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-4 self-end sm:self-center flex-wrap">
-                                    <div className="text-right">
+                                <div className="flex w-full sm:w-auto items-center justify-between sm:justify-end gap-3 sm:gap-4 pt-3 border-t border-blue-200/60 dark:border-[#334155] sm:border-t-0 sm:pt-0 flex-wrap">
+                                    <div className="text-left sm:text-right">
                                         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-[#94A3B8] block">
                                             {selectedProductAvgPrice != null ? 'Avg Supplier Price' : 'Estimated Price'}
                                         </span>
@@ -870,7 +890,7 @@ export const StockMovementsPage = () => {
 
                                     <div className="h-8 w-px bg-slate-200 dark:bg-[#334155] hidden sm:block" />
 
-                                    <div className="text-right">
+                                    <div className="text-left sm:text-right">
                                         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-[#94A3B8] block">
                                             Stock in {selectedWarehouse?.name || 'Facility'}
                                         </span>
@@ -882,7 +902,7 @@ export const StockMovementsPage = () => {
                                     <button
                                         type="button"
                                         onClick={() => setIsProductPickerOpen(true)}
-                                        className="rounded-xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-[#F1F5F9] hover:bg-slate-50 dark:hover:bg-[#273449] shadow-2xs transition"
+                                        className="min-h-[44px] sm:min-h-0 rounded-xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] px-4 py-2 text-xs font-semibold text-slate-700 dark:text-[#F1F5F9] hover:bg-slate-50 dark:hover:bg-[#273449] shadow-2xs transition touch-manipulation"
                                     >
                                         Change
                                     </button>
@@ -986,7 +1006,7 @@ export const StockMovementsPage = () => {
                                         required
                                         value={selectedCustomerId}
                                         onChange={(e) => setSelectedCustomerId(e.target.value)}
-                                        className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-xs font-medium text-slate-900 dark:text-[#F1F5F9] shadow-2xs outline-none focus:border-purple-500"
+                                        className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-base sm:text-xs font-medium text-slate-900 dark:text-[#F1F5F9] shadow-2xs outline-none focus:border-purple-500"
                                     >
                                         {activeCustomers.map((c) => (
                                             <option key={c.id} value={c.id}>
@@ -998,7 +1018,7 @@ export const StockMovementsPage = () => {
                                         <button
                                             type="button"
                                             onClick={() => openCustomerModal(currentSelectedCustomer)}
-                                            className="rounded-xl border border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#1E293B] px-3 text-slate-600 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#273449] transition shrink-0"
+                                            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 flex items-center justify-center rounded-xl border border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#1E293B] px-3 text-slate-600 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#273449] transition shrink-0 touch-manipulation"
                                             title="View Customer Profile"
                                         >
                                             <Eye className="h-4 w-4 text-purple-600 dark:text-purple-400" />
@@ -1013,12 +1033,13 @@ export const StockMovementsPage = () => {
                                 </label>
                                 <input
                                     type="number"
+                                    inputMode="decimal"
                                     min="0"
                                     step="0.01"
                                     placeholder={String(selectedProduct?.sellingPrice > 0 ? selectedProduct.sellingPrice : (selectedProductAvgPrice ?? 0))}
                                     value={saleUnitPrice}
                                     onChange={(e) => setSaleUnitPrice(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-xs font-mono font-semibold text-slate-900 dark:text-[#F1F5F9] shadow-2xs outline-none focus:border-emerald-500"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-base sm:text-xs font-mono font-semibold text-slate-900 dark:text-[#F1F5F9] shadow-2xs outline-none focus:border-emerald-500"
                                 />
                             </div>
                         </div>
@@ -1031,7 +1052,7 @@ export const StockMovementsPage = () => {
                                 <select
                                     value={movementType}
                                     onChange={(e) => setMovementType(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-xs font-medium text-slate-900 dark:text-[#F1F5F9] outline-none focus:border-blue-500"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-base sm:text-xs font-medium text-slate-900 dark:text-[#F1F5F9] outline-none focus:border-blue-500"
                                 >
                                     <option value="AdjustmentOut">- Damaged / Discrepancy (Deduct Stock)</option>
                                     <option value="AdjustmentIn">+ Found / Surplus (Add Stock)</option>
@@ -1044,7 +1065,7 @@ export const StockMovementsPage = () => {
                                 <select
                                     value={selectedAdjustmentReasonId}
                                     onChange={(e) => setSelectedAdjustmentReasonId(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-xs font-medium text-slate-900 dark:text-[#F1F5F9] outline-none focus:border-blue-500"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-base sm:text-xs font-medium text-slate-900 dark:text-[#F1F5F9] outline-none focus:border-blue-500"
                                 >
                                     {adjustmentReasons.map((r) => (
                                         <option key={r.id} value={r.id}>{r.name}</option>
@@ -1071,13 +1092,14 @@ export const StockMovementsPage = () => {
                                 <button
                                     type="button"
                                     onClick={() => setQuantity((prev) => Math.max(1, (parseInt(prev, 10) || 1) - 1))}
-                                    className="h-10 w-10 flex items-center justify-center rounded-xl border border-slate-300 dark:border-[#334155] bg-slate-50 dark:bg-[#111827] text-slate-600 dark:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#273449] font-bold cursor-pointer"
+                                    className="h-11 w-11 sm:h-10 sm:w-10 flex items-center justify-center rounded-xl border border-slate-300 dark:border-[#334155] bg-slate-50 dark:bg-[#111827] text-slate-600 dark:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#273449] font-bold cursor-pointer touch-manipulation"
                                     title="Decrease quantity by 1"
                                 >
                                     -
                                 </button>
                                 <input
                                     type="number"
+                                    inputMode="numeric"
                                     min="1"
                                     step="1"
                                     required
@@ -1091,12 +1113,12 @@ export const StockMovementsPage = () => {
                                             setQuantity(isNaN(intVal) ? '' : Math.max(1, intVal));
                                         }
                                     }}
-                                    className="flex-1 rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2 text-sm font-bold text-center text-slate-900 dark:text-[#F1F5F9] outline-none focus:border-blue-500 h-10 font-mono"
+                                    className="flex-1 rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2 text-base sm:text-sm font-bold text-center text-slate-900 dark:text-[#F1F5F9] outline-none focus:border-blue-500 h-11 sm:h-10 font-mono"
                                 />
                                 <button
                                     type="button"
                                     onClick={() => setQuantity((prev) => (parseInt(prev, 10) || 0) + 1)}
-                                    className="h-10 w-10 flex items-center justify-center rounded-xl border border-slate-300 dark:border-[#334155] bg-slate-50 dark:bg-[#111827] text-slate-600 dark:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#273449] font-bold cursor-pointer"
+                                    className="h-11 w-11 sm:h-10 sm:w-10 flex items-center justify-center rounded-xl border border-slate-300 dark:border-[#334155] bg-slate-50 dark:bg-[#111827] text-slate-600 dark:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#273449] font-bold cursor-pointer touch-manipulation"
                                     title="Increase quantity by 1"
                                 >
                                     +
@@ -1121,7 +1143,7 @@ export const StockMovementsPage = () => {
                                 }
                                 value={referenceId}
                                 onChange={(e) => setReferenceId(e.target.value)}
-                                className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2 text-xs font-medium text-slate-900 dark:text-[#F1F5F9] outline-none focus:border-blue-500 h-10 placeholder-slate-400 dark:placeholder-slate-500"
+                                className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2 text-base sm:text-xs font-medium text-slate-900 dark:text-[#F1F5F9] outline-none focus:border-blue-500 h-11 sm:h-10 placeholder-slate-400 dark:placeholder-slate-500"
                             />
                         </div>
                     </div>
@@ -1187,7 +1209,7 @@ export const StockMovementsPage = () => {
                                 (movementType === 'Purchase' && (!selectedSupplierId || eligibleSuppliers.length === 0)) ||
                                 (movementType === 'Sale' && !selectedCustomerId)
                             }
-                            className={`inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-xs font-bold text-white shadow-xs transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+                            className={`inline-flex w-full sm:w-auto min-h-[48px] sm:min-h-0 items-center justify-center gap-2 rounded-xl px-6 py-3 text-xs font-bold text-white shadow-xs transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer touch-manipulation active:scale-[0.99] ${
                                 movementType === 'Purchase'
                                     ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-500/20'
                                     : movementType === 'Sale'
@@ -1216,28 +1238,28 @@ export const StockMovementsPage = () => {
             </div>
 
             {/* Inter-Warehouse Transfer Collapsible Action */}
-            {transferDestinations.length > 0 && (<div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#111827]">
-                <div className="flex items-center gap-3">
-                    <Send className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                    <div>
+            {transferDestinations.length > 0 && (<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#111827]">
+                <div className="flex items-center gap-3 min-w-0">
+                    <Send className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <div className="min-w-0">
                         <h4 className="text-xs font-bold text-slate-900 dark:text-[#F1F5F9]">Need to move stock between facilities?</h4>
-                        <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">Transfer {selectedProduct?.name || 'this product'} to another active warehouse facility.</p>
+                        <p className="text-[11px] text-slate-500 dark:text-[#94A3B8] truncate">Transfer {selectedProduct?.name || 'this product'} to another active warehouse facility.</p>
                     </div>
                 </div>
                 <button
                     onClick={() => setShowTransfer(!showTransfer)}
                     disabled={!selectedProductId || (currentStock ?? 0) <= 0}
-                    className="rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#1E293B] px-4 py-2 text-xs font-semibold text-slate-700 dark:text-[#F1F5F9] hover:bg-slate-50 dark:hover:bg-[#273449] shadow-2xs transition disabled:opacity-50 cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#1E293B] px-4 py-2 text-xs font-semibold text-slate-700 dark:text-[#F1F5F9] hover:bg-slate-50 dark:hover:bg-[#273449] shadow-2xs transition disabled:opacity-50 cursor-pointer shrink-0 touch-manipulation"
                 >
                     {showTransfer ? 'Hide Transfer' : 'Transfer Stock'}
                 </button>
             </div>)}
 
             {transferDestinations.length > 0 && showTransfer && (
-                <div className="rounded-2xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] p-6 shadow-xs animate-in fade-in">
+                <div className="rounded-2xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] p-4 sm:p-6 shadow-xs">
                     <h3 className="text-sm font-bold text-slate-900 dark:text-[#F1F5F9] mb-4 flex items-center gap-2">
-                        <Send className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                        <span>Transfer {selectedProduct?.name} to Another Warehouse</span>
+                        <Send className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                        <span className="truncate">Transfer {selectedProduct?.name} to Another Warehouse</span>
                     </h3>
                     <form onSubmit={handleTransferStock} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                         <div>
@@ -1246,7 +1268,7 @@ export const StockMovementsPage = () => {
                                 required
                                 value={destWarehouseId}
                                 onChange={(e) => setDestWarehouseId(e.target.value)}
-                                className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-xs text-slate-900 dark:text-[#F1F5F9] font-medium"
+                                className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-base sm:text-xs text-slate-900 dark:text-[#F1F5F9] font-medium"
                             >
                                 <option value="">Select destination...</option>
                                 {transferDestinations.map((w) => (
@@ -1258,6 +1280,7 @@ export const StockMovementsPage = () => {
                             <label className="block text-xs font-semibold text-slate-600 dark:text-[#CBD5E1] mb-1.5">Quantity to Transfer (Units) *</label>
                             <input
                                 type="number"
+                                inputMode="numeric"
                                 min="1"
                                 max={Math.max(1, Math.floor(currentStock || 1))}
                                 step="1"
@@ -1271,21 +1294,21 @@ export const StockMovementsPage = () => {
                                         setTransferQty(isNaN(intVal) ? '' : Math.max(1, intVal));
                                     }
                                 }}
-                                className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2 text-xs text-slate-900 dark:text-[#F1F5F9] font-medium font-mono"
+                                className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2 text-base sm:text-xs text-slate-900 dark:text-[#F1F5F9] font-medium font-mono"
                             />
                         </div>
                         <div className="flex gap-2">
                             <button
                                 type="submit"
                                 disabled={submittingTransfer}
-                                className="flex-1 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow hover:bg-blue-500 disabled:opacity-60 cursor-pointer"
+                                className="flex-1 min-h-[44px] sm:min-h-0 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow hover:bg-blue-500 disabled:opacity-60 cursor-pointer touch-manipulation"
                             >
                                 {submittingTransfer ? 'Transferring...' : 'Execute Transfer'}
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setShowTransfer(false)}
-                                className="rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3 py-2 text-xs font-semibold text-slate-600 dark:text-[#CBD5E1] hover:bg-slate-50 dark:hover:bg-[#273449] cursor-pointer"
+                                className="min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3 py-2 text-xs font-semibold text-slate-600 dark:text-[#CBD5E1] hover:bg-slate-50 dark:hover:bg-[#273449] cursor-pointer touch-manipulation"
                             >
                                 Cancel
                             </button>
@@ -1306,14 +1329,14 @@ export const StockMovementsPage = () => {
                         </p>
                     </div>
 
-                    <div className="relative">
+                    <div className="relative w-full sm:w-auto">
                         <Search className="h-3.5 w-3.5 text-slate-400 dark:text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                             type="text"
                             placeholder="Filter ledger records..."
                             value={historySearch}
                             onChange={(e) => setHistorySearch(e.target.value)}
-                            className="rounded-xl border border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#111827] pl-8 pr-3 py-1.5 text-xs text-slate-800 dark:text-[#F1F5F9] placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-blue-500 dark:focus:border-blue-400 w-48 sm:w-64"
+                            className="w-full min-h-[42px] sm:min-h-0 rounded-xl border border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#111827] pl-8 pr-3 py-1.5 text-base sm:text-xs text-slate-800 dark:text-[#F1F5F9] placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-blue-500 dark:focus:border-blue-400 sm:w-64"
                         />
                     </div>
                 </div>
@@ -1458,9 +1481,9 @@ export const StockMovementsPage = () => {
             {/* SEARCHABLE PRODUCT PICKER MODAL */}
             {isProductPickerOpen && (
                 <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 dark:bg-[#0B1120]/80 backdrop-blur-xs p-0 sm:p-4">
-                    <div className="w-full max-w-2xl rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh] sm:max-h-[85vh] animate-in fade-in zoom-in-95 duration-150">
+                    <div className="w-full max-w-2xl rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] shadow-2xl overflow-hidden flex flex-col max-h-[88dvh] sm:max-h-[85vh]">
                         {/* Modal Header */}
-                        <div className="p-3 sm:p-4 border-b border-slate-100 dark:border-[#334155] bg-white dark:bg-[#1E293B] flex items-center justify-between gap-2">
+                        <div className="p-3 sm:p-4 border-b border-slate-100 dark:border-[#334155] bg-white dark:bg-[#1E293B] flex items-center justify-between gap-2 shrink-0">
                             <div className="flex items-center gap-2 min-w-0">
                                 <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/60">
                                     <Package className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -1472,28 +1495,29 @@ export const StockMovementsPage = () => {
                             </div>
                             <button
                                 onClick={() => setIsProductPickerOpen(false)}
-                                className="h-8 w-8 shrink-0 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-[#273449] text-slate-400 dark:text-[#94A3B8] hover:text-slate-600 dark:hover:text-[#F1F5F9] cursor-pointer"
+                                aria-label="Close product picker"
+                                className="h-11 w-11 sm:h-8 sm:w-8 shrink-0 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-[#273449] text-slate-400 dark:text-[#94A3B8] hover:text-slate-600 dark:hover:text-[#F1F5F9] cursor-pointer touch-manipulation"
                             >
                                 <X className="h-4 w-4" />
                             </button>
                         </div>
 
                         {/* Search & Category Filter Bar */}
-                        <div className="p-3 sm:p-4 border-b border-slate-100 dark:border-[#334155] space-y-2.5 sm:space-y-3 bg-slate-50/60 dark:bg-[#111827]">
+                        <div className="p-3 sm:p-4 border-b border-slate-100 dark:border-[#334155] space-y-2.5 sm:space-y-3 bg-slate-50/60 dark:bg-[#111827] shrink-0">
                             <div className="relative">
                                 <Search className="h-4 w-4 text-slate-400 dark:text-[#94A3B8] absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2" />
                                 <input
                                     type="text"
-                                    autoFocus
                                     placeholder="Search name, SKU, category..."
                                     value={productSearch}
                                     onChange={(e) => setProductSearch(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#1E293B] pl-9 sm:pl-10 pr-9 py-2 sm:py-2.5 text-xs text-slate-900 dark:text-[#F1F5F9] placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-blue-500 dark:focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#1E293B] pl-9 sm:pl-10 pr-10 py-2 sm:py-2.5 text-base sm:text-xs text-slate-900 dark:text-[#F1F5F9] placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-blue-500 dark:focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20"
                                 />
                                 {productSearch && (
                                     <button
                                         onClick={() => setProductSearch('')}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-[#94A3B8] hover:text-slate-600 dark:hover:text-[#F1F5F9] cursor-pointer"
+                                        aria-label="Clear product search"
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 dark:text-[#94A3B8] hover:text-slate-600 dark:hover:text-[#F1F5F9] cursor-pointer"
                                     >
                                         <X className="h-3.5 w-3.5" />
                                     </button>
@@ -1506,7 +1530,7 @@ export const StockMovementsPage = () => {
                                     <button
                                         key={cat}
                                         onClick={() => setProductCategoryFilter(cat)}
-                                        className={`px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                                        className={`min-h-[36px] sm:min-h-0 px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer touch-manipulation ${
                                             productCategoryFilter === cat
                                                 ? 'bg-blue-600 text-white shadow-2xs'
                                                 : 'bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#334155] text-slate-600 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#273449]'
@@ -1519,7 +1543,7 @@ export const StockMovementsPage = () => {
                         </div>
 
                         {/* Product Grid / List */}
-                        <div className="p-2.5 sm:p-4 overflow-y-auto flex-1 space-y-2 bg-white dark:bg-[#1E293B]">
+                        <div className="p-2.5 sm:p-4 overflow-y-auto overscroll-contain flex-1 space-y-2 bg-white dark:bg-[#1E293B]">
                             {filteredProducts.length === 0 ? (
                                 <div className="p-10 text-center text-xs text-slate-400 dark:text-[#94A3B8]">
                                     No products found matching "{productSearch}".
@@ -1626,11 +1650,11 @@ export const StockMovementsPage = () => {
                         </div>
 
                         {/* Modal Footer */}
-                        <div className="p-3 border-t border-slate-100 dark:border-[#334155] bg-slate-50 dark:bg-[#111827] flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+                        <div className="p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-100 dark:border-[#334155] bg-slate-50 dark:bg-[#111827] flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8] shrink-0">
                             <span>{filteredProducts.length} products listed</span>
                             <button
                                 onClick={() => setIsProductPickerOpen(false)}
-                                className="px-4 py-1.5 rounded-lg border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#1E293B] text-slate-700 dark:text-[#F1F5F9] font-semibold hover:bg-slate-50 dark:hover:bg-[#273449] cursor-pointer"
+                                className="min-h-[44px] sm:min-h-0 px-4 py-1.5 rounded-lg border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#1E293B] text-slate-700 dark:text-[#F1F5F9] font-semibold hover:bg-slate-50 dark:hover:bg-[#273449] cursor-pointer touch-manipulation"
                             >
                                 Close
                             </button>

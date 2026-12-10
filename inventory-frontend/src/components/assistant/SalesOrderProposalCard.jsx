@@ -7,9 +7,9 @@ const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
 const amount = value => value == null ? '—' : money.format(value);
 const units = value => value == null ? 'Unknown' : number.format(value);
 const blankCustomer = '00000000-0000-0000-0000-000000000000';
-const control = 'min-w-0 w-full rounded border border-slate-300 bg-white p-2 text-sm dark:border-slate-600 dark:bg-slate-900';
-const secondary = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:hover:bg-slate-700';
-const primary = 'rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-50';
+const control = 'min-w-0 min-h-[44px] w-full rounded border border-slate-300 bg-white p-2 text-base sm:text-sm dark:border-slate-600 dark:bg-slate-900';
+const secondary = 'min-h-[44px] rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:hover:bg-slate-700 touch-manipulation';
+const primary = 'min-h-[44px] rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-50 touch-manipulation';
 
 export default function SalesOrderProposalCard({
     initialProposal,

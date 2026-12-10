@@ -313,11 +313,11 @@ export const SupplierProductsPage = () => {
                         Map approved vendors to products with contracted purchase costs, lead times, custom vendor SKUs, and preferred supplier status.
                     </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     <button
                         onClick={fetchData}
                         disabled={loading}
-                        className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+                        className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 touch-manipulation"
                     >
                         <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                         <span>Refresh</span>
@@ -328,7 +328,7 @@ export const SupplierProductsPage = () => {
                             setCreateError('');
                             setCreateSuccess('');
                         }}
-                        className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
+                        className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 touch-manipulation"
                     >
                         <Plus className="h-4 w-4" />
                         <span>Link Product to Supplier</span>
@@ -354,48 +354,48 @@ export const SupplierProductsPage = () => {
             </div>
 
             {/* Metrics cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                            <Link2 className="h-5 w-5" />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-sm">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                            <Link2 className="h-4 w-4 sm:h-5 sm:w-5" />
                         </div>
-                        <div>
-                            <p className="text-xs font-medium text-slate-500">Total Sourcing Links</p>
-                            <p className="text-xl font-bold text-slate-900">{totalLinks}</p>
-                        </div>
-                    </div>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-                            <Star className="h-5 w-5 fill-amber-500" />
-                        </div>
-                        <div>
-                            <p className="text-xs font-medium text-slate-500">Preferred Suppliers</p>
-                            <p className="text-xl font-bold text-slate-900">{preferredCount}</p>
+                        <div className="min-w-0">
+                            <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Total Sourcing Links</p>
+                            <p className="text-lg sm:text-xl font-bold text-slate-900">{totalLinks}</p>
                         </div>
                     </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                            <Package className="h-5 w-5" />
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-sm">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                            <Star className="h-4 w-4 sm:h-5 sm:w-5 fill-amber-500" />
                         </div>
-                        <div>
-                            <p className="text-xs font-medium text-slate-500">Products Sourced</p>
-                            <p className="text-xl font-bold text-slate-900">{uniqueProducts}</p>
+                        <div className="min-w-0">
+                            <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Preferred Suppliers</p>
+                            <p className="text-lg sm:text-xl font-bold text-slate-900">{preferredCount}</p>
                         </div>
                     </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-50 text-purple-600">
-                            <Clock className="h-5 w-5" />
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-sm">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                            <Package className="h-4 w-4 sm:h-5 sm:w-5" />
                         </div>
-                        <div>
-                            <p className="text-xs font-medium text-slate-500">Avg Lead Time</p>
-                            <p className="text-xl font-bold text-slate-900">{avgLeadTime} days</p>
+                        <div className="min-w-0">
+                            <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Products Sourced</p>
+                            <p className="text-lg sm:text-xl font-bold text-slate-900">{uniqueProducts}</p>
+                        </div>
+                    </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-sm">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg bg-purple-50 text-purple-600">
+                            <Clock className="h-4 w-4 sm:h-5 sm:w-5" />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Avg Lead Time</p>
+                            <p className="text-lg sm:text-xl font-bold text-slate-900">{avgLeadTime} days</p>
                         </div>
                     </div>
                 </div>
@@ -418,14 +418,14 @@ export const SupplierProductsPage = () => {
                         placeholder="Search product, SKU, supplier, or supplier code..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 pl-10 pr-4 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 pl-10 pr-4 py-2 text-base sm:text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                     />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <select
                         value={supplierFilter}
                         onChange={(e) => setSupplierFilter(e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+                        className="w-full sm:w-auto min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
                     >
                         <option value="">All Suppliers</option>
                         {suppliers.map((s) => (
@@ -438,7 +438,7 @@ export const SupplierProductsPage = () => {
                     <select
                         value={productFilter}
                         onChange={(e) => setProductFilter(e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+                        className="w-full sm:w-auto min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
                     >
                         <option value="">All Products</option>
                         {products.map((p) => (
@@ -451,7 +451,7 @@ export const SupplierProductsPage = () => {
                     <select
                         value={preferredFilter}
                         onChange={(e) => setPreferredFilter(e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+                        className="w-full sm:w-auto min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
                     >
                         <option value="ALL">All Status</option>
                         <option value="YES">Preferred Only</option>
@@ -467,17 +467,17 @@ export const SupplierProductsPage = () => {
                                 setProductFilter('');
                                 setPreferredFilter('ALL');
                             }}
-                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 transition"
+                            className="min-h-[44px] sm:min-h-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 transition touch-manipulation"
                         >
                             Reset
                         </button>
                     )}
 
-                    <div className="flex items-center rounded-lg border border-slate-300 bg-slate-100 p-0.5 ml-auto sm:ml-2">
+                    <div className="flex w-full sm:w-auto items-center rounded-lg border border-slate-300 bg-slate-100 p-0.5 sm:ml-2">
                         <button
                             type="button"
                             onClick={() => setViewMode('table')}
-                            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                            className={`inline-flex min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-md px-3 sm:px-2.5 py-1.5 sm:py-1 text-xs font-semibold transition touch-manipulation ${
                                 viewMode === 'table' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                             }`}
                         >
@@ -487,7 +487,7 @@ export const SupplierProductsPage = () => {
                         <button
                             type="button"
                             onClick={() => setViewMode('grouped')}
-                            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                            className={`inline-flex min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-md px-3 sm:px-2.5 py-1.5 sm:py-1 text-xs font-semibold transition touch-manipulation ${
                                 viewMode === 'grouped' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                             }`}
                         >
@@ -540,19 +540,20 @@ export const SupplierProductsPage = () => {
                                             <button
                                                 type="button"
                                                 onClick={() => handleQuickSetPreferred(link.id)}
-                                                className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600"
+                                                className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 touch-manipulation"
                                             >
-                                                <Star className="h-3 w-3 text-slate-400" />
+                                                <Star className="h-3.5 w-3.5 text-slate-400" />
                                                 <span>Set Preferred</span>
                                             </button>
                                         )}
                                     </div>
                                     {permissions.isAdmin && (
-                                        <div className="inline-flex items-center gap-1.5">
+                                        <div className="inline-flex items-center gap-2">
                                             <button
                                                 onClick={() => openEditModal(link)}
-                                                className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600"
+                                                className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-blue-600 touch-manipulation"
                                                 title="Edit"
+                                                aria-label="Edit supplier product"
                                             >
                                                 <Edit2 className="h-4 w-4" />
                                             </button>
@@ -561,8 +562,9 @@ export const SupplierProductsPage = () => {
                                                     setDeletingLink(link);
                                                     setDeleteError('');
                                                 }}
-                                                className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"
+                                                className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-red-50 hover:text-red-600 touch-manipulation"
                                                 title="Delete"
+                                                aria-label="Delete supplier product"
                                             >
                                                 <Trash2 className="h-4 w-4" />
                                             </button>
@@ -709,7 +711,7 @@ export const SupplierProductsPage = () => {
                                                 <button
                                                     type="button"
                                                     onClick={() => handleQuickSetPreferred(link.id)}
-                                                    className="inline-flex items-center gap-1 rounded-full bg-white hover:bg-amber-50 hover:text-amber-800 border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-500 transition shrink-0"
+                                                    className="inline-flex min-h-[36px] sm:min-h-0 items-center gap-1 rounded-full bg-white hover:bg-amber-50 hover:text-amber-800 border border-slate-200 px-2.5 sm:px-2 py-1 sm:py-0.5 text-[11px] font-medium text-slate-500 transition shrink-0 touch-manipulation"
                                                     title="Set as Preferred Vendor"
                                                 >
                                                     <Star className="h-3 w-3 text-slate-400" />
@@ -737,23 +739,25 @@ export const SupplierProductsPage = () => {
                                             <span className="font-mono text-slate-500 bg-white border border-slate-200 rounded px-1.5 py-0.5">
                                                 {link.supplierProductCode || 'No code'}
                                             </span>
-                                            <div className="flex items-center gap-1">
+                                            <div className="flex items-center gap-1.5 sm:gap-1">
                                                 {permissions.isAdmin && (<button
                                                     onClick={() => openEditModal(link)}
-                                                    className="rounded p-1 text-slate-400 hover:text-blue-600 hover:bg-white transition"
+                                                    className="flex h-10 w-10 sm:h-auto sm:w-auto items-center justify-center rounded-lg sm:rounded sm:p-1 text-slate-500 sm:text-slate-400 border border-slate-200 sm:border-transparent bg-white sm:bg-transparent hover:text-blue-600 hover:bg-white transition touch-manipulation"
                                                     title="Edit"
+                                                    aria-label="Edit supplier product"
                                                 >
-                                                    <Edit2 className="h-3.5 w-3.5" />
+                                                    <Edit2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                                                 </button>)}
                                                 {permissions.isAdmin && (<button
                                                     onClick={() => {
                                                         setDeletingLink(link);
                                                         setDeleteError('');
                                                     }}
-                                                    className="rounded p-1 text-slate-400 hover:text-red-600 hover:bg-white transition"
+                                                    className="flex h-10 w-10 sm:h-auto sm:w-auto items-center justify-center rounded-lg sm:rounded sm:p-1 text-slate-500 sm:text-slate-400 border border-slate-200 sm:border-transparent bg-white sm:bg-transparent hover:text-red-600 hover:bg-white transition touch-manipulation"
                                                     title="Delete"
+                                                    aria-label="Delete supplier product"
                                                 >
-                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                    <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                                                 </button>)}
                                             </div>
                                         </div>
@@ -782,7 +786,7 @@ export const SupplierProductsPage = () => {
                                     setPageSize(Number(e.target.value));
                                     setCurrentPage(1);
                                 }}
-                                className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs text-slate-700 font-medium focus:border-blue-500 focus:outline-none"
+                                className="min-h-[40px] sm:min-h-0 rounded border border-slate-300 bg-white px-2 py-0.5 text-base sm:text-xs text-slate-700 font-medium focus:border-blue-500 focus:outline-none"
                             >
                                 <option value={6}>6</option>
                                 <option value={12}>12</option>
@@ -791,12 +795,12 @@ export const SupplierProductsPage = () => {
                             </select>
                         </div>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5 sm:gap-1">
                         <button
                             type="button"
                             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                             disabled={safeCurrentPage <= 1}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 sm:px-2.5 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed touch-manipulation"
                         >
                             <ChevronLeft className="h-3.5 w-3.5" />
                             <span>Previous</span>
@@ -808,7 +812,7 @@ export const SupplierProductsPage = () => {
                             type="button"
                             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                             disabled={safeCurrentPage >= totalPages}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 sm:px-2.5 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed touch-manipulation"
                         >
                             <span>Next</span>
                             <ChevronRight className="h-3.5 w-3.5" />
@@ -820,12 +824,14 @@ export const SupplierProductsPage = () => {
             {/* Create Modal */}
             {permissions.isAdmin && isCreateOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 sm:p-4 backdrop-blur-sm">
-                    <div className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-xl bg-white p-4 sm:p-6 shadow-2xl">
+                    <div className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl bg-white p-4 sm:p-6 shadow-2xl">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                             <h2 className="text-lg font-semibold text-slate-900">Link Product to Supplier</h2>
                             <button
+                                type="button"
                                 onClick={() => setIsCreateOpen(false)}
-                                className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                                aria-label="Close modal"
+                                className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 touch-manipulation"
                             >
                                 <X className="h-5 w-5" />
                             </button>
@@ -929,23 +935,24 @@ export const SupplierProductsPage = () => {
                                     placeholder="e.g. SUP-VND-SKU (auto-generated if left blank)"
                                     value={supplierProductCode}
                                     onChange={(e) => setSupplierProductCode(e.target.value)}
-                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none font-mono"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm text-slate-900 focus:border-blue-500 focus:outline-none font-mono"
                                 />
                             </div>
 
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-2 gap-3 sm:gap-4">
                                 <div>
                                     <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                                         Last Purchase Price ($)
                                     </label>
                                     <input
                                         type="number"
+                                        inputMode="decimal"
                                         step="0.01"
                                         min="0"
                                         placeholder="0.00"
                                         value={lastPurchasePrice}
                                         onChange={(e) => setLastPurchasePrice(e.target.value)}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                                        className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                                     />
                                 </div>
                                 <div>
@@ -954,16 +961,17 @@ export const SupplierProductsPage = () => {
                                     </label>
                                     <input
                                         type="number"
+                                        inputMode="numeric"
                                         min="0"
                                         placeholder="e.g. 7"
                                         value={leadTimeDays}
                                         onChange={(e) => setLeadTimeDays(e.target.value)}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                                        className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                                     />
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-2 pt-2">
+                            <label htmlFor="isPreferred" className="flex min-h-[44px] items-center gap-2.5 pt-2 cursor-pointer touch-manipulation">
                                 <input
                                     type="checkbox"
                                     id="isPreferred"
@@ -971,23 +979,23 @@ export const SupplierProductsPage = () => {
                                     onChange={(e) => setIsPreferred(e.target.checked)}
                                     className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                                 />
-                                <label htmlFor="isPreferred" className="text-sm font-medium text-slate-700 select-none">
+                                <span className="text-sm font-medium text-slate-700 select-none">
                                     Set as Preferred Supplier for this Product
-                                </label>
-                            </div>
+                                </span>
+                            </label>
 
                             <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
                                 <button
                                     type="button"
                                     onClick={() => setIsCreateOpen(false)}
-                                    className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                    className="min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 touch-manipulation"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={createSubmitting || !selectedSupplierId || !selectedProductId || links.some((l) => l.supplierId === selectedSupplierId && l.productId === selectedProductId)}
-                                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60"
+                                    className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60 touch-manipulation"
                                 >
                                     {createSubmitting ? 'Saving...' : 'Create Link'}
                                 </button>
@@ -1000,12 +1008,14 @@ export const SupplierProductsPage = () => {
             {/* Edit Modal */}
             {permissions.isAdmin && editingLink && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 sm:p-4 backdrop-blur-sm">
-                    <div className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-xl bg-white p-4 sm:p-6 shadow-2xl">
+                    <div className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl bg-white p-4 sm:p-6 shadow-2xl">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                             <h2 className="text-lg font-semibold text-slate-900">Edit Supplier Product</h2>
                             <button
+                                type="button"
                                 onClick={() => setEditingLink(null)}
-                                className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                                aria-label="Close modal"
+                                className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 touch-manipulation"
                             >
                                 <X className="h-5 w-5" />
                             </button>
@@ -1042,22 +1052,23 @@ export const SupplierProductsPage = () => {
                                     type="text"
                                     value={editSupplierProductCode}
                                     onChange={(e) => setEditSupplierProductCode(e.target.value)}
-                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                                 />
                             </div>
 
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-2 gap-3 sm:gap-4">
                                 <div>
                                     <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                                         Last Purchase Price ($)
                                     </label>
                                     <input
                                         type="number"
+                                        inputMode="decimal"
                                         step="0.01"
                                         min="0"
                                         value={editLastPurchasePrice}
                                         onChange={(e) => setEditLastPurchasePrice(e.target.value)}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                                        className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                                     />
                                 </div>
                                 <div>
@@ -1066,15 +1077,16 @@ export const SupplierProductsPage = () => {
                                     </label>
                                     <input
                                         type="number"
+                                        inputMode="numeric"
                                         min="0"
                                         value={editLeadTimeDays}
                                         onChange={(e) => setEditLeadTimeDays(e.target.value)}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                                        className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                                     />
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-2 pt-2">
+                            <label htmlFor="editIsPreferred" className="flex min-h-[44px] items-center gap-2.5 pt-2 cursor-pointer touch-manipulation">
                                 <input
                                     type="checkbox"
                                     id="editIsPreferred"
@@ -1082,23 +1094,23 @@ export const SupplierProductsPage = () => {
                                     onChange={(e) => setEditIsPreferred(e.target.checked)}
                                     className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                                 />
-                                <label htmlFor="editIsPreferred" className="text-sm font-medium text-slate-700 select-none">
+                                <span className="text-sm font-medium text-slate-700 select-none">
                                     Preferred Supplier for this Product
-                                </label>
-                            </div>
+                                </span>
+                            </label>
 
                             <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
                                 <button
                                     type="button"
                                     onClick={() => setEditingLink(null)}
-                                    className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                    className="min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 touch-manipulation"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={editSubmitting}
-                                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60"
+                                    className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60 touch-manipulation"
                                 >
                                     {editSubmitting ? 'Saving...' : 'Save Changes'}
                                 </button>
@@ -1111,7 +1123,7 @@ export const SupplierProductsPage = () => {
             {/* Delete Confirmation Modal */}
             {permissions.isAdmin && deletingLink && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 sm:p-4 backdrop-blur-sm">
-                    <div className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-xl bg-white p-4 sm:p-6 shadow-2xl">
+                    <div className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl bg-white p-4 sm:p-6 shadow-2xl">
                         <h2 className="text-lg font-semibold text-slate-900">Delete Supplier Product Link</h2>
                         <p className="mt-2 text-sm text-slate-600">
                             Are you sure you want to remove the link between <strong className="text-slate-900">{deletingLink.supplierName}</strong> and <strong className="text-slate-900">{deletingLink.productName}</strong>?
@@ -1128,7 +1140,7 @@ export const SupplierProductsPage = () => {
                             <button
                                 type="button"
                                 onClick={() => setDeletingLink(null)}
-                                className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                className="min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 touch-manipulation"
                             >
                                 Cancel
                             </button>
@@ -1136,7 +1148,7 @@ export const SupplierProductsPage = () => {
                                 type="button"
                                 onClick={handleDelete}
                                 disabled={deleteSubmitting}
-                                className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-60"
+                                className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-60 touch-manipulation"
                             >
                                 {deleteSubmitting ? 'Deleting...' : 'Delete'}
                             </button>

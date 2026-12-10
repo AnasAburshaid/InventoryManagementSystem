@@ -34,7 +34,7 @@ export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette }) => 
 
     const sections = [
         {
-            title: 'Executive Oversight',
+            title: 'Overview & Insights',
             items: [
                 {
                     name: 'Dashboard',
@@ -60,20 +60,34 @@ export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette }) => 
                     href: '/forecasting',
                     icon: ChartNoAxesCombined,
                     shortcut: 'G F'
+                },
+                {
+                    name: 'Replenishment',
+                    subtext: 'Thresholds & reorder alerts',
+                    href: '/replenishment',
+                    icon: TrendingDown,
+                    badge: 'Auto',
+                    badgeColor: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
+                    shortcut: 'G R'
                 }
             ]
         },
         {
-            title: 'Operations & Auditing',
+            title: 'Operations',
             items: [
                 {
-                    name: 'Stock Counting',
-                    subtext: 'Cycle counts & reconciliation',
-                    href: '/stock-counts',
-                    icon: ClipboardCheck,
-                    badge: 'New',
-                    badgeColor: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-                    shortcut: 'G C'
+                    name: 'Purchase Orders',
+                    subtext: 'Vendor orders & receiving',
+                    href: '/purchase-orders',
+                    icon: ShoppingBag,
+                    shortcut: 'G O'
+                },
+                {
+                    name: 'Sales Orders',
+                    subtext: 'Customer fulfillment & dispatch',
+                    href: '/sales-orders',
+                    icon: ShoppingCart,
+                    shortcut: 'G S'
                 },
                 {
                     name: 'Stock Movements',
@@ -83,26 +97,17 @@ export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette }) => 
                     shortcut: 'G M'
                 },
                 {
-                    name: 'Warehouses',
-                    subtext: 'Facilities & locations',
-                    href: '/warehouses',
-                    icon: Warehouse,
-                    shortcut: 'G W'
+                    name: 'Stock Counting',
+                    subtext: 'Cycle counts & reconciliation',
+                    href: '/stock-counts',
+                    icon: ClipboardCheck,
+                    shortcut: 'G C'
                 }
             ]
         },
         {
-            title: 'Inventory & Procurement',
+            title: 'Catalog & Facilities',
             items: [
-                {
-                    name: 'Replenishment',
-                    subtext: 'Thresholds & reorder alerts',
-                    href: '/replenishment',
-                    icon: TrendingDown,
-                    badge: 'Auto',
-                    badgeColor: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
-                    shortcut: 'G R'
-                },
                 {
                     name: 'Products & Catalog',
                     subtext: 'SKU registry & pricing',
@@ -111,11 +116,11 @@ export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette }) => 
                     shortcut: 'G P'
                 },
                 {
-                    name: 'Purchase Orders',
-                    subtext: 'Vendor orders & receiving',
-                    href: '/purchase-orders',
-                    icon: ShoppingBag,
-                    shortcut: 'G O'
+                    name: 'Warehouses',
+                    subtext: 'Facilities & locations',
+                    href: '/warehouses',
+                    icon: Warehouse,
+                    shortcut: 'G W'
                 },
                 {
                     name: 'Suppliers',
@@ -129,18 +134,6 @@ export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette }) => 
                     subtext: 'Vendor catalog matching',
                     href: '/supplier-products',
                     icon: Link2
-                }
-            ]
-        },
-        {
-            title: 'Sales & Distribution',
-            items: [
-                {
-                    name: 'Sales Orders',
-                    subtext: 'Customer fulfillment & dispatch',
-                    href: '/sales-orders',
-                    icon: ShoppingCart,
-                    shortcut: 'G S'
                 },
                 {
                     name: 'Customers',
@@ -152,7 +145,7 @@ export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette }) => 
             ]
         },
         {
-            title: 'Governance & Compliance',
+            title: 'Administration & Audit',
             items: [
                 {
                     name: 'Audit Trail',
@@ -225,7 +218,7 @@ export const Sidebar = ({ mobileOpen, onMobileClose, onOpenCommandPalette }) => 
                                 onClick={onMobileClose}
                                 end={item.href === '/'}
                                 className={({ isActive }) =>
-                                    `group relative flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-150 ${
+                                    `group relative flex min-h-[44px] lg:min-h-0 items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-150 touch-manipulation ${
                                         isActive
                                             ? 'bg-blue-600 text-white shadow-sm font-bold'
                                             : 'text-[#CBD5E1] hover:bg-[#273449] hover:text-white'

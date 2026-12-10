@@ -284,7 +284,7 @@ export const ReplenishmentPage = () => {
                     <button
                         onClick={loadTabData}
                         disabled={loading}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 active:bg-slate-100 transition cursor-pointer"
+                        className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 active:bg-slate-100 transition cursor-pointer touch-manipulation"
                     >
                         <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-indigo-600' : 'text-slate-500'}`} />
                         <span>Refresh</span>
@@ -293,7 +293,7 @@ export const ReplenishmentPage = () => {
                     {isSupervisorOrManager && (
                         <button
                             onClick={() => openSettingModal(null)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 active:bg-indigo-800 transition cursor-pointer"
+                            className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 active:bg-indigo-800 transition cursor-pointer touch-manipulation"
                         >
                             <Plus className="h-4 w-4" />
                             <span>Configure Threshold</span>
@@ -329,9 +329,9 @@ export const ReplenishmentPage = () => {
             )}
 
             {/* Facility Context & KPI Summary Cards */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                 {/* Facility Selector Card */}
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm hover:shadow-md transition">
+                <div className="col-span-2 sm:col-span-1 rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-sm hover:shadow-md transition">
                     <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Target Facility</span>
                         <Warehouse className="h-4 w-4 text-indigo-600" />
@@ -344,7 +344,7 @@ export const ReplenishmentPage = () => {
                             setSelectedSuggestion(null);
                             setSelectedWarehouseId(e.target.value);
                         }}
-                        className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-3 pr-8 text-sm font-bold text-slate-900 shadow-2xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                        className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 bg-white py-2 pl-3 pr-8 text-base sm:text-sm font-bold text-slate-900 shadow-2xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
                     >
                         {warehouses.map((w) => (
                             <option key={w.id} value={w.id}>
@@ -360,43 +360,43 @@ export const ReplenishmentPage = () => {
                 </div>
 
                 {/* Suggestions Metric */}
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm hover:shadow-md transition">
-                    <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Replenishment Needed</span>
-                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${suggestions.length > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
-                            {suggestions.length > 0 ? 'Action Required' : 'Optimal'}
+                <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-5 shadow-sm hover:shadow-md transition">
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                        <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 truncate">To Reorder</span>
+                        <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${suggestions.length > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                            {suggestions.length > 0 ? 'Action' : 'Optimal'}
                         </span>
                     </div>
                     <div className="flex items-baseline gap-2 mt-2">
-                        <span className="text-3xl font-black text-slate-900 font-mono tabular-nums">{suggestions.length}</span>
-                        <span className="text-xs text-slate-500 font-medium">items below threshold</span>
+                        <span className="text-2xl sm:text-3xl font-black text-slate-900 font-mono tabular-nums">{suggestions.length}</span>
+                        <span className="text-[11px] sm:text-xs text-slate-500 font-medium hidden sm:inline">items below threshold</span>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1 font-medium">Items requiring purchase reorders</p>
+                    <p className="text-[11px] text-slate-400 mt-1 font-medium truncate">Below reorder point</p>
                 </div>
 
                 {/* Critical Stockouts Metric */}
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm hover:shadow-md transition">
-                    <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Stockout Urgent</span>
-                        <AlertTriangle className={`h-4 w-4 ${criticalCount > 0 ? 'text-rose-600 animate-bounce' : 'text-slate-300'}`} />
+                <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-5 shadow-sm hover:shadow-md transition">
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                        <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 truncate">Stockouts</span>
+                        <AlertTriangle className={`h-4 w-4 shrink-0 ${criticalCount > 0 ? 'text-rose-600 animate-bounce' : 'text-slate-300'}`} />
                     </div>
                     <div className="flex items-baseline gap-2 mt-2">
-                        <span className={`text-3xl font-black font-mono tabular-nums ${criticalCount > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
+                        <span className={`text-2xl sm:text-3xl font-black font-mono tabular-nums ${criticalCount > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
                             {criticalCount}
                         </span>
-                        <span className="text-xs text-slate-500 font-medium">empty stock</span>
+                        <span className="text-[11px] sm:text-xs text-slate-500 font-medium hidden sm:inline">empty stock</span>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1 font-medium">0 effective units remaining</p>
+                    <p className="text-[11px] text-slate-400 mt-1 font-medium truncate">0 units remaining</p>
                 </div>
 
                 {/* Configured Thresholds Metric */}
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm hover:shadow-md transition">
+                <div className="col-span-2 sm:col-span-1 rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-5 shadow-sm hover:shadow-md transition">
                     <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Monitored Items</span>
+                        <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">Monitored Items</span>
                         <SlidersHorizontal className="h-4 w-4 text-slate-400" />
                     </div>
                     <div className="flex items-baseline gap-2 mt-2">
-                        <span className="text-3xl font-black text-slate-900 font-mono tabular-nums">{settings.length}</span>
+                        <span className="text-2xl sm:text-3xl font-black text-slate-900 font-mono tabular-nums">{settings.length}</span>
                         <span className="text-xs text-slate-500 font-medium">active thresholds</span>
                     </div>
                     <p className="text-[11px] text-slate-400 mt-1 font-medium">Inbound on-order: <strong className="font-mono text-slate-700">{totalPipelineUnits}</strong> units</p>
@@ -404,11 +404,11 @@ export const ReplenishmentPage = () => {
             </div>
 
             {/* Navigation Tabs Bar & View Switcher */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 gap-3 pb-2 sm:pb-0">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 gap-3 pb-3 sm:pb-0">
                 <div className="flex gap-2 overflow-x-auto">
                     <button
                         onClick={() => { setActiveTab('suggestions'); setSearchQuery(''); }}
-                        className={`flex items-center gap-2 whitespace-nowrap py-3 px-3 sm:px-4 text-xs font-bold border-b-2 transition cursor-pointer ${
+                        className={`flex min-h-[44px] items-center gap-2 whitespace-nowrap py-3 px-3 sm:px-4 text-xs font-bold border-b-2 transition cursor-pointer touch-manipulation ${
                             activeTab === 'suggestions'
                                 ? 'border-indigo-600 text-indigo-600'
                                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -423,7 +423,7 @@ export const ReplenishmentPage = () => {
 
                     <button
                         onClick={() => { setActiveTab('settings'); setSearchQuery(''); }}
-                        className={`flex items-center gap-2 py-3 px-4 text-xs font-bold border-b-2 transition cursor-pointer ${
+                        className={`flex min-h-[44px] items-center gap-2 whitespace-nowrap py-3 px-3 sm:px-4 text-xs font-bold border-b-2 transition cursor-pointer touch-manipulation ${
                             activeTab === 'settings'
                                 ? 'border-indigo-600 text-indigo-600'
                                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -438,25 +438,26 @@ export const ReplenishmentPage = () => {
                 </div>
 
                 {/* View Mode Toggle & Search */}
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5 sm:gap-3">
                     {activeTab === 'suggestions' && (
-                        <div className="flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200">
+                        <div className="flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200 shrink-0">
                             <button
                                 onClick={() => setViewMode('cards')}
                                 title="Visual Product Cards"
-                                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                                className={`flex min-h-[36px] sm:min-h-0 items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer touch-manipulation ${
                                     viewMode === 'cards'
                                         ? 'bg-white text-indigo-700 shadow-2xs'
                                         : 'text-slate-500 hover:text-slate-800'
                                 }`}
                             >
                                 <LayoutGrid className="h-3.5 w-3.5" />
-                                <span>Visual Cards</span>
+                                <span className="hidden sm:inline">Visual Cards</span>
+                                <span className="sm:hidden">Cards</span>
                             </button>
                             <button
                                 onClick={() => setViewMode('table')}
                                 title="Streamlined Table"
-                                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                                className={`flex min-h-[36px] sm:min-h-0 items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer touch-manipulation ${
                                     viewMode === 'table'
                                         ? 'bg-white text-indigo-700 shadow-2xs'
                                         : 'text-slate-500 hover:text-slate-800'
@@ -469,14 +470,14 @@ export const ReplenishmentPage = () => {
                     )}
 
                     {/* Search Bar */}
-                    <div className="relative">
-                        <Search className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
+                    <div className="relative flex-1 sm:flex-initial">
+                        <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Filter product or SKU..."
-                            className="rounded-xl border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 w-44 sm:w-56"
+                            className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 bg-white py-1.5 pl-9 pr-8 text-base sm:text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-56"
                         />
                         {searchQuery && (
                             <button
@@ -979,30 +980,31 @@ export const ReplenishmentPage = () => {
             {/* MODAL 1: Purchase Requisition Voucher ("Create Draft PO") */}
             {isSupervisorOrManager && showPoModal && selectedSuggestion && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
-                    <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-3xl bg-white shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl sm:rounded-3xl bg-white shadow-2xl border border-slate-200">
                         {/* Voucher Header */}
-                        <div className="border-b border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between">
-                            <div className="flex items-center gap-2.5">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 font-bold">
+                        <div className="border-b border-slate-200 bg-slate-50 px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 font-bold">
                                     <ShoppingCart className="h-5 w-5" />
                                 </div>
-                                <div>
-                                    <h3 className="text-base font-bold text-slate-900">Procurement Requisition Voucher</h3>
-                                    <p className="text-xs text-slate-500">Generate draft vendor purchase order</p>
+                                <div className="min-w-0">
+                                    <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">Procurement Requisition Voucher</h3>
+                                    <p className="text-xs text-slate-500 truncate">Generate draft vendor purchase order</p>
                                 </div>
                             </div>
                             <button
                                 onClick={() => setShowPoModal(false)}
-                                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                                aria-label="Close modal"
+                                className="inline-flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer touch-manipulation"
                             >
                                 <X className="h-5 w-5" />
                             </button>
                         </div>
 
-                        <form onSubmit={handleConvertPo} className="p-6 space-y-4">
+                        <form onSubmit={handleConvertPo} className="p-4 sm:p-6 space-y-4">
                             {/* Product & Warehouse Context Card */}
-                            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3">
-                                <div className="flex items-center justify-between">
+                            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 sm:p-4 space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-2">
                                         <span className="font-mono text-xs font-black text-indigo-700">{selectedSuggestion.productSku}</span>
                                         {selectedSuggestion.isCriticallyLow && (
@@ -1044,7 +1046,7 @@ export const ReplenishmentPage = () => {
                                 <select
                                     value={poSupplierId}
                                     onChange={(e) => setPoSupplierId(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 font-semibold focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                                    className="w-full min-h-[44px] rounded-xl border border-slate-300 p-2.5 text-base sm:text-xs text-slate-800 font-semibold focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
                                     required
                                 >
                                     <option value="">Select a supplier...</option>
@@ -1084,26 +1086,28 @@ export const ReplenishmentPage = () => {
                                     <div>
                                         <input
                                             type="number"
+                                            inputMode="decimal"
                                             min="0.01"
                                             step="any"
                                             value={poQuantity}
                                             onChange={(e) => setPoQuantity(e.target.value)}
-                                            className="w-full rounded-xl border border-slate-300 p-2.5 font-mono text-sm font-black text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                                            className="w-full min-h-[44px] rounded-xl border border-slate-300 p-2.5 font-mono text-base sm:text-sm font-black text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                                             required
                                         />
                                     </div>
 
                                     <div>
                                         <div className="relative">
-                                            <DollarSign className="h-4 w-4 text-slate-400 absolute left-3 top-3" />
+                                            <DollarSign className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                                             <input
                                                 type="number"
+                                                inputMode="decimal"
                                                 min="0"
                                                 step="0.01"
                                                 value={poUnitPrice}
                                                 onChange={(e) => setPoUnitPrice(e.target.value)}
                                                 placeholder="Unit Cost"
-                                                className="w-full rounded-xl border border-slate-300 py-2.5 pl-8 pr-3 font-mono text-sm font-black text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                                                className="w-full min-h-[44px] rounded-xl border border-slate-300 py-2.5 pl-8 pr-3 font-mono text-base sm:text-sm font-black text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                                                 required
                                             />
                                         </div>
@@ -1158,7 +1162,7 @@ export const ReplenishmentPage = () => {
                                     value={poNotes}
                                     onChange={(e) => setPoNotes(e.target.value)}
                                     placeholder="Add supplier instructions, delivery expectations..."
-                                    className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+                                    className="w-full rounded-xl border border-slate-300 p-2.5 text-base sm:text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
                                 />
                             </div>
 
@@ -1166,14 +1170,14 @@ export const ReplenishmentPage = () => {
                                 <button
                                     type="button"
                                     onClick={() => setShowPoModal(false)}
-                                    className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                                    className="min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer touch-manipulation"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={submittingPo}
-                                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 active:bg-emerald-800 transition cursor-pointer disabled:opacity-50"
+                                    className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 active:bg-emerald-800 transition cursor-pointer disabled:opacity-50 touch-manipulation"
                                 >
                                     {submittingPo && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
                                     <span>Generate Draft Purchase Order</span>
@@ -1187,26 +1191,27 @@ export const ReplenishmentPage = () => {
             {/* MODAL 2: Configure Threshold Setting */}
             {isSupervisorOrManager && showSettingModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
-                    <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl bg-white shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
-                        <div className="border-b border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between">
-                            <div className="flex items-center gap-2.5">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 font-bold">
+                    <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl sm:rounded-3xl bg-white shadow-2xl border border-slate-200">
+                        <div className="border-b border-slate-200 bg-slate-50 px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 font-bold">
                                     <SlidersHorizontal className="h-5 w-5" />
                                 </div>
-                                <div>
-                                    <h3 className="text-base font-bold text-slate-900">Configure Stock Threshold</h3>
-                                    <p className="text-xs text-slate-500">Min and target inventory levels</p>
+                                <div className="min-w-0">
+                                    <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">Configure Stock Threshold</h3>
+                                    <p className="text-xs text-slate-500 truncate">Min and target inventory levels</p>
                                 </div>
                             </div>
                             <button
                                 onClick={() => setShowSettingModal(false)}
-                                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                                aria-label="Close modal"
+                                className="inline-flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer touch-manipulation"
                             >
                                 <X className="h-5 w-5" />
                             </button>
                         </div>
 
-                        <form onSubmit={handleSaveSetting} className="p-6 space-y-4">
+                        <form onSubmit={handleSaveSetting} className="p-4 sm:p-6 space-y-4">
                             <div>
                                 <label className="text-xs font-bold text-slate-700 block mb-1">
                                     Target Product <span className="text-rose-500">*</span>
@@ -1214,7 +1219,7 @@ export const ReplenishmentPage = () => {
                                 <select
                                     value={editProductId}
                                     onChange={(e) => setEditProductId(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 font-bold focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                                    className="w-full min-h-[44px] rounded-xl border border-slate-300 p-2.5 text-base sm:text-xs text-slate-800 font-bold focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
                                     required
                                 >
                                     {products.map((p) => (
@@ -1231,11 +1236,12 @@ export const ReplenishmentPage = () => {
                                 </label>
                                 <input
                                     type="number"
+                                    inputMode="decimal"
                                     min="0"
                                     step="any"
                                     value={reorderPoint}
                                     onChange={(e) => setReorderPoint(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 p-2.5 font-mono text-sm font-black text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                                    className="w-full min-h-[44px] rounded-xl border border-slate-300 p-2.5 font-mono text-base sm:text-sm font-black text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                                     required
                                 />
                                 <span className="text-[10px] text-slate-400 mt-1 block">
@@ -1249,11 +1255,12 @@ export const ReplenishmentPage = () => {
                                 </label>
                                 <input
                                     type="number"
+                                    inputMode="decimal"
                                     min="0"
                                     step="any"
                                     value={targetStockLevel}
                                     onChange={(e) => setTargetStockLevel(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 p-2.5 font-mono text-sm font-black text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                                    className="w-full min-h-[44px] rounded-xl border border-slate-300 p-2.5 font-mono text-base sm:text-sm font-black text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                                     required
                                 />
                                 <span className="text-[10px] text-slate-400 mt-1 block">
@@ -1267,11 +1274,12 @@ export const ReplenishmentPage = () => {
                                 </label>
                                 <input
                                     type="number"
+                                    inputMode="decimal"
                                     min="0"
                                     step="any"
                                     value={minOrderQuantity}
                                     onChange={(e) => setMinOrderQuantity(e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 p-2.5 font-mono text-sm font-black text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                                    className="w-full min-h-[44px] rounded-xl border border-slate-300 p-2.5 font-mono text-base sm:text-sm font-black text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                                 />
                                 <span className="text-[10px] text-slate-400 mt-1 block">
                                     Supplier carton or pallet packaging requirement.
@@ -1295,14 +1303,14 @@ export const ReplenishmentPage = () => {
                                 <button
                                     type="button"
                                     onClick={() => setShowSettingModal(false)}
-                                    className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                                    className="min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer touch-manipulation"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={submittingSetting}
-                                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 active:bg-indigo-800 transition cursor-pointer disabled:opacity-50"
+                                    className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 active:bg-indigo-800 transition cursor-pointer disabled:opacity-50 touch-manipulation"
                                 >
                                     {submittingSetting && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
                                     <span>Save Configuration</span>

@@ -58,7 +58,7 @@ export default function AssistantDrawer() {
                 type="button"
                 onClick={() => setOpen(true)}
                 aria-label="Open Inventory Assistant"
-                className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 inline-flex items-center gap-2 rounded-full bg-indigo-600 px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 transition hover:bg-indigo-700 active:scale-[0.97] cursor-pointer"
+                className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-indigo-600 px-4 py-2.5 sm:py-3 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 transition hover:bg-indigo-700 active:scale-[0.97] cursor-pointer touch-manipulation"
             >
                 <Sparkles className="h-4 w-4" />
                 <span>Assistant</span>
@@ -72,42 +72,44 @@ export default function AssistantDrawer() {
             className="fixed inset-x-3 bottom-3 sm:inset-x-auto sm:bottom-4 sm:right-4 z-40 flex h-[min(600px,82dvh)] sm:w-[440px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
         >
             {/* Header */}
-            <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-950">
-                <div className="flex items-center gap-2.5">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3.5 sm:px-4 py-2.5 sm:py-3 dark:border-slate-800 dark:bg-slate-950">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
                         <Bot className="h-4 w-4" />
                     </div>
-                    <div>
-                        <h2 className="text-sm font-bold text-slate-900 dark:text-white">Inventory Assistant</h2>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="min-w-0">
+                        <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate">Inventory Assistant</h2>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                             Ask about stock, orders, or create draft proposals
                         </p>
                     </div>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 shrink-0">
                     {messages.length > 0 && (
                         <button
                             type="button"
                             onClick={() => clearChat()}
                             title="New conversation"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            aria-label="New conversation"
+                            className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 touch-manipulation"
                         >
-                            <RotateCcw className="h-3.5 w-3.5" />
+                            <RotateCcw className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                         </button>
                     )}
                     <button
                         type="button"
                         onClick={() => { setOpen(false); navigate('/assistant'); }}
                         title="Open full view"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        aria-label="Open full view"
+                        className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 touch-manipulation"
                     >
-                        <Maximize2 className="h-3.5 w-3.5" />
+                        <Maximize2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                     </button>
                     <button
                         type="button"
                         onClick={() => setOpen(false)}
                         aria-label="Close Assistant"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 touch-manipulation"
                     >
                         <X className="h-4 w-4" />
                     </button>
@@ -115,7 +117,7 @@ export default function AssistantDrawer() {
             </div>
 
             {/* Messages */}
-            <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
+            <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-3.5 sm:p-4 text-xs min-w-0">
                 {messages.length === 0 ? (
                     <div className="flex h-full flex-col justify-center space-y-3 text-center">
                         <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
@@ -152,7 +154,7 @@ export default function AssistantDrawer() {
                                         <Bot className="h-3.5 w-3.5" />
                                     </div>
                                 )}
-                                <div className={`max-w-[85%] space-y-2 ${isUser ? 'items-end' : 'items-start'}`}>
+                                <div className={`min-w-0 max-w-[90%] sm:max-w-[85%] space-y-2 ${isUser ? 'items-end' : 'items-start'}`}>
                                     <div
                                         className={`rounded-2xl px-3.5 py-2.5 leading-relaxed min-w-0 max-w-full ${
                                             isUser
@@ -214,7 +216,7 @@ export default function AssistantDrawer() {
             </div>
 
             {/* Composer */}
-            <form onSubmit={handleSubmit} className="border-t border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
+            <form onSubmit={handleSubmit} className="border-t border-slate-200 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3 dark:border-slate-800 dark:bg-slate-950">
                 <div className="flex items-center gap-2">
                     <input
                         ref={inputRef}
@@ -222,25 +224,25 @@ export default function AssistantDrawer() {
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         placeholder="Ask about stock, orders, or forecasts..."
-                        className="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                        className="flex-1 min-h-[44px] sm:min-h-[38px] rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-base sm:text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                     />
                     {isStreaming ? (
                         <button
                             type="button"
                             onClick={stopGenerating}
                             aria-label="Stop generating"
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-rose-600 text-white hover:bg-rose-700"
+                            className="inline-flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white hover:bg-rose-700 touch-manipulation"
                         >
-                            <Square className="h-3.5 w-3.5 fill-current" />
+                            <Square className="h-4 w-4 sm:h-3.5 sm:w-3.5 fill-current" />
                         </button>
                     ) : (
                         <button
                             type="submit"
                             disabled={!input.trim() || loading}
                             aria-label="Send message"
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+                            className="inline-flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 touch-manipulation"
                         >
-                            <Send className="h-3.5 w-3.5" />
+                            <Send className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                         </button>
                     )}
                 </div>

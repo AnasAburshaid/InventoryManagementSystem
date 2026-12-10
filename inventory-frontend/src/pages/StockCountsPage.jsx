@@ -486,7 +486,7 @@ export const StockCountsPage = () => {
                     <button
                         onClick={loadSessions}
                         disabled={loading}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 active:bg-slate-100 transition cursor-pointer"
+                        className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 active:bg-slate-100 transition cursor-pointer touch-manipulation"
                     >
                         <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-blue-600' : 'text-slate-500'}`} />
                         <span>Refresh</span>
@@ -494,7 +494,7 @@ export const StockCountsPage = () => {
 
                     <button
                         onClick={() => setShowNewModal(true)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 active:bg-blue-800 transition cursor-pointer"
+                        className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 active:bg-blue-800 transition cursor-pointer touch-manipulation"
                     >
                         <Plus className="h-4 w-4" />
                         <span>Start Count Session</span>
@@ -529,8 +529,8 @@ export const StockCountsPage = () => {
             )}
 
             {/* Facility Context & KPI Summary Cards */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm hover:shadow-md transition">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                <div className="col-span-2 sm:col-span-1 rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-sm hover:shadow-md transition">
                     <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Target Facility</span>
                         <Warehouse className="h-4 w-4 text-blue-600" />
@@ -544,7 +544,7 @@ export const StockCountsPage = () => {
                             setShowReviewModal(false);
                             setShowNewModal(false);
                         }}
-                        className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-3 pr-8 text-sm font-bold text-slate-900 shadow-2xs focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+                        className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 bg-white py-2 pl-3 pr-8 text-base sm:text-sm font-bold text-slate-900 shadow-2xs focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
                     >
                         {warehouses.map((w) => (
                             <option key={w.id} value={w.id}>
@@ -559,51 +559,51 @@ export const StockCountsPage = () => {
                     )}
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm hover:shadow-md transition">
+                <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-5 shadow-sm hover:shadow-md transition">
                     <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Count Sessions</span>
-                        <FileSpreadsheet className="h-4 w-4 text-slate-400" />
+                        <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 truncate">Total Sessions</span>
+                        <FileSpreadsheet className="h-4 w-4 text-slate-400 shrink-0" />
                     </div>
                     <div className="flex items-baseline gap-2 mt-2">
-                        <span className="text-3xl font-black text-slate-900 font-mono tabular-nums">{totalCount}</span>
-                        <span className="text-xs text-slate-500 font-medium">recorded sessions</span>
+                        <span className="text-2xl sm:text-3xl font-black text-slate-900 font-mono tabular-nums">{totalCount}</span>
+                        <span className="text-[11px] sm:text-xs text-slate-500 font-medium hidden sm:inline">recorded sessions</span>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1 font-medium">Full facility & cycle counts</p>
+                    <p className="text-[11px] text-slate-400 mt-1 font-medium truncate">Full &amp; cycle counts</p>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm hover:shadow-md transition">
+                <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-5 shadow-sm hover:shadow-md transition">
                     <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-400">In Progress</span>
-                        <Clock className={`h-4 w-4 ${inProgressCount > 0 ? 'text-amber-500' : 'text-slate-300'}`} />
+                        <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 truncate">In Progress</span>
+                        <Clock className={`h-4 w-4 shrink-0 ${inProgressCount > 0 ? 'text-amber-500' : 'text-slate-300'}`} />
                     </div>
                     <div className="flex items-baseline gap-2 mt-2">
-                        <span className={`text-3xl font-black font-mono tabular-nums ${inProgressCount > 0 ? 'text-amber-600' : 'text-slate-900'}`}>
+                        <span className={`text-2xl sm:text-3xl font-black font-mono tabular-nums ${inProgressCount > 0 ? 'text-amber-600' : 'text-slate-900'}`}>
                             {inProgressCount}
                         </span>
-                        <span className="text-xs text-slate-500 font-medium">under count</span>
+                        <span className="text-[11px] sm:text-xs text-slate-500 font-medium hidden sm:inline">under count</span>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1 font-medium">Floor count entry active</p>
+                    <p className="text-[11px] text-slate-400 mt-1 font-medium truncate">Floor count active</p>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm hover:shadow-md transition">
+                <div className="col-span-2 sm:col-span-1 rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-5 shadow-sm hover:shadow-md transition">
                     <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Awaiting Review</span>
-                        <ShieldCheck className={`h-4 w-4 ${submittedCount > 0 ? 'text-blue-600' : 'text-slate-300'}`} />
+                        <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 truncate">Awaiting Review</span>
+                        <ShieldCheck className={`h-4 w-4 shrink-0 ${submittedCount > 0 ? 'text-blue-600' : 'text-slate-300'}`} />
                     </div>
                     <div className="flex items-baseline gap-2 mt-2">
-                        <span className={`text-3xl font-black font-mono tabular-nums ${submittedCount > 0 ? 'text-blue-600' : 'text-slate-900'}`}>
+                        <span className={`text-2xl sm:text-3xl font-black font-mono tabular-nums ${submittedCount > 0 ? 'text-blue-600' : 'text-slate-900'}`}>
                             {submittedCount}
                         </span>
-                        <span className="text-xs text-slate-500 font-medium">ready for approval</span>
+                        <span className="text-[11px] sm:text-xs text-slate-500 font-medium">ready for approval</span>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1 font-medium">Supervisor reconciliation</p>
+                    <p className="text-[11px] text-slate-400 mt-1 font-medium truncate">Supervisor reconciliation</p>
                 </div>
             </div>
 
             {/* Filter, View Switcher and Search Bar */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
-                <div className="flex flex-wrap items-center gap-1.5">
-                    <Filter className="h-4 w-4 text-slate-400 mr-1" />
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap">
+                    <Filter className="h-4 w-4 text-slate-400 mr-1 shrink-0" />
                     {[
                         { key: '', label: 'All Sessions', count: sessions.length },
                         { key: 'Draft', label: 'Draft', count: sessions.filter(s => s.status === 'Draft').length },
@@ -614,7 +614,7 @@ export const StockCountsPage = () => {
                         <button
                             key={tab.key || 'all'}
                             onClick={() => setStatusFilter(tab.key)}
-                            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
+                            className={`min-h-[40px] sm:min-h-0 shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-bold transition cursor-pointer flex items-center gap-2 touch-manipulation ${
                                 statusFilter === tab.key
                                     ? 'bg-blue-600 text-white shadow-xs'
                                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -628,13 +628,13 @@ export const StockCountsPage = () => {
                     ))}
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5 sm:gap-3">
                     {/* View Switcher: Cards vs Table */}
-                    <div className="flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200">
+                    <div className="flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200 shrink-0">
                         <button
                             onClick={() => setViewMode('cards')}
                             title="Session Cards Grid"
-                            className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                            className={`flex min-h-[36px] sm:min-h-0 items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer touch-manipulation ${
                                 viewMode === 'cards'
                                     ? 'bg-white text-blue-700 shadow-2xs'
                                     : 'text-slate-500 hover:text-slate-800'
@@ -646,7 +646,7 @@ export const StockCountsPage = () => {
                         <button
                             onClick={() => setViewMode('table')}
                             title="Streamlined Table"
-                            className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                            className={`flex min-h-[36px] sm:min-h-0 items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer touch-manipulation ${
                                 viewMode === 'table'
                                     ? 'bg-white text-blue-700 shadow-2xs'
                                     : 'text-slate-500 hover:text-slate-800'
@@ -658,19 +658,20 @@ export const StockCountsPage = () => {
                     </div>
 
                     {/* Search */}
-                    <div className="relative">
-                        <Search className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
+                    <div className="relative flex-1 sm:flex-initial">
+                        <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Search session # or user..."
-                            className="rounded-xl border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 w-44 sm:w-56"
+                            className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 bg-white py-1.5 pl-9 pr-8 text-base sm:text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-56"
                         />
                         {searchQuery && (
                             <button
                                 onClick={() => setSearchQuery('')}
-                                className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                aria-label="Clear search"
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-1"
                             >
                                 <X className="h-3.5 w-3.5" />
                             </button>
@@ -946,23 +947,33 @@ export const StockCountsPage = () => {
 
             {/* IMMERSIVE AUDIT WORKSPACE (DRAWER / FULL MODAL) */}
             {activeSession && (
-                <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs transition-all`}>
-                    <div className={`w-full ${sheetIsFullscreen ? 'max-w-[98vw] h-[95vh]' : 'max-w-6xl max-h-[90vh]'} rounded-3xl bg-white shadow-2xl border border-slate-200 flex flex-col overflow-hidden transition-all duration-200`}>
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-slate-950/70 backdrop-blur-xs transition-all">
+                    <div className={`w-full ${sheetIsFullscreen ? 'sm:max-w-[98vw] h-[100dvh] sm:h-[95vh]' : 'h-[100dvh] sm:h-auto sm:max-w-6xl sm:max-h-[90vh]'} rounded-none sm:rounded-3xl bg-white shadow-2xl border-0 sm:border border-slate-200 flex flex-col overflow-hidden transition-all duration-200`}>
                         {/* Header Banner */}
-                        <div className="border-b border-slate-200 bg-slate-50 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                            <div className="flex items-center gap-3.5">
-                                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-bold shadow-md shadow-blue-500/20">
-                                    <ClipboardCheck className="h-6 w-6" />
-                                </div>
-                                <div>
-                                    <div className="flex items-center gap-2.5">
-                                        <h2 className="text-lg font-black text-slate-900 font-mono tracking-tight">{activeSession.sessionNumber}</h2>
-                                        {getStatusBadge(activeSession.status)}
+                        <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 shrink-0">
+                            <div className="flex items-center justify-between gap-3 min-w-0">
+                                <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+                                    <div className="flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-bold shadow-md shadow-blue-500/20">
+                                        <ClipboardCheck className="h-5 w-5 sm:h-6 sm:w-6" />
                                     </div>
-                                    <p className="text-xs text-slate-500 mt-0.5">
-                                        Facility: <strong className="text-slate-800">{activeSession.warehouseName}</strong> • {activeSession.countType === 'Full' ? 'Full Warehouse Audit' : 'Partial Audit'} • Created: {new Date(activeSession.createdAt).toLocaleString()}
-                                    </p>
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <h2 className="text-base sm:text-lg font-black text-slate-900 font-mono tracking-tight truncate">{activeSession.sessionNumber}</h2>
+                                            {getStatusBadge(activeSession.status)}
+                                        </div>
+                                        <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate">
+                                            <strong className="text-slate-800">{activeSession.warehouseName}</strong> · {activeSession.countType === 'Full' ? 'Full Audit' : 'Partial Audit'}
+                                        </p>
+                                    </div>
                                 </div>
+
+                                <button
+                                    onClick={() => setActiveSession(null)}
+                                    aria-label="Close workspace"
+                                    className="sm:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition cursor-pointer touch-manipulation"
+                                >
+                                    <X className="h-5 w-5" />
+                                </button>
                             </div>
 
                             {/* Controls & Actions */}
@@ -972,16 +983,16 @@ export const StockCountsPage = () => {
                                         <button
                                             onClick={handleMatchAllToSystem}
                                             title="Fill remaining empty counts with system quantity"
-                                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition cursor-pointer"
+                                            className="inline-flex min-h-[40px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition cursor-pointer touch-manipulation"
                                         >
-                                            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                                            <Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                                             <span>Match System Qty</span>
                                         </button>
 
                                         <button
                                             onClick={handleSaveCounts}
                                             disabled={savingCounts}
-                                            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 active:bg-blue-800 transition cursor-pointer disabled:opacity-50"
+                                            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 active:bg-blue-800 transition cursor-pointer disabled:opacity-50"
                                         >
                                             {savingCounts && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
                                             <span>Save Physical Counts</span>
@@ -990,7 +1001,7 @@ export const StockCountsPage = () => {
                                         <button
                                             onClick={handleSubmitForReview}
                                             disabled={submittingSession}
-                                            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer disabled:opacity-50"
+                                            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer disabled:opacity-50"
                                         >
                                             <ShieldCheck className="h-4 w-4" />
                                             <span>Submit for Review</span>
@@ -998,7 +1009,8 @@ export const StockCountsPage = () => {
 
                                         {isSupervisorOrManager && (<button
                                             onClick={handleCancelSession}
-                                            className="rounded-xl p-2 text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                            aria-label="Cancel Session"
+                                            className="inline-flex min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded-xl p-2 text-rose-600 hover:bg-rose-50 transition cursor-pointer touch-manipulation"
                                             title="Cancel Session"
                                         >
                                             <Ban className="h-4 w-4" />
@@ -1009,16 +1021,16 @@ export const StockCountsPage = () => {
                                 {activeSession.status === 'Submitted' && isSupervisorOrManager && (
                                     <button
                                         onClick={() => { setShowReviewModal(true); setReviewAction('Approve'); }}
-                                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 active:bg-emerald-800 transition cursor-pointer"
+                                        className="inline-flex min-h-[44px] sm:min-h-0 w-full sm:w-auto justify-center items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 active:bg-emerald-800 transition cursor-pointer touch-manipulation"
                                     >
                                         <CheckCheck className="h-4 w-4" />
-                                        <span>Reconcile & Post Discrepancies</span>
+                                        <span>Reconcile &amp; Post Discrepancies</span>
                                     </button>
                                 )}
 
                                 <button
                                     onClick={() => setSheetIsFullscreen(!sheetIsFullscreen)}
-                                    className="rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-100 transition cursor-pointer"
+                                    className="hidden sm:inline-flex rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-100 transition cursor-pointer"
                                     title={sheetIsFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
                                 >
                                     {sheetIsFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
@@ -1026,7 +1038,7 @@ export const StockCountsPage = () => {
 
                                 <button
                                     onClick={() => setActiveSession(null)}
-                                    className="rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition cursor-pointer"
+                                    className="hidden sm:inline-flex rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition cursor-pointer"
                                     title="Close workspace"
                                 >
                                     <X className="h-4 w-4" />
@@ -1035,19 +1047,19 @@ export const StockCountsPage = () => {
                         </div>
 
                         {/* Progress Bar & KPI Cards */}
-                        <div className="bg-white px-6 py-4 border-b border-slate-200 space-y-4">
+                        <div className="bg-white px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-200 space-y-3 sm:space-y-4 shrink-0">
                             {/* Completion Progress Bar */}
                             <div>
                                 <div className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
                                     <span className="flex items-center gap-1.5">
                                         <CheckSquare className="h-3.5 w-3.5 text-blue-600" />
-                                        <span>Physical Counting Progress</span>
+                                        <span>Counting Progress</span>
                                     </span>
-                                    <span className="font-mono text-blue-700">
-                                        {discrepancySummary.countedItemsCount} / {activeSession.items?.length || 0} items ({completionPct}%)
+                                    <span className="font-mono tabular-nums text-blue-700">
+                                        {discrepancySummary.countedItemsCount} / {activeSession.items?.length || 0} ({completionPct}%)
                                     </span>
                                 </div>
-                                <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div className="w-full h-2 sm:h-2.5 bg-slate-100 rounded-full overflow-hidden">
                                     <div
                                         className="h-full bg-gradient-to-r from-blue-600 to-indigo-600 transition-all duration-300"
                                         style={{ width: `${completionPct}%` }}
@@ -1056,31 +1068,31 @@ export const StockCountsPage = () => {
                             </div>
 
                             {/* Summary Metrics */}
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 flex items-center justify-between">
-                                    <span className="text-xs font-semibold text-slate-600">Discrepancy Items</span>
-                                    <span className={`font-mono text-sm font-black ${discrepancySummary.totalDiscrepancies > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
-                                        {discrepancySummary.totalDiscrepancies} items
+                            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5">
+                                    <span className="text-[11px] sm:text-xs font-semibold text-slate-600 truncate">Discrepancies</span>
+                                    <span className={`font-mono tabular-nums text-xs sm:text-sm font-black ${discrepancySummary.totalDiscrepancies > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                                        {discrepancySummary.totalDiscrepancies}
                                     </span>
                                 </div>
-                                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 flex items-center justify-between">
-                                    <span className="text-xs font-semibold text-slate-600">Surplus Adjustment (+)</span>
-                                    <span className="font-mono text-sm font-black text-blue-700">
-                                        +{discrepancySummary.positiveQty} units
+                                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5">
+                                    <span className="text-[11px] sm:text-xs font-semibold text-slate-600 truncate">Surplus (+)</span>
+                                    <span className="font-mono tabular-nums text-xs sm:text-sm font-black text-blue-700">
+                                        +{discrepancySummary.positiveQty}
                                     </span>
                                 </div>
-                                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 flex items-center justify-between">
-                                    <span className="text-xs font-semibold text-slate-600">Shortage Adjustment (-)</span>
-                                    <span className="font-mono text-sm font-black text-rose-700">
-                                        -{discrepancySummary.negativeQty} units
+                                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5">
+                                    <span className="text-[11px] sm:text-xs font-semibold text-slate-600 truncate">Shortage (-)</span>
+                                    <span className="font-mono tabular-nums text-xs sm:text-sm font-black text-rose-700">
+                                        -{discrepancySummary.negativeQty}
                                     </span>
                                 </div>
                             </div>
 
                             {/* Filter and Barcode Scanner Simulator */}
-                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 pt-0.5">
                                 <div className="flex items-center gap-3">
-                                    <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                                    <label className="flex min-h-[36px] sm:min-h-0 items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none touch-manipulation">
                                         <input
                                             type="checkbox"
                                             checked={showOnlyDiscrepancies}
@@ -1097,18 +1109,19 @@ export const StockCountsPage = () => {
                                 </div>
 
                                 <div className="relative w-full sm:w-72">
-                                    <Barcode className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
+                                    <Barcode className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                                     <input
                                         type="text"
                                         value={sheetSearchTerm}
                                         onChange={(e) => setSheetSearchTerm(e.target.value)}
                                         placeholder="Scan barcode or type SKU..."
-                                        className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                        className="w-full min-h-[42px] sm:min-h-0 rounded-xl border border-slate-300 bg-white py-1.5 pl-9 pr-8 text-base sm:text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                                     />
                                     {sheetSearchTerm && (
                                         <button
                                             onClick={() => setSheetSearchTerm('')}
-                                            className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                            aria-label="Clear item filter"
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-1"
                                         >
                                             <X className="h-3.5 w-3.5" />
                                         </button>
@@ -1117,9 +1130,114 @@ export const StockCountsPage = () => {
                             </div>
                         </div>
 
-                        {/* Items Table Workspace */}
-                        <div className="flex-1 overflow-y-auto">
-                            <table className="w-full text-left text-sm text-slate-600">
+                        {/* Items Workspace: Mobile Card List (< md) & Desktop Table (md+) */}
+                        <div className="flex-1 overflow-y-auto overscroll-contain">
+                            {/* Mobile Touch-Friendly Counting Cards */}
+                            <div className="md:hidden divide-y divide-slate-200">
+                                {visibleSessionItems.length === 0 ? (
+                                    <div className="py-12 px-4 text-center text-xs text-slate-400">
+                                        No items match the current filter.
+                                    </div>
+                                ) : (
+                                    visibleSessionItems.map((item) => {
+                                        const counted = countInputs[item.productId];
+                                        const hasInput = counted !== '' && counted !== undefined && !isNaN(counted);
+                                        const parsedCount = hasInput ? parseFloat(counted) : null;
+                                        const diff = parsedCount !== null ? parsedCount - (item.systemQuantity || 0) : item.discrepancyQuantity;
+                                        const isEditable = activeSession.status === 'Draft' || activeSession.status === 'InProgress';
+
+                                        return (
+                                            <div
+                                                key={item.id}
+                                                className={`p-4 space-y-3 ${diff !== 0 && diff !== null && diff !== undefined ? 'bg-amber-50/30' : ''}`}
+                                            >
+                                                <div className="flex items-start justify-between gap-2 min-w-0">
+                                                    <div className="min-w-0 flex-1">
+                                                        <span className="font-mono text-[11px] font-bold text-slate-500 block">{item.productSku}</span>
+                                                        <h4 className="text-sm font-bold text-slate-900 break-words leading-snug">{item.productName}</h4>
+                                                    </div>
+                                                    {diff !== null && diff !== undefined ? (
+                                                        diff === 0 ? (
+                                                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 border border-emerald-200">
+                                                                <Check className="h-3 w-3" /> Exact
+                                                            </span>
+                                                        ) : diff > 0 ? (
+                                                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-800 font-mono border border-blue-200">
+                                                                +{diff} Surplus
+                                                            </span>
+                                                        ) : (
+                                                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-800 font-mono border border-rose-200">
+                                                                {diff} Loss
+                                                            </span>
+                                                        )
+                                                    ) : (
+                                                        <span className="text-[11px] text-slate-400 italic shrink-0">Uncounted</span>
+                                                    )}
+                                                </div>
+
+                                                <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-2.5 border border-slate-100">
+                                                    <div>
+                                                        <span className="text-[11px] font-semibold text-slate-500 block">System Qty</span>
+                                                        <span className="font-mono tabular-nums text-base font-bold text-slate-900">{item.systemQuantity}</span>
+                                                    </div>
+
+                                                    {isEditable ? (
+                                                        <div className="flex items-center gap-1.5">
+                                                            <button
+                                                                type="button"
+                                                                aria-label={`Decrease count for ${item.productName}`}
+                                                                onClick={() => adjustItemCount(item.productId, -1)}
+                                                                className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-lg font-bold text-slate-700 active:bg-slate-100 cursor-pointer touch-manipulation"
+                                                            >
+                                                                -
+                                                            </button>
+                                                            <input
+                                                                type="number"
+                                                                inputMode="decimal"
+                                                                min="0"
+                                                                step="any"
+                                                                value={countInputs[item.productId] ?? ''}
+                                                                onChange={(e) => setCountInputs({ ...countInputs, [item.productId]: e.target.value })}
+                                                                placeholder="0"
+                                                                className="w-20 min-h-[44px] rounded-xl border border-slate-300 bg-white px-2 py-1 text-center font-mono text-base font-black text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                                            />
+                                                            <button
+                                                                type="button"
+                                                                aria-label={`Increase count for ${item.productName}`}
+                                                                onClick={() => adjustItemCount(item.productId, 1)}
+                                                                className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-lg font-bold text-slate-700 active:bg-slate-100 cursor-pointer touch-manipulation"
+                                                            >
+                                                                +
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="text-right">
+                                                            <span className="text-[11px] font-semibold text-slate-500 block">Counted</span>
+                                                            <span className="font-mono tabular-nums text-base font-bold text-slate-900">
+                                                                {item.countedQuantity !== null && item.countedQuantity !== undefined ? item.countedQuantity : '-'}
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                {isEditable ? (
+                                                    <input
+                                                        type="text"
+                                                        value={notesInputs[item.productId] ?? ''}
+                                                        onChange={(e) => setNotesInputs({ ...notesInputs, [item.productId]: e.target.value })}
+                                                        placeholder="Add count notes (optional)..."
+                                                        className="w-full min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-base text-slate-700 focus:border-blue-500 focus:outline-none"
+                                                    />
+                                                ) : item.notes ? (
+                                                    <p className="text-xs text-slate-500">Note: {item.notes}</p>
+                                                ) : null}
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+
+                            <table className="hidden md:table w-full text-left text-sm text-slate-600">
                                 <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] uppercase font-bold tracking-wider text-slate-500 shadow-2xs">
                                     <tr>
                                         <th className="px-6 py-3">Product SKU & Name</th>
@@ -1247,14 +1365,41 @@ export const StockCountsPage = () => {
                             </table>
                         </div>
 
-                        {/* Footer bar */}
-                        <div className="border-t border-slate-200 bg-slate-50 px-6 py-3 flex items-center justify-between text-xs text-slate-500">
-                            <span>Press <kbd className="font-mono font-bold text-slate-700 bg-white border border-slate-200 px-1.5 py-0.5 rounded">Enter</kbd> to jump to next product input</span>
+                        {/* Footer bar — sticky mobile Save/Submit actions + desktop close */}
+                        <div className="border-t border-slate-200 bg-slate-50 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 shrink-0">
+                            <span className="hidden sm:inline">Press <kbd className="font-mono font-bold text-slate-700 bg-white border border-slate-200 px-1.5 py-0.5 rounded">Enter</kbd> to jump to next product input</span>
+                            {(activeSession.status === 'Draft' || activeSession.status === 'InProgress') ? (
+                                <div className="flex sm:hidden w-full items-center gap-2">
+                                    <button
+                                        onClick={handleSaveCounts}
+                                        disabled={savingCounts}
+                                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-xs active:bg-blue-800 transition cursor-pointer disabled:opacity-50 touch-manipulation"
+                                    >
+                                        {savingCounts && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
+                                        <span>Save Counts</span>
+                                    </button>
+                                    <button
+                                        onClick={handleSubmitForReview}
+                                        disabled={submittingSession}
+                                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-xs active:bg-indigo-800 transition cursor-pointer disabled:opacity-50 touch-manipulation"
+                                    >
+                                        <ShieldCheck className="h-4 w-4" />
+                                        <span>Submit Review</span>
+                                    </button>
+                                </div>
+                            ) : (
+                                <button
+                                    onClick={() => setActiveSession(null)}
+                                    className="sm:hidden w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 py-2 font-bold text-slate-700 active:bg-slate-100 transition cursor-pointer touch-manipulation"
+                                >
+                                    Done &amp; Close
+                                </button>
+                            )}
                             <button
                                 onClick={() => setActiveSession(null)}
-                                className="rounded-xl border border-slate-300 bg-white px-4 py-1.5 font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                                className="hidden sm:inline-flex rounded-xl border border-slate-300 bg-white px-4 py-1.5 font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                             >
-                                Done & Close Workspace
+                                Done &amp; Close Workspace
                             </button>
                         </div>
                     </div>
@@ -1263,8 +1408,8 @@ export const StockCountsPage = () => {
 
             {/* MODAL 1: Start New Stock Count Session */}
             {showNewModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-                    <div className="w-full max-w-lg rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
+                    <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl sm:rounded-3xl bg-white shadow-2xl border border-slate-200">
                         <div className="border-b border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between">
                             <div className="flex items-center gap-2.5">
                                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700 font-bold">
@@ -1356,11 +1501,11 @@ export const StockCountsPage = () => {
                                             value={productSearchTerm}
                                             onChange={(e) => setProductSearchTerm(e.target.value)}
                                             placeholder="Search product name or SKU..."
-                                            className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
+                                            className="w-full min-h-[40px] sm:min-h-0 rounded-xl border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-base sm:text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
                                         />
                                     </div>
 
-                                    <div className="max-h-40 overflow-y-auto space-y-1 divide-y divide-slate-100 rounded-xl bg-white border border-slate-200 p-2">
+                                    <div className="max-h-40 overflow-y-auto overscroll-contain space-y-1 divide-y divide-slate-100 rounded-xl bg-white border border-slate-200 p-2">
                                         {products
                                             .filter(p => !productSearchTerm || p.name?.toLowerCase().includes(productSearchTerm.toLowerCase()) || p.sku?.toLowerCase().includes(productSearchTerm.toLowerCase()))
                                             .map((p) => {
@@ -1400,7 +1545,7 @@ export const StockCountsPage = () => {
                                     value={newSessionNotes}
                                     onChange={(e) => setNewSessionNotes(e.target.value)}
                                     placeholder="e.g. End of month physical inventory reconciliation..."
-                                    className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
+                                    className="w-full rounded-xl border border-slate-300 p-2.5 text-base sm:text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
                                 />
                             </div>
 
@@ -1408,14 +1553,14 @@ export const StockCountsPage = () => {
                                 <button
                                     type="button"
                                     onClick={() => setShowNewModal(false)}
-                                    className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                                    className="min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer touch-manipulation"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={submittingNew}
-                                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition cursor-pointer disabled:opacity-50"
+                                    className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition cursor-pointer disabled:opacity-50 touch-manipulation"
                                 >
                                     {submittingNew && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
                                     <span>Create Count Session</span>
@@ -1428,8 +1573,8 @@ export const StockCountsPage = () => {
 
             {/* MODAL 2: Supervisor Review & Reconciliation */}
             {isSupervisorOrManager && showReviewModal && activeSession && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-                    <div className="w-full max-w-lg rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
+                    <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl sm:rounded-3xl bg-white shadow-2xl border border-slate-200">
                         <div className="border-b border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between">
                             <div className="flex items-center gap-2.5">
                                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 font-bold">
@@ -1455,7 +1600,7 @@ export const StockCountsPage = () => {
                                     <span className="font-mono text-xs font-bold text-slate-900">{activeSession.sessionNumber}</span>
                                     <span className="text-xs text-slate-500">{activeSession.warehouseName}</span>
                                 </div>
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-xs">
+                                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-xs">
                                     <div>
                                         <span className="text-slate-400 block text-[10px] uppercase font-bold">Discrepancies</span>
                                         <span className="font-black text-amber-700">{discrepancySummary.totalDiscrepancies} items</span>
@@ -1520,7 +1665,7 @@ export const StockCountsPage = () => {
                                     value={reviewNotes}
                                     onChange={(e) => setReviewNotes(e.target.value)}
                                     placeholder="Enter review notes, observations, or reconciliation reasons..."
-                                    className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
+                                    className="w-full rounded-xl border border-slate-300 p-2.5 text-base sm:text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
                                 />
                             </div>
 
@@ -1528,14 +1673,14 @@ export const StockCountsPage = () => {
                                 <button
                                     type="button"
                                     onClick={() => setShowReviewModal(false)}
-                                    className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                                    className="min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer touch-manipulation"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     onClick={handleReviewSubmit}
                                     disabled={submittingReview}
-                                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer disabled:opacity-50 ${
+                                    className={`inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer disabled:opacity-50 touch-manipulation ${
                                         reviewAction === 'Approve' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'
                                     }`}
                                 >

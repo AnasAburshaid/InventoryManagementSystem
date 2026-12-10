@@ -443,11 +443,11 @@ export const SalesOrdersPage = () => {
                         Track customer orders, verify available stock, and fulfill outbound shipments from assigned warehouses.
                     </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     <button
                         onClick={fetchInitialData}
                         disabled={loading}
-                        className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+                        className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 touch-manipulation"
                     >
                         <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                         <span>Refresh</span>
@@ -458,7 +458,7 @@ export const SalesOrdersPage = () => {
                             setCreateError('');
                             setCreateSuccess('');
                         }}
-                        className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
+                        className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 touch-manipulation"
                     >
                         <Plus className="h-4 w-4" />
                         <span>Create Sales Order</span>
@@ -467,59 +467,59 @@ export const SalesOrdersPage = () => {
             </div>
 
             {/* Metrics cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                            <ShoppingCart className="h-5 w-5" />
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-sm">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                            <ShoppingCart className="h-4 w-4 sm:h-5 sm:w-5" />
                         </div>
-                        <div>
-                            <p className="text-xs font-medium text-slate-500">Total Orders</p>
-                            <p className="text-xl font-bold text-slate-900">{totalOrdersCount}</p>
-                        </div>
-                    </div>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-                            <FileText className="h-5 w-5" />
-                        </div>
-                        <div>
-                            <p className="text-xs font-medium text-slate-500">Drafts</p>
-                            <p className="text-xl font-bold text-slate-900">{draftsCount}</p>
+                        <div className="min-w-0">
+                            <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Total Orders</p>
+                            <p className="text-lg sm:text-xl font-bold text-slate-900">{totalOrdersCount}</p>
                         </div>
                     </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-                            <Clock className="h-5 w-5" />
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-sm">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+                            <FileText className="h-4 w-4 sm:h-5 sm:w-5" />
                         </div>
-                        <div>
-                            <p className="text-xs font-medium text-slate-500">Ready to Fulfill</p>
-                            <p className="text-xl font-bold text-slate-900">{readyForFulfillmentCount}</p>
-                        </div>
-                    </div>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                            <CheckCheck className="h-5 w-5" />
-                        </div>
-                        <div>
-                            <p className="text-xs font-medium text-slate-500">Completed Orders</p>
-                            <p className="text-xl font-bold text-slate-900">{completedCount}</p>
+                        <div className="min-w-0">
+                            <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Drafts</p>
+                            <p className="text-lg sm:text-xl font-bold text-slate-900">{draftsCount}</p>
                         </div>
                     </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                            <DollarSign className="h-5 w-5" />
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-sm">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                            <Clock className="h-4 w-4 sm:h-5 sm:w-5" />
                         </div>
-                        <div>
-                            <p className="text-xs font-medium text-slate-500">Total Revenue</p>
-                            <p className="text-xl font-bold text-slate-900" title={formatCurrency(totalSales)}>{formatMoneyK(totalSales)}</p>
+                        <div className="min-w-0">
+                            <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Ready to Fulfill</p>
+                            <p className="text-lg sm:text-xl font-bold text-slate-900">{readyForFulfillmentCount}</p>
+                        </div>
+                    </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-sm">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                            <CheckCheck className="h-4 w-4 sm:h-5 sm:w-5" />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Completed Orders</p>
+                            <p className="text-lg sm:text-xl font-bold text-slate-900">{completedCount}</p>
+                        </div>
+                    </div>
+                </div>
+                <div className="col-span-2 lg:col-span-1 rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-sm">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                            <DollarSign className="h-4 w-4 sm:h-5 sm:w-5" />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Total Revenue</p>
+                            <p className="text-lg sm:text-xl font-bold text-slate-900" title={formatCurrency(totalSales)}>{formatMoneyK(totalSales)}</p>
                         </div>
                     </div>
                 </div>
@@ -549,7 +549,7 @@ export const SalesOrdersPage = () => {
                             key={tab.key}
                             type="button"
                             onClick={() => setStatusFilter(tab.key)}
-                            className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                            className={`inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition touch-manipulation ${
                                 isActive
                                     ? 'bg-blue-600 text-white shadow-xs'
                                     : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 shadow-2xs'
@@ -579,14 +579,14 @@ export const SalesOrdersPage = () => {
                         placeholder="Search SO number, customer, warehouse, notes..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 pl-10 pr-4 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 pl-10 pr-4 py-2 text-base sm:text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                     />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+                        className="w-full sm:w-auto min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
                     >
                         <option value="">All Statuses</option>
                         <option value="Draft">Draft</option>
@@ -599,7 +599,7 @@ export const SalesOrdersPage = () => {
                     <select
                         value={customerFilter}
                         onChange={(e) => setCustomerFilter(e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+                        className="w-full sm:w-auto min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
                     >
                         <option value="">All Customers</option>
                         {customers.map((c) => (
@@ -612,7 +612,7 @@ export const SalesOrdersPage = () => {
                     <select
                         value={warehouseFilter}
                         onChange={(e) => setWarehouseFilter(e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+                        className="w-full sm:w-auto min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
                     >
                         <option value="">All Source Warehouses</option>
                         {warehouses.map((w) => (
@@ -622,23 +622,23 @@ export const SalesOrdersPage = () => {
                         ))}
                     </select>
 
-                    <div className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5">
+                    <div className="flex flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5">
                         <span className="text-[11px] font-medium text-slate-500">From:</span>
                         <input
                             type="date"
                             value={fromDateFilter}
                             onChange={(e) => setFromDateFilter(e.target.value)}
-                            className="bg-transparent text-xs text-slate-700 focus:outline-none"
+                            className="w-full sm:w-auto bg-transparent text-base sm:text-xs text-slate-700 focus:outline-none"
                         />
                     </div>
 
-                    <div className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5">
+                    <div className="flex flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5">
                         <span className="text-[11px] font-medium text-slate-500">To:</span>
                         <input
                             type="date"
                             value={toDateFilter}
                             onChange={(e) => setToDateFilter(e.target.value)}
-                            className="bg-transparent text-xs text-slate-700 focus:outline-none"
+                            className="w-full sm:w-auto bg-transparent text-base sm:text-xs text-slate-700 focus:outline-none"
                         />
                     </div>
 
@@ -651,7 +651,7 @@ export const SalesOrdersPage = () => {
                                 setFromDateFilter('');
                                 setToDateFilter('');
                             }}
-                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 transition"
+                            className="min-h-[44px] sm:min-h-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 transition touch-manipulation"
                             title="Clear Filters"
                         >
                             Reset
@@ -868,7 +868,7 @@ export const SalesOrdersPage = () => {
                                         setPageSize(Number(e.target.value));
                                         setCurrentPage(1);
                                     }}
-                                    className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs text-slate-700 font-medium focus:border-blue-500 focus:outline-none"
+                                    className="min-h-[40px] sm:min-h-0 rounded border border-slate-300 bg-white px-2 py-0.5 text-base sm:text-xs text-slate-700 font-medium focus:border-blue-500 focus:outline-none"
                                 >
                                     <option value={5}>5</option>
                                     <option value={10}>10</option>
@@ -877,12 +877,12 @@ export const SalesOrdersPage = () => {
                                 </select>
                             </div>
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1.5 sm:gap-1">
                             <button
                                 type="button"
                                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                                 disabled={safeCurrentPage <= 1}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                                className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 sm:px-2.5 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed touch-manipulation"
                             >
                                 <ChevronLeft className="h-3.5 w-3.5" />
                                 <span>Previous</span>
@@ -894,7 +894,7 @@ export const SalesOrdersPage = () => {
                                 type="button"
                                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                                 disabled={safeCurrentPage >= totalPages}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                                className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 sm:px-2.5 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed touch-manipulation"
                             >
                                 <span>Next</span>
                                 <ChevronRight className="h-3.5 w-3.5" />
@@ -933,17 +933,17 @@ export const SalesOrdersPage = () => {
 
             {/* ================= GORGEOUS COMMERCIAL ORDER & DISPATCH PACKING SLIP ================= */}
             {selectedOrder && permissions.canWarehouse(selectedOrder.warehouseId) && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-2 sm:p-4 backdrop-blur-sm overflow-y-auto">
-                    <div className="relative w-full max-w-4xl rounded-3xl bg-white shadow-2xl my-6 border border-slate-200 flex flex-col overflow-hidden">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-0 sm:p-4 backdrop-blur-sm">
+                    <div className="relative h-[100dvh] sm:h-auto sm:max-h-[92dvh] w-full max-w-4xl rounded-none sm:rounded-3xl bg-white shadow-2xl border-0 sm:border border-slate-200 flex flex-col overflow-hidden">
                         {/* Voucher Document Top Header */}
-                        <div className="border-b border-slate-200 bg-slate-900 px-6 py-5 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                            <div className="flex items-center gap-3.5">
-                                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-600 text-white font-bold shadow-lg shadow-violet-500/30">
-                                    <ShoppingCart className="h-6 w-6" />
+                        <div className="border-b border-slate-200 bg-slate-900 px-4 py-4 sm:px-6 sm:py-5 text-white flex items-start sm:items-center justify-between gap-3 sm:gap-4 shrink-0">
+                            <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
+                                <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-600 text-white font-bold shadow-lg shadow-violet-500/30">
+                                    <ShoppingCart className="h-5 w-5 sm:h-6 sm:w-6" />
                                 </div>
-                                <div>
-                                    <div className="flex items-center gap-3">
-                                        <h2 className="text-xl font-black font-mono tracking-tight text-white">
+                                <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                                        <h2 className="text-lg sm:text-xl font-black font-mono tracking-tight text-white">
                                             {selectedOrder.salesOrderNumber}
                                         </h2>
                                         <span
@@ -954,7 +954,7 @@ export const SalesOrdersPage = () => {
                                             {STATUS_BADGES[selectedOrder.status]?.label || selectedOrder.status}
                                         </span>
                                     </div>
-                                    <p className="text-xs text-slate-300 mt-0.5">
+                                    <p className="text-[11px] sm:text-xs text-slate-300 mt-0.5 truncate">
                                         Commercial Packing Slip & Dispatch Voucher • Ordered: {formatDateOnly(selectedOrder.orderDate)}
                                     </p>
                                 </div>
@@ -962,15 +962,16 @@ export const SalesOrdersPage = () => {
 
                             <button
                                 onClick={() => setSelectedOrder(null)}
-                                className="rounded-xl border border-white/20 p-2 text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer self-start sm:self-center"
+                                className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl border border-white/20 text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer touch-manipulation"
                                 title="Close Packing Slip"
+                                aria-label="Close Packing Slip"
                             >
                                 <X className="h-5 w-5" />
                             </button>
                         </div>
 
                         {/* Status Stepper Timeline */}
-                        <div className="border-b border-slate-200 bg-slate-50 px-6 py-3.5">
+                        <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-6 sm:py-3.5 shrink-0">
                             <div className="flex items-center justify-between max-w-2xl mx-auto">
                                 {[
                                     { key: 'Draft', label: '1. Draft' },
@@ -1008,7 +1009,7 @@ export const SalesOrdersPage = () => {
                         </div>
 
                         {/* Document Content Body */}
-                        <div className="p-6 space-y-5 max-h-[68vh] overflow-y-auto">
+                        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5">
                             {detailError && (
                                 <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-bold text-red-700 flex items-center gap-2">
                                     <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
@@ -1105,7 +1106,7 @@ export const SalesOrdersPage = () => {
                                     {canWriteOrder && selectedOrder.status === 'Draft' && !isAddingLine && (
                                         <button
                                             onClick={() => setIsAddingLine(true)}
-                                            className="inline-flex items-center gap-1 rounded-xl bg-violet-50 border border-violet-200 px-3 py-1.5 text-xs font-bold text-violet-700 hover:bg-violet-100 transition cursor-pointer"
+                                            className="inline-flex min-h-[40px] sm:min-h-0 items-center gap-1 rounded-xl bg-violet-50 border border-violet-200 px-3 py-1.5 text-xs font-bold text-violet-700 hover:bg-violet-100 transition cursor-pointer touch-manipulation"
                                         >
                                             <Plus className="h-3.5 w-3.5" />
                                             <span>Add Product Line</span>
@@ -1117,9 +1118,9 @@ export const SalesOrdersPage = () => {
                                 {canWriteOrder && isAddingLine && (
                                     <form
                                         onSubmit={handleAddLineToOrder}
-                                        className="rounded-2xl border border-violet-200 bg-violet-50/40 p-4 flex flex-wrap items-center gap-3"
+                                        className="rounded-2xl border border-violet-200 bg-violet-50/40 p-3.5 sm:p-4 flex flex-wrap items-center gap-3"
                                     >
-                                        <div className="flex-1 min-w-[240px]">
+                                        <div className="w-full sm:flex-1 sm:min-w-[240px]">
                                             <SearchableProductSelect
                                                 products={products}
                                                 value={newLineProductId}
@@ -1132,42 +1133,44 @@ export const SalesOrdersPage = () => {
                                                 accent="violet"
                                             />
                                         </div>
-                                        <div className="w-24">
+                                        <div className="w-[calc(50%-0.375rem)] sm:w-24">
                                             <input
                                                 type="number"
+                                                inputMode="numeric"
                                                 min="1"
                                                 step="1"
                                                 required
                                                 placeholder="Qty"
                                                 value={newLineQuantity}
                                                 onChange={(e) => setNewLineQuantity(e.target.value)}
-                                                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white font-mono font-bold"
+                                                className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-xs bg-white font-mono font-bold"
                                             />
                                         </div>
-                                        <div className="w-28">
+                                        <div className="w-[calc(50%-0.375rem)] sm:w-28">
                                             <input
                                                 type="number"
+                                                inputMode="decimal"
                                                 min="0.01"
                                                 step="0.01"
                                                 required
                                                 placeholder="Unit Price ($)"
                                                 value={newLineUnitPrice}
                                                 onChange={(e) => setNewLineUnitPrice(e.target.value)}
-                                                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white font-mono font-bold"
+                                                className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-xs bg-white font-mono font-bold"
                                             />
                                         </div>
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex w-full sm:w-auto items-center gap-2">
                                             <button
                                                 type="submit"
                                                 disabled={lineSubmitting}
-                                                className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white hover:bg-violet-700 disabled:opacity-60 cursor-pointer"
+                                                className="min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white hover:bg-violet-700 disabled:opacity-60 cursor-pointer touch-manipulation"
                                             >
                                                 {lineSubmitting ? 'Adding...' : 'Add Item'}
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => setIsAddingLine(false)}
-                                                className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                                className="min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer touch-manipulation"
                                             >
                                                 Cancel
                                             </button>
@@ -1175,9 +1178,51 @@ export const SalesOrdersPage = () => {
                                     </form>
                                 )}
 
-                                {/* Line items Table */}
+                                {/* Line items (Mobile cards + Desktop table) */}
                                 <div className="overflow-hidden rounded-2xl border border-slate-200">
-                                    <table className="w-full text-left text-xs text-slate-600">
+                                    <div className="divide-y divide-slate-100 md:hidden">
+                                        {selectedOrder.lines && selectedOrder.lines.length > 0 ? (
+                                            selectedOrder.lines.map((l) => (
+                                                <div key={l.id} className="space-y-2 p-3.5 text-xs bg-white">
+                                                    <div className="flex items-start justify-between gap-2">
+                                                        <div className="min-w-0">
+                                                            <span className="font-mono text-[11px] font-bold text-slate-900 block">{l.productSku}</span>
+                                                            <span className="text-slate-700 font-medium block truncate">{l.productName}</span>
+                                                        </div>
+                                                        <div className="flex items-center gap-2 shrink-0">
+                                                            <span className="font-mono font-black text-slate-900">${Number(l.lineTotal).toFixed(2)}</span>
+                                                            {canWriteOrder && selectedOrder.status === 'Draft' && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleDeleteLine(l.id)}
+                                                                    disabled={selectedOrder.lines.length === 1}
+                                                                    className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:text-red-600 disabled:opacity-30 touch-manipulation"
+                                                                    title="Remove line"
+                                                                    aria-label={`Remove ${l.productName}`}
+                                                                >
+                                                                    <Trash2 className="h-4 w-4" />
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                                                        <span>Unit: <span className="font-mono font-semibold">${Number(l.unitPrice).toFixed(2)}</span></span>
+                                                        <div className="flex items-center gap-2.5 font-mono font-bold">
+                                                            <span className="text-slate-800">Ord: {l.quantityOrdered}</span>
+                                                            <span className="text-emerald-600">Disp: {l.quantityFulfilled}</span>
+                                                            <span className="text-amber-600">Rem: {l.quantityRemaining}</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))
+                                        ) : (
+                                            <div className="p-6 text-center text-slate-400 text-xs">
+                                                No lines in this sales order.
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className="hidden md:block overflow-x-auto">
+                                        <table className="w-full text-left text-xs text-slate-600">
                                         <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
                                             <tr>
                                                 <th className="px-4 py-3">Product SKU & Name</th>
@@ -1244,13 +1289,14 @@ export const SalesOrdersPage = () => {
                                             )}
                                         </tbody>
                                     </table>
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
                         {/* Voucher Bottom Action Toolbar */}
-                        <div className="border-t border-slate-200 bg-slate-50 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex items-center gap-2">
+                        <div className="border-t border-slate-200 bg-slate-50 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shrink-0">
+                            <div className="flex flex-wrap items-center gap-2">
                                 {canWriteOrder && selectedOrder.status === 'Draft' && (
                                     <button
                                         onClick={() =>
@@ -1260,7 +1306,7 @@ export const SalesOrdersPage = () => {
                                                 orderNumber: selectedOrder.salesOrderNumber
                                             })
                                         }
-                                        className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-600 hover:bg-red-100 transition cursor-pointer"
+                                        className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-600 hover:bg-red-100 transition cursor-pointer touch-manipulation"
                                     >
                                         <Trash2 className="h-4 w-4" />
                                         <span>Delete Draft Order</span>
@@ -1277,7 +1323,7 @@ export const SalesOrdersPage = () => {
                                                 orderNumber: selectedOrder.salesOrderNumber
                                             })
                                         }
-                                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-red-600 transition cursor-pointer"
+                                        className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-red-600 transition cursor-pointer touch-manipulation"
                                     >
                                         <Ban className="h-4 w-4" />
                                         <span>Cancel Order</span>
@@ -1285,7 +1331,7 @@ export const SalesOrdersPage = () => {
                                 )}
                             </div>
 
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                                 {canWriteOrder && selectedOrder.status === 'Draft' && (
                                     <button
                                         onClick={() =>
@@ -1295,7 +1341,7 @@ export const SalesOrdersPage = () => {
                                                 orderNumber: selectedOrder.salesOrderNumber
                                             })
                                         }
-                                        className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-5 py-2 text-xs font-bold text-white shadow-md hover:bg-violet-700 active:bg-violet-800 transition cursor-pointer"
+                                        className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-xl bg-violet-600 px-5 py-2 text-xs font-bold text-white shadow-md hover:bg-violet-700 active:bg-violet-800 transition cursor-pointer touch-manipulation"
                                     >
                                         <Send className="h-4 w-4" />
                                         <span>Confirm Order & Release to Warehouse</span>
@@ -1306,7 +1352,7 @@ export const SalesOrdersPage = () => {
                                     selectedOrder.status === 'PartiallyFulfilled') && (
                                     <button
                                         onClick={openFulfillModal}
-                                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-xs font-black text-white shadow-md hover:bg-emerald-700 active:bg-emerald-800 transition cursor-pointer"
+                                        className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-xs font-black text-white shadow-md hover:bg-emerald-700 active:bg-emerald-800 transition cursor-pointer touch-manipulation"
                                     >
                                         <ArrowUpRight className="h-4 w-4" />
                                         <span>Fulfill & Dispatch Goods</span>
@@ -1320,10 +1366,10 @@ export const SalesOrdersPage = () => {
 
             {/* Fulfill Goods Modal */}
             {canWriteOrder && isFulfillOpen && selectedOrder && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm overflow-y-auto">
-                    <div className="relative w-full max-w-2xl rounded-xl bg-white p-6 shadow-2xl">
-                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                            <div>
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-sm">
+                    <div className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl bg-white p-4 sm:p-6 shadow-2xl">
+                        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                            <div className="min-w-0">
                                 <h3 className="text-base font-bold text-slate-900">
                                     Fulfill Goods — {selectedOrder.salesOrderNumber}
                                 </h3>
@@ -1333,8 +1379,10 @@ export const SalesOrdersPage = () => {
                                 </p>
                             </div>
                             <button
+                                type="button"
                                 onClick={() => setIsFulfillOpen(false)}
-                                className="rounded p-1 text-slate-400 hover:text-slate-600"
+                                aria-label="Close fulfill modal"
+                                className="flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 touch-manipulation"
                             >
                                 <X className="h-5 w-5" />
                             </button>
@@ -1348,7 +1396,50 @@ export const SalesOrdersPage = () => {
                         )}
 
                         <form onSubmit={handleFulfillSubmit} className="mt-4 space-y-3">
-                            <div className="overflow-x-auto rounded-lg border border-slate-200">
+                            <div className="sm:hidden divide-y divide-slate-100 rounded-lg border border-slate-200">
+                                {selectedOrder.lines.map((l) => {
+                                    const remaining = l.quantityOrdered - l.quantityFulfilled;
+                                    return (
+                                        <div key={l.id} className="p-3.5 space-y-2 text-xs">
+                                            <div>
+                                                <p className="font-semibold text-slate-900">{l.productName}</p>
+                                                <p className="font-mono text-[11px] text-slate-400">{l.productSku}</p>
+                                            </div>
+                                            <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                                                <span className="text-slate-600">Ord: <strong>{l.quantityOrdered}</strong></span>
+                                                <span className="text-emerald-600">Ful: <strong>{l.quantityFulfilled}</strong></span>
+                                                <span className="text-amber-600">Rem: <strong>{remaining}</strong></span>
+                                            </div>
+                                            <div className="flex items-center justify-between gap-2 pt-1">
+                                                <span className="font-semibold text-slate-700">Fulfill Now</span>
+                                                <input
+                                                    type="number"
+                                                    inputMode="numeric"
+                                                    min="0"
+                                                    max={remaining}
+                                                    step="1"
+                                                    value={fulfillQuantities[l.id] ?? 0}
+                                                    onChange={(e) => {
+                                                        const val = e.target.value;
+                                                        if (val === '') {
+                                                            setFulfillQuantities({ ...fulfillQuantities, [l.id]: '' });
+                                                        } else {
+                                                            const intVal = parseInt(val, 10);
+                                                            setFulfillQuantities({
+                                                                ...fulfillQuantities,
+                                                                [l.id]: isNaN(intVal) ? 0 : Math.min(remaining, Math.max(0, intVal))
+                                                            });
+                                                        }
+                                                    }}
+                                                    disabled={remaining <= 0}
+                                                    className="w-28 min-h-[44px] rounded-lg border border-slate-300 px-3 py-1.5 text-base focus:border-blue-500 focus:outline-none disabled:bg-slate-100 font-mono text-right"
+                                                />
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            <div className="hidden sm:block overflow-x-auto rounded-lg border border-slate-200">
                                 <table className="w-full text-left text-xs">
                                     <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
                                         <tr>
@@ -1411,14 +1502,14 @@ export const SalesOrdersPage = () => {
                                 <button
                                     type="button"
                                     onClick={() => setIsFulfillOpen(false)}
-                                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                    className="min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 touch-manipulation"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={fulfillSubmitting}
-                                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
+                                    className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60 touch-manipulation"
                                 >
                                     {fulfillSubmitting ? 'Dispatching Stock...' : 'Confirm Fulfillment'}
                                 </button>
@@ -1430,8 +1521,8 @@ export const SalesOrdersPage = () => {
 
             {/* Action Confirmation Modal (Confirm, Cancel, Delete) */}
             {confirmAction && canWriteOrder && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-                    <div className="relative w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-sm">
+                    <div className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl bg-white p-4 sm:p-6 shadow-2xl">
                         <h3 className="text-base font-bold text-slate-900 capitalize">
                             {confirmAction.type === 'confirm' && 'Confirm Sales Order'}
                             {confirmAction.type === 'cancel' && 'Cancel Sales Order'}
@@ -1456,7 +1547,7 @@ export const SalesOrdersPage = () => {
                                     placeholder="e.g. Customer cancelled, order duplicate..."
                                     value={actionReason}
                                     onChange={(e) => setActionReason(e.target.value)}
-                                    className="w-full rounded border border-slate-300 px-3 py-1.5 text-xs text-slate-900 focus:outline-none"
+                                    className="w-full min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 px-3 py-1.5 text-base sm:text-xs text-slate-900 focus:outline-none"
                                 />
                             </div>
                         )}
@@ -1472,7 +1563,7 @@ export const SalesOrdersPage = () => {
                             <button
                                 type="button"
                                 onClick={() => setConfirmAction(null)}
-                                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                className="min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 touch-manipulation"
                             >
                                 Back
                             </button>
@@ -1480,7 +1571,7 @@ export const SalesOrdersPage = () => {
                                 type="button"
                                 onClick={executeConfirmAction}
                                 disabled={actionSubmitting}
-                                className={`rounded-lg px-4 py-1.5 text-xs font-semibold text-white shadow-sm disabled:opacity-60 ${
+                                className={`min-h-[44px] sm:min-h-0 rounded-lg px-4 py-1.5 text-xs font-semibold text-white shadow-sm disabled:opacity-60 touch-manipulation ${
                                     confirmAction.type === 'delete' || confirmAction.type === 'cancel'
                                         ? 'bg-red-600 hover:bg-red-700'
                                         : 'bg-blue-600 hover:bg-blue-700'
