@@ -43,7 +43,7 @@ export const PasswordField = ({
                     onClick={() => setVisible((prev) => !prev)}
                     aria-label={visible ? 'Hide password' : 'Show password'}
                     aria-pressed={visible}
-                    className="absolute right-0.5 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-lg transition-colors duration-150 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F5CFF]/60 cursor-pointer"
+                    className="absolute right-0.5 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-lg transition-colors duration-150 hover:text-slate-900 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F5CFF]/60 cursor-pointer"
                     style={{ color: 'var(--stockly-icon-muted)' }}
                 >
                     {visible ? (

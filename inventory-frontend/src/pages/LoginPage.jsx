@@ -162,13 +162,13 @@ export const LoginPage = () => {
             {/* Subtle background grid & restrained ambient glow */}
             <div className="pointer-events-none absolute inset-0 stockly-auth-grid" aria-hidden="true" />
             <div
-                className="pointer-events-none absolute -top-28 -left-28 h-[420px] w-[420px] rounded-full blur-[120px] opacity-70 dark:opacity-100"
-                style={{ backgroundColor: isDark ? 'rgba(31, 92, 255, 0.16)' : 'rgba(31, 92, 255, 0.08)' }}
+                className="pointer-events-none absolute -top-28 -left-28 h-[420px] w-[420px] rounded-full blur-[120px] opacity-100"
+                style={{ backgroundColor: isDark ? 'rgba(31, 92, 255, 0.16)' : 'rgba(37, 99, 235, 0.22)' }}
                 aria-hidden="true"
             />
             <div
-                className="pointer-events-none absolute -bottom-32 right-0 h-[340px] w-[340px] rounded-full blur-[130px] opacity-60 dark:opacity-100"
-                style={{ backgroundColor: isDark ? 'rgba(58, 114, 255, 0.10)' : 'rgba(31, 92, 255, 0.05)' }}
+                className="pointer-events-none absolute -bottom-32 right-0 h-[340px] w-[340px] rounded-full blur-[130px] opacity-100"
+                style={{ backgroundColor: isDark ? 'rgba(58, 114, 255, 0.10)' : 'rgba(59, 130, 246, 0.16)' }}
                 aria-hidden="true"
             />
 
@@ -178,7 +178,7 @@ export const LoginPage = () => {
                     type="button"
                     onClick={toggleTheme}
                     aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2 text-xs font-medium text-slate-700 shadow-xs backdrop-blur-sm transition hover:bg-white hover:text-slate-900 dark:border-slate-700/80 dark:bg-slate-900/80 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-xl border border-[#D8E1F0] bg-white/95 px-3 py-2 text-xs font-medium text-[#475569] shadow-[0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur-sm transition hover:bg-white hover:text-[#0F172A] focus-visible:outline-none focus-visible:border-[#1F5CFF] focus-visible:ring-2 focus-visible:ring-[#1F5CFF]/50 dark:border-[rgba(148,163,184,0.16)] dark:bg-[rgba(15,23,42,0.88)] dark:text-slate-300 dark:shadow-xs dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
                 >
                     {isDark ? <Sun className="h-3.5 w-3.5 text-amber-400" /> : <Moon className="h-3.5 w-3.5 text-blue-600" />}
                     <span>{isDark ? 'Light mode' : 'Dark mode'}</span>
@@ -205,11 +205,11 @@ export const LoginPage = () => {
                         </p>
                     </div>
 
-                    <ul className="divide-y divide-slate-200/80 dark:divide-slate-800/80 border-t border-slate-200/80 dark:border-slate-800/80 pt-1 max-w-[460px]">
+                    <ul className="divide-y divide-slate-900/10 dark:divide-slate-800/80 border-t border-slate-900/10 dark:border-slate-800/80 pt-1 max-w-[460px]">
                         {FEATURES.map(({ icon: Icon, title, detail }) => (
                             <li key={title} className="flex items-start gap-3.5 py-3.5">
                                 <span
-                                    className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-blue-200/80 bg-blue-50 text-blue-600 dark:border-blue-500/25 dark:bg-blue-500/12 dark:text-blue-400"
+                                    className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-blue-600/20 bg-blue-600/10 text-blue-600 dark:border-blue-500/25 dark:bg-blue-500/12 dark:text-blue-400"
                                 >
                                     <Icon className="h-4 w-4" aria-hidden="true" />
                                 </span>
@@ -295,7 +295,7 @@ export const LoginPage = () => {
                                         type="checkbox"
                                         checked={rememberMe}
                                         onChange={(e) => setRememberMe(e.target.checked)}
-                                        className="h-4 w-4 rounded border-slate-300 bg-white dark:border-white/20 dark:bg-[#1A2438] text-[#1F5CFF] focus:ring-2 focus:ring-[#1F5CFF]/50 focus:ring-offset-0 cursor-pointer accent-[#1F5CFF]"
+                                        className="h-4 w-4 rounded border border-[#D8E1F0] bg-white dark:border-[rgba(148,163,184,0.16)] dark:bg-[#141E33] text-[#1F5CFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F5CFF]/50 focus-visible:ring-offset-0 cursor-pointer accent-[#1F5CFF]"
                                     />
                                     <span>Remember me</span>
                                 </label>

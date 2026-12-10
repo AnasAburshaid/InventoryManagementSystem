@@ -566,18 +566,23 @@ html.dark .backdrop-blur-sm {
 }
 
 html:not(.dark) .stockly-auth-page {
-  --stockly-bg-start: #F2F5FA;
-  --stockly-bg-mid: #F8FAFC;
-  --stockly-bg-end: #EBF0F9;
-  --stockly-card-bg: #FFFFFF;
-  --stockly-card-border: #DCE3EE;
-  --stockly-input-bg: #F8FAFC;
+  --stockly-bg-start: #E4ECF8;
+  --stockly-bg-mid: #EFF4FC;
+  --stockly-bg-end: #DAE4F5;
+  --stockly-card-bg: rgba(255, 255, 255, 0.90);
+  --stockly-card-border: rgba(148, 163, 184, 0.35);
+  --stockly-input-bg: #F1F5F9;
   --stockly-input-border: #CBD5E1;
   --stockly-text-primary: #0F172A;
   --stockly-text-secondary: #334155;
-  --stockly-text-muted: #64748B;
-  --stockly-icon-muted: #64748B;
-  --stockly-label: #1E293B;
+  --stockly-text-muted: #475569;
+  --stockly-icon-muted: #52627A;
+  --stockly-label: #0F172A;
+  --stockly-error-text: #B91C1C;
+  --stockly-error-bg: #FEF2F2;
+  --stockly-error-border: #FECACA;
+  --stockly-focus-ring: rgba(31, 92, 255, 0.25);
+  --stockly-focus-glow: rgba(31, 92, 255, 0.14);
 }
 
 .stockly-auth-page {
@@ -601,8 +606,10 @@ html:not(.dark) .stockly-auth-page {
 
 html:not(.dark) .stockly-auth-grid {
   background-image:
-    linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+    linear-gradient(to right, rgba(30, 58, 138, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 58, 138, 0.065) 1px, transparent 1px);
+  -webkit-mask-image: radial-gradient(ellipse at 45% 45%, rgba(0, 0, 0, 0.92) 0%, transparent 72%);
+  mask-image: radial-gradient(ellipse at 45% 45%, rgba(0, 0, 0, 0.92) 0%, transparent 72%);
 }
 
 .stockly-auth-card {
@@ -630,11 +637,11 @@ html:not(.dark) .stockly-auth-grid {
 }
 
 html:not(.dark) .stockly-auth-card {
-  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.10), 0 4px 12px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 24px 56px -12px rgba(15, 23, 42, 0.14), 0 8px 20px -6px rgba(31, 92, 255, 0.08);
 }
 
 html:not(.dark) .stockly-auth-card::before {
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.06) 0%, rgba(15, 23, 42, 0.02) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.1) 100%);
 }
 
 .stockly-left-enter {
@@ -656,7 +663,32 @@ html:not(.dark) .stockly-auth-card::before {
 }
 
 html:not(.dark) .stockly-input {
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+html:not(.dark) .stockly-input:focus {
+  background-color: #FFFFFF !important;
+  border-color: var(--stockly-accent) !important;
+  box-shadow: 0 0 0 2px var(--stockly-focus-ring), 0 0 16px var(--stockly-focus-glow);
+}
+
+html:not(.dark) .stockly-input[aria-invalid="true"]:focus {
+  background-color: #FFFFFF !important;
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.16);
+}
+
+html:not(.dark) .stockly-input:-webkit-autofill,
+html:not(.dark) .stockly-input:-webkit-autofill:hover {
+  -webkit-text-fill-color: var(--stockly-text-primary);
+  -webkit-box-shadow: 0 0 0 1000px #F8FAFC inset, inset 0 1px 2px rgba(15, 23, 42, 0.04);
+  caret-color: var(--stockly-text-primary);
+  transition: background-color 9999s ease-out 0s;
+}
+
+html:not(.dark) .stockly-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--stockly-text-primary);
+  -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset, 0 0 0 3px rgba(31, 92, 255, 0.16);
+  caret-color: var(--stockly-text-primary);
 }
 
 .stockly-input::placeholder {
@@ -747,6 +779,12 @@ html:not(.dark) .stockly-input {
   color: #B8CCFF;
   background-color: rgba(31, 92, 255, 0.12);
   border: 1px solid rgba(31, 92, 255, 0.35);
+}
+
+html:not(.dark) .stockly-alert-info {
+  color: #1E40AF;
+  background-color: #EFF6FF;
+  border: 1px solid #BFDBFE;
 }
 
 .stockly-alert-shake {
