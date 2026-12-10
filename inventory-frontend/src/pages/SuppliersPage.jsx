@@ -146,7 +146,17 @@ export const SuppliersPage = () => {
             const report = await supplierService.getDeleteCheck(sup.id);
             setDeleteReport(report);
         } catch (err) {
-            setDeleteError(err.response?.data?.message || 'Failed to check supplier dependencies.');
+            const status = err.response?.status;
+            const serverMsg = err.response?.data?.message || err.response?.data?.title;
+            const reason = serverMsg
+                || (status === 404
+                    ? 'Dependency check endpoint not found (HTTP 404). The backend update may still be deploying or needs a restart.'
+                    : status === 403
+                        ? 'Access denied (HTTP 403). Only a Company Admin can delete suppliers.'
+                        : status
+                            ? `Server returned HTTP ${status}.`
+                            : err.message || 'Network error.');
+            setDeleteError(`Failed to check supplier dependencies: ${reason}`);
         } finally {
             setDeleteChecking(false);
         }
