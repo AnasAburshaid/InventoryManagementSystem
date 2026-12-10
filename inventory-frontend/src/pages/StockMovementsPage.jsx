@@ -110,6 +110,7 @@ export const StockMovementsPage = () => {
     const [destWarehouseId, setDestWarehouseId] = useState('');
     const [transferQty, setTransferQty] = useState(1);
     const [submittingTransfer, setSubmittingTransfer] = useState(false);
+    const [transferError, setTransferError] = useState('');
 
     // 1. Initial Load of Global Entities
     useEffect(() => {
@@ -504,20 +505,45 @@ export const StockMovementsPage = () => {
     // Execute Inter-Warehouse Transfer
     const handleTransferStock = async (e) => {
         e.preventDefault();
+        setTransferError('');
+        setPageError('');
+        setPageSuccess('');
+
+        if (!selectedWarehouseId || !selectedProductId) {
+            const msg = 'Please select a source warehouse and product first.';
+            setTransferError(msg);
+            setPageError(msg);
+            return;
+        }
+        if (!destWarehouseId) {
+            const msg = 'Please select a destination warehouse.';
+            setTransferError(msg);
+            setPageError(msg);
+            return;
+        }
         if (selectedWarehouseId === destWarehouseId) {
-            setPageError('Destination facility must be different from source facility.');
+            const msg = 'Destination facility must be different from source facility.';
+            setTransferError(msg);
+            setPageError(msg);
+            return;
+        }
+
+        const trfQtyInt = parseInt(transferQty, 10);
+        if (isNaN(trfQtyInt) || trfQtyInt <= 0) {
+            const msg = 'Please enter a valid transfer quantity of at least 1.';
+            setTransferError(msg);
+            setPageError(msg);
+            return;
+        }
+
+        if (currentStock !== null && trfQtyInt > currentStock) {
+            const msg = `Cannot transfer ${trfQtyInt} units. Only ${currentStock} units are available in this warehouse.`;
+            setTransferError(msg);
+            setPageError(msg);
             return;
         }
 
         setSubmittingTransfer(true);
-        setPageError('');
-        setPageSuccess('');
-
-        const trfQtyInt = parseInt(transferQty, 10);
-        if (isNaN(trfQtyInt) || trfQtyInt <= 0) {
-            setPageError('Please enter a valid transfer quantity of at least 1.');
-            return;
-        }
 
         try {
             await stockMovementService.transferStock(selectedWarehouseId, {
@@ -528,12 +554,14 @@ export const StockMovementsPage = () => {
                 referenceId: `TRF-${Date.now().toString().slice(-5)}`
             });
 
-            setPageSuccess(`Transferred ${transferQty} units successfully!`);
+            setPageSuccess(`Transferred ${trfQtyInt} units successfully!`);
             setShowTransfer(false);
+            setTransferQty(1);
             await fetchStockData();
         } catch (err) {
             console.error('Transfer stock error:', err);
             const msg = err.response?.data?.message || err.response?.data?.title || 'Transfer failed.';
+            setTransferError(msg);
             setPageError(msg);
         } finally {
             setSubmittingTransfer(false);
@@ -1243,11 +1271,24 @@ export const StockMovementsPage = () => {
                     <Send className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
                     <div className="min-w-0">
                         <h4 className="text-xs font-bold text-slate-900 dark:text-[#F1F5F9]">Need to move stock between facilities?</h4>
-                        <p className="text-[11px] text-slate-500 dark:text-[#94A3B8] truncate">Transfer {selectedProduct?.name || 'this product'} to another active warehouse facility.</p>
+                        <p className="text-[11px] text-slate-500 dark:text-[#94A3B8] truncate">
+                            {!selectedProductId
+                                ? 'Select an in-stock product above to transfer stock to another warehouse.'
+                                : (currentStock ?? 0) <= 0
+                                    ? `${selectedProduct?.name || 'This product'} has 0 units available in this warehouse.`
+                                    : `Transfer ${selectedProduct?.name || 'this product'} to another active warehouse facility.`}
+                        </p>
                     </div>
                 </div>
                 <button
-                    onClick={() => setShowTransfer(!showTransfer)}
+                    type="button"
+                    onClick={() => {
+                        setTransferError('');
+                        if (!showTransfer && (!destWarehouseId || destWarehouseId === selectedWarehouseId)) {
+                            setDestWarehouseId(transferDestinations[0]?.id || '');
+                        }
+                        setShowTransfer(!showTransfer);
+                    }}
                     disabled={!selectedProductId || (currentStock ?? 0) <= 0}
                     className="w-full sm:w-auto min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#1E293B] px-4 py-2 text-xs font-semibold text-slate-700 dark:text-[#F1F5F9] hover:bg-slate-50 dark:hover:bg-[#273449] shadow-2xs transition disabled:opacity-50 cursor-pointer shrink-0 touch-manipulation"
                 >
@@ -1261,13 +1302,22 @@ export const StockMovementsPage = () => {
                         <Send className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
                         <span className="truncate">Transfer {selectedProduct?.name} to Another Warehouse</span>
                     </h3>
+                    {transferError && (
+                        <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/50 p-3 text-xs text-red-700 dark:text-red-300">
+                            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                            <span>{transferError}</span>
+                        </div>
+                    )}
                     <form onSubmit={handleTransferStock} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                         <div>
                             <label className="block text-xs font-semibold text-slate-600 dark:text-[#CBD5E1] mb-1.5">Destination Warehouse *</label>
                             <select
                                 required
-                                value={destWarehouseId}
-                                onChange={(e) => setDestWarehouseId(e.target.value)}
+                                value={transferDestinations.some((w) => w.id === destWarehouseId) ? destWarehouseId : ''}
+                                onChange={(e) => {
+                                    setDestWarehouseId(e.target.value);
+                                    setTransferError('');
+                                }}
                                 className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#111827] px-3.5 py-2.5 text-base sm:text-xs text-slate-900 dark:text-[#F1F5F9] font-medium"
                             >
                                 <option value="">Select destination...</option>
