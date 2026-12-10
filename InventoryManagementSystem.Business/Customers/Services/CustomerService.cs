@@ -1,4 +1,5 @@
-﻿using InventoryManagementSystem.Business.Customers.DTOs;
+﻿using InventoryManagementSystem.Business.Common;
+using InventoryManagementSystem.Business.Customers.DTOs;
 using InventoryManagementSystem.DataAccess.Entities;
 using InventoryManagementSystem.DataAccess.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -169,5 +170,67 @@ public class CustomerService : ICustomerService
         }
 
         return CustomerOperationStatus.Success;
+    }
+
+    public async Task<DeleteIntegrityReport?> GetDeleteCheckAsync(Guid id)
+    {
+        var customer = await _context.Customers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == id);
+        if (customer is null)
+            return null;
+
+        var blockers = new List<DeleteBlockerItem>();
+
+        int soCount = await _context.SalesOrders.CountAsync(so => so.CustomerId == id);
+        if (soCount > 0)
+        {
+            blockers.Add(new DeleteBlockerItem
+            {
+                Entity = "Sales Orders",
+                Count = soCount,
+                Reason = "This customer has historical or active sales orders that cannot be orphaned.",
+                ActionRequired = "Deactivate the customer instead to preserve sales history.",
+                IsImmutableHistory = true
+            });
+        }
+
+        return new DeleteIntegrityReport
+        {
+            CanDeactivateInstead = customer.IsActive,
+            Message = blockers.Count == 0
+                ? $"Customer \"{customer.Name}\" has no dependent records and can be permanently deleted."
+                : $"Customer \"{customer.Name}\" cannot be deleted because it has {blockers.Count} dependent record group(s). You can deactivate it instead.",
+            Blockers = blockers
+        };
+    }
+
+    public async Task<CustomerOperationResult<bool>> DeleteAsync(Guid id)
+    {
+        var report = await GetDeleteCheckAsync(id);
+        if (report is null)
+            return new CustomerOperationResult<bool> { Status = CustomerOperationStatus.NotFound };
+
+        if (!report.CanDelete)
+        {
+            return new CustomerOperationResult<bool>
+            {
+                Status = CustomerOperationStatus.HasDependencies,
+                DeleteReport = report
+            };
+        }
+
+        var customer = await _context.Customers.FindAsync(id);
+        if (customer is null)
+            return new CustomerOperationResult<bool> { Status = CustomerOperationStatus.NotFound };
+
+        _context.Customers.Remove(customer);
+        await _context.SaveChangesAsync();
+
+        return new CustomerOperationResult<bool>
+        {
+            Status = CustomerOperationStatus.Success,
+            Data = true
+        };
     }
 }

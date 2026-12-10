@@ -1,4 +1,5 @@
-﻿using InventoryManagementSystem.Business.Customers;
+﻿using InventoryManagementSystem.Business.Common;
+using InventoryManagementSystem.Business.Customers;
 using InventoryManagementSystem.Business.Customers.DTOs;
 using InventoryManagementSystem.Business.Customers.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -188,5 +189,39 @@ public class CustomersController : ControllerBase
         }
 
         return Ok(result.Data);
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpGet("{id:guid}/delete-check")]
+    [ProducesResponseType(typeof(DeleteIntegrityReport), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<DeleteIntegrityReport>> GetDeleteCheck(Guid id)
+    {
+        DeleteIntegrityReport? report = await _customerService.GetDeleteCheckAsync(id);
+        if (report is null)
+            return NotFound(new { message = "Customer was not found." });
+
+        return Ok(report);
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(DeleteIntegrityReport), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        CustomerOperationResult<bool> result = await _customerService.DeleteAsync(id);
+
+        if (result.Status == CustomerOperationStatus.NotFound)
+            return NotFound(new { message = "Customer was not found." });
+
+        if (result.Status == CustomerOperationStatus.HasDependencies && result.DeleteReport is not null)
+            return Conflict(result.DeleteReport);
+
+        if (result.Status != CustomerOperationStatus.Success)
+            return StatusCode(StatusCodes.Status500InternalServerError, new { message = "An unexpected error occurred." });
+
+        return Ok(new { message = "Customer permanently deleted." });
     }
 }

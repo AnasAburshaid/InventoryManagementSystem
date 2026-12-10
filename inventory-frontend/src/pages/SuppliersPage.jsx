@@ -2,6 +2,7 @@ import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import supplierService from '../services/supplierService';
+import { DeleteIntegrityModal } from '../components/common/DeleteIntegrityModal';
 import {
     Truck,
     Plus,
@@ -13,6 +14,11 @@ import {
     AlertCircle,
     CheckCircle2,
     ArrowRight,
+    Edit2,
+    Trash2,
+    Power,
+    PowerOff,
+    ShieldCheck,
     X
 } from 'lucide-react';
 
@@ -23,14 +29,22 @@ export const SuppliersPage = () => {
     const [error, setError] = useState('');
     const [search, setSearch] = useState('');
 
-    // Modal state
+    // Create / Edit Modal state
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [editingSupplier, setEditingSupplier] = useState(null);
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [phone, setPhone] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [modalError, setModalError] = useState('');
     const [modalSuccess, setModalSuccess] = useState('');
+
+    // Delete Integrity Modal state
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [deleteReport, setDeleteReport] = useState(null);
+    const [deleteChecking, setDeleteChecking] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState('');
 
     const fetchSuppliers = async () => {
         setLoading(true);
@@ -50,34 +64,125 @@ export const SuppliersPage = () => {
         fetchSuppliers();
     }, []);
 
-    const handleCreateSupplier = async (e) => {
+    const openCreateModal = () => {
+        setEditingSupplier(null);
+        setName('');
+        setEmail('');
+        setPhone('');
+        setModalError('');
+        setModalSuccess('');
+        setIsModalOpen(true);
+    };
+
+    const openEditModal = (sup) => {
+        setEditingSupplier(sup);
+        setName(sup.name || '');
+        setEmail(sup.email || '');
+        setPhone(sup.phone || '');
+        setModalError('');
+        setModalSuccess('');
+        setIsModalOpen(true);
+    };
+
+    const handleSaveSupplier = async (e) => {
         e.preventDefault();
         setSubmitting(true);
         setModalError('');
         setModalSuccess('');
 
         try {
-            const newSupplier = await supplierService.create({
-                name: name.trim(),
-                email: email.trim() || null,
-                phone: phone.trim() || null
-            });
+            if (editingSupplier) {
+                const updated = await supplierService.update(editingSupplier.id, {
+                    name: name.trim(),
+                    email: email.trim() || null,
+                    phone: phone.trim() || null,
+                    canSupplyAllCategories: editingSupplier.canSupplyAllCategories,
+                    canSupplyAllBrands: editingSupplier.canSupplyAllBrands
+                });
+                setModalSuccess(`Supplier "${updated.name}" updated successfully!`);
+            } else {
+                const newSupplier = await supplierService.create({
+                    name: name.trim(),
+                    email: email.trim() || null,
+                    phone: phone.trim() || null
+                });
+                setModalSuccess(`Supplier "${newSupplier.name}" added successfully!`);
+                setName('');
+                setEmail('');
+                setPhone('');
+            }
 
-            setModalSuccess(`Supplier "${newSupplier.name}" added successfully!`);
-            setName('');
-            setEmail('');
-            setPhone('');
-            fetchSuppliers();
+            await fetchSuppliers();
             setTimeout(() => {
                 setIsModalOpen(false);
                 setModalSuccess('');
-            }, 1500);
+            }, 900);
         } catch (err) {
-            console.error('Create supplier error:', err);
-            const msg = err.response?.data?.message || err.response?.data?.title || 'Failed to add supplier.';
+            console.error('Save supplier error:', err);
+            const msg = err.response?.data?.message || err.response?.data?.title || 'Failed to save supplier.';
             setModalError(msg);
         } finally {
             setSubmitting(false);
+        }
+    };
+
+    const handleToggleStatus = async (sup) => {
+        setError('');
+        try {
+            await supplierService.changeStatus(sup.id, !sup.isActive);
+            await fetchSuppliers();
+        } catch (err) {
+            console.error('Toggle supplier status error:', err);
+            setError(err.response?.data?.message || 'Failed to update supplier status.');
+        }
+    };
+
+    const openDeleteModal = async (sup) => {
+        setDeleteTarget(sup);
+        setDeleteReport(null);
+        setDeleteError('');
+        setDeleteChecking(true);
+        try {
+            const report = await supplierService.getDeleteCheck(sup.id);
+            setDeleteReport(report);
+        } catch (err) {
+            setDeleteError(err.response?.data?.message || 'Failed to check supplier dependencies.');
+        } finally {
+            setDeleteChecking(false);
+        }
+    };
+
+    const handleConfirmDelete = async () => {
+        if (!deleteTarget) return;
+        setDeleting(true);
+        setDeleteError('');
+        try {
+            await supplierService.delete(deleteTarget.id);
+            setDeleteTarget(null);
+            await fetchSuppliers();
+        } catch (err) {
+            if (err.response?.status === 409 && err.response?.data?.blockers) {
+                setDeleteReport(err.response.data);
+            } else {
+                setDeleteError(err.response?.data?.message || 'Failed to delete supplier.');
+            }
+        } finally {
+            setDeleting(false);
+        }
+    };
+
+    const handleDeactivateInstead = async () => {
+        if (!deleteTarget) return;
+        setDeleting(true);
+        setDeleteError('');
+        try {
+            await supplierService.changeStatus(deleteTarget.id, false);
+            setDeleteTarget(null);
+            await fetchSuppliers();
+        } catch (err) {
+            setDeleteError(err.response?.data?.message || 'Failed to deactivate supplier.');
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -107,18 +212,21 @@ export const SuppliersPage = () => {
                         <span>Refresh</span>
                     </button>
                     {permissions.isAdmin && (<button
-                        onClick={() => {
-                            setModalError('');
-                            setModalSuccess('');
-                            setIsModalOpen(true);
-                        }}
-                        className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-500 shadow-blue-500/20 touch-manipulation"
+                        onClick={openCreateModal}
+                        className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial justify-center items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-500 shadow-blue-500/20 touch-manipulation"
                     >
                         <Plus className="h-4 w-4" />
                         <span>New Supplier</span>
                     </button>)}
                 </div>
             </div>
+
+            {!permissions.isAdmin && (
+                <div role="status" className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-amber-600" />
+                    <span>Read-only directory: Only a Company Admin can create, edit, deactivate, or delete suppliers.</span>
+                </div>
+            )}
 
             {error && (
                 <div className="flex items-center gap-3 rounded-xl border border-red-500/30 bg-red-50 p-4 text-xs text-red-800">
@@ -168,18 +276,57 @@ export const SuppliersPage = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                     {filteredSuppliers.map((sup) => (
                         <div key={sup.id} className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-                            <div className="flex items-start justify-between">
-                                <div className="flex items-center gap-3">
-                                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                            <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
                                         <Truck className="h-5 w-5" />
                                     </div>
-                                    <div>
-                                        <h3 className="text-base font-semibold text-slate-900">{sup.name}</h3>
-                                        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                                    <div className="min-w-0">
+                                        <h3 className="text-base font-semibold text-slate-900 truncate">{sup.name}</h3>
+                                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                                            sup.isActive
+                                                ? 'bg-emerald-50 text-emerald-700'
+                                                : 'bg-slate-100 text-slate-600'
+                                        }`}>
                                             {sup.isActive ? 'Active Vendor' : 'Inactive'}
                                         </span>
                                     </div>
                                 </div>
+                                {permissions.isAdmin && (
+                                    <div className="flex items-center gap-1 shrink-0">
+                                        <button
+                                            type="button"
+                                            onClick={() => openEditModal(sup)}
+                                            title="Edit supplier"
+                                            aria-label={`Edit ${sup.name}`}
+                                            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-blue-600 touch-manipulation"
+                                        >
+                                            <Edit2 className="h-4 w-4" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleToggleStatus(sup)}
+                                            title={sup.isActive ? 'Deactivate supplier' : 'Activate supplier'}
+                                            aria-label={sup.isActive ? `Deactivate ${sup.name}` : `Activate ${sup.name}`}
+                                            className={`flex h-9 w-9 items-center justify-center rounded-lg touch-manipulation ${
+                                                sup.isActive
+                                                    ? 'text-slate-400 hover:bg-amber-50 hover:text-amber-600'
+                                                    : 'text-emerald-600 hover:bg-emerald-50'
+                                            }`}
+                                        >
+                                            {sup.isActive ? <PowerOff className="h-4 w-4" /> : <Power className="h-4 w-4" />}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => openDeleteModal(sup)}
+                                            title="Delete supplier"
+                                            aria-label={`Delete ${sup.name}`}
+                                            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 touch-manipulation"
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                )}
                             </div>
 
                             <div className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600">
@@ -218,12 +365,14 @@ export const SuppliersPage = () => {
                 </div>
             )}
 
-            {/* Create Supplier Modal */}
+            {/* Create / Edit Supplier Modal */}
             {permissions.isAdmin && isModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-4">
                     <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-2xl">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                            <h3 className="text-base font-semibold text-slate-900">Add New Supplier</h3>
+                            <h3 className="text-base font-semibold text-slate-900">
+                                {editingSupplier ? 'Edit Supplier' : 'Add New Supplier'}
+                            </h3>
                             <button
                                 type="button"
                                 onClick={() => setIsModalOpen(false)}
@@ -248,7 +397,7 @@ export const SuppliersPage = () => {
                             </div>
                         )}
 
-                        <form onSubmit={handleCreateSupplier} className="mt-4 space-y-4">
+                        <form onSubmit={handleSaveSupplier} className="mt-4 space-y-4">
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                                     Supplier Name *
@@ -302,13 +451,26 @@ export const SuppliersPage = () => {
                                     disabled={submitting}
                                     className="min-h-[44px] sm:min-h-0 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-60 touch-manipulation"
                                 >
-                                    {submitting ? 'Saving...' : 'Add Supplier'}
+                                    {submitting ? 'Saving...' : (editingSupplier ? 'Save Changes' : 'Add Supplier')}
                                 </button>
                             </div>
                         </form>
                     </div>
                 </div>
             )}
+
+            <DeleteIntegrityModal
+                isOpen={Boolean(deleteTarget)}
+                entityLabel="Supplier"
+                itemName={deleteTarget?.name}
+                loadingCheck={deleteChecking}
+                report={deleteReport}
+                deleting={deleting}
+                error={deleteError}
+                onClose={() => setDeleteTarget(null)}
+                onConfirmDelete={handleConfirmDelete}
+                onDeactivateInstead={handleDeactivateInstead}
+            />
         </div>
     );
 };

@@ -6,5 +6,6 @@ public enum SupplierOperationStatus
     NotFound,
     DuplicateEmail,
     InvalidPhone,
-    InvalidEmail
+    InvalidEmail,
+    HasDependencies
 }

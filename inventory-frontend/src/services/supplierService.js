@@ -16,6 +16,26 @@ export const supplierService = {
         return response.data;
     },
 
+    async update(id, data) {
+        const response = await api.put(`/suppliers/${id}`, data);
+        return response.data;
+    },
+
+    async changeStatus(id, isActive) {
+        const response = await api.patch(`/suppliers/${id}/status`, { isActive });
+        return response.data;
+    },
+
+    async getDeleteCheck(id) {
+        const response = await api.get(`/suppliers/${id}/delete-check`);
+        return response.data;
+    },
+
+    async delete(id) {
+        const response = await api.delete(`/suppliers/${id}`);
+        return response.data;
+    },
+
     // Capabilities
     async getCapabilities(supplierId) {
         const response = await api.get(`/suppliers/${supplierId}/capabilities`);

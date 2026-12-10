@@ -1,4 +1,5 @@
-﻿using InventoryManagementSystem.Business.Suppliers;
+﻿using InventoryManagementSystem.Business.Common;
+using InventoryManagementSystem.Business.Suppliers;
 using InventoryManagementSystem.Business.Suppliers.DTOs;
 using InventoryManagementSystem.Business.Suppliers.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -112,5 +113,39 @@ public class SuppliersController : ControllerBase
             return StatusCode(StatusCodes.Status500InternalServerError, new { message = "An unexpected error occurred." });
 
         return Ok(result.Data);
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpGet("{id:guid}/delete-check")]
+    [ProducesResponseType(typeof(DeleteIntegrityReport), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<DeleteIntegrityReport>> GetDeleteCheck(Guid id)
+    {
+        DeleteIntegrityReport? report = await _supplierService.GetDeleteCheckAsync(id);
+        if (report is null)
+            return NotFound(new { message = "Supplier was not found." });
+
+        return Ok(report);
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(DeleteIntegrityReport), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        SupplierOperationResult<bool> result = await _supplierService.DeleteAsync(id);
+
+        if (result.Status == SupplierOperationStatus.NotFound)
+            return NotFound(new { message = "Supplier was not found." });
+
+        if (result.Status == SupplierOperationStatus.HasDependencies && result.DeleteReport is not null)
+            return Conflict(result.DeleteReport);
+
+        if (result.Status != SupplierOperationStatus.Success)
+            return StatusCode(StatusCodes.Status500InternalServerError, new { message = "An unexpected error occurred." });
+
+        return Ok(new { message = "Supplier permanently deleted." });
     }
 }

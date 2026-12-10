@@ -5,6 +5,7 @@ public enum CustomerOperationStatus
     Success,
     NotFound,
     DuplicateEmail,
-    InvalidPhone, 
-    InvalidEmail  
+    InvalidPhone,
+    InvalidEmail,
+    HasDependencies
 }

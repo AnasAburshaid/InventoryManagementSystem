@@ -197,4 +197,110 @@ public class AdminManagementIntegrationTests : IClassFixture<CustomWebApplicatio
         var revokedAssignment = await revokeRes.Content.ReadFromJsonAsync<WarehouseAssignmentResponse>(JsonOptions);
         Assert.False(revokedAssignment!.IsActive);
     }
+
+    [Fact]
+    public async Task SupplierEditDeactivateAndDelete_AdminWorksAndBlocksWhenReferenced_NonAdminForbidden()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+
+        var wh = new Warehouse { Id = Guid.NewGuid(), Name = "Sup WH", Code = "SWH-" + Guid.NewGuid().ToString("N")[..4], IsActive = true, CanAcceptAllCategories = true };
+        var unrefSup = new Supplier { Id = Guid.NewGuid(), Name = "Clean Supplier", IsActive = true };
+        var refSup = new Supplier { Id = Guid.NewGuid(), Name = "Linked Supplier", IsActive = true };
+        db.Warehouses.Add(wh);
+        db.Suppliers.AddRange(unrefSup, refSup);
+        db.PurchaseOrders.Add(new PurchaseOrder
+        {
+            Id = Guid.NewGuid(),
+            PurchaseOrderNumber = "PO-TST-" + Guid.NewGuid().ToString("N")[..6],
+            SupplierId = refSup.Id,
+            WarehouseId = wh.Id,
+            OrderDate = DateTime.UtcNow,
+            Status = "Draft",
+            CreatedByUserId = "admin-test-user"
+        });
+        await db.SaveChangesAsync();
+
+        var employee = CreateEmployeeClient();
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.PutAsJsonAsync($"/api/suppliers/{refSup.Id}", new { name = "Nope" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.PatchAsJsonAsync($"/api/suppliers/{refSup.Id}/status", new { isActive = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.GetAsync($"/api/suppliers/{refSup.Id}/delete-check")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.DeleteAsync($"/api/suppliers/{refSup.Id}")).StatusCode);
+
+        var admin = CreateAdminClient();
+
+        // Admin edits supplier name
+        var editRes = await admin.PutAsJsonAsync($"/api/suppliers/{refSup.Id}", new { name = "Updated Supplier Name" });
+        Assert.Equal(HttpStatusCode.OK, editRes.StatusCode);
+
+        // Referenced supplier cannot be deleted (409 Conflict with blockers)
+        var delBlocked = await admin.DeleteAsync($"/api/suppliers/{refSup.Id}");
+        Assert.Equal(HttpStatusCode.Conflict, delBlocked.StatusCode);
+        var report = await delBlocked.Content.ReadFromJsonAsync<DeleteIntegrityReport>(JsonOptions);
+        Assert.NotNull(report);
+        Assert.False(report!.CanDelete);
+        Assert.True(report.CanDeactivateInstead);
+        Assert.Contains(report.Blockers, b => b.Entity == "Purchase Orders" && b.Count == 1);
+
+        // Admin can deactivate instead
+        var deactRes = await admin.PatchAsJsonAsync($"/api/suppliers/{refSup.Id}/status", new { isActive = false });
+        Assert.Equal(HttpStatusCode.OK, deactRes.StatusCode);
+
+        // Unreferenced supplier deletes cleanly
+        var delOk = await admin.DeleteAsync($"/api/suppliers/{unrefSup.Id}");
+        Assert.Equal(HttpStatusCode.OK, delOk.StatusCode);
+    }
+
+    [Fact]
+    public async Task CustomerEditDeactivateAndDelete_AdminWorksAndBlocksWhenReferenced_NonAdminForbidden()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+
+        var wh = new Warehouse { Id = Guid.NewGuid(), Name = "Cust WH", Code = "CWH-" + Guid.NewGuid().ToString("N")[..4], IsActive = true, CanAcceptAllCategories = true };
+        var unrefCust = new Customer { Id = Guid.NewGuid(), Name = "Clean Customer", IsActive = true };
+        var refCust = new Customer { Id = Guid.NewGuid(), Name = "Linked Customer", IsActive = true };
+        db.Warehouses.Add(wh);
+        db.Customers.AddRange(unrefCust, refCust);
+        db.SalesOrders.Add(new SalesOrder
+        {
+            Id = Guid.NewGuid(),
+            SalesOrderNumber = "SO-TST-" + Guid.NewGuid().ToString("N")[..6],
+            CustomerId = refCust.Id,
+            WarehouseId = wh.Id,
+            OrderDate = DateTime.UtcNow,
+            Status = "Draft",
+            CreatedByUserId = "admin-test-user"
+        });
+        await db.SaveChangesAsync();
+
+        var employee = CreateEmployeeClient();
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.PutAsJsonAsync($"/api/customers/{refCust.Id}", new { name = "Nope" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.PatchAsJsonAsync($"/api/customers/{refCust.Id}/status", new { isActive = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.GetAsync($"/api/customers/{refCust.Id}/delete-check")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.DeleteAsync($"/api/customers/{refCust.Id}")).StatusCode);
+
+        var admin = CreateAdminClient();
+
+        // Admin edits customer name
+        var editRes = await admin.PutAsJsonAsync($"/api/customers/{refCust.Id}", new { name = "Updated Customer Name" });
+        Assert.Equal(HttpStatusCode.OK, editRes.StatusCode);
+
+        // Referenced customer cannot be deleted (409 Conflict with blockers)
+        var delBlocked = await admin.DeleteAsync($"/api/customers/{refCust.Id}");
+        Assert.Equal(HttpStatusCode.Conflict, delBlocked.StatusCode);
+        var report = await delBlocked.Content.ReadFromJsonAsync<DeleteIntegrityReport>(JsonOptions);
+        Assert.NotNull(report);
+        Assert.False(report!.CanDelete);
+        Assert.True(report.CanDeactivateInstead);
+        Assert.Contains(report.Blockers, b => b.Entity == "Sales Orders" && b.Count == 1);
+
+        // Admin can deactivate instead
+        var deactRes = await admin.PatchAsJsonAsync($"/api/customers/{refCust.Id}/status", new { isActive = false });
+        Assert.Equal(HttpStatusCode.OK, deactRes.StatusCode);
+
+        // Unreferenced customer deletes cleanly
+        var delOk = await admin.DeleteAsync($"/api/customers/{unrefCust.Id}");
+        Assert.Equal(HttpStatusCode.OK, delOk.StatusCode);
+    }
 }

@@ -217,6 +217,13 @@ export const WarehousesPage = () => {
                 </div>
             </div>
 
+            {!permissions.isAdmin && (
+                <div role="status" className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+                    <span>Read-only list: Only a Company Admin can create, edit, deactivate, or delete warehouses.</span>
+                </div>
+            )}
+
             {error && (
                 <div className="flex items-center gap-3 rounded-xl border border-red-500/30 bg-red-50 p-4 text-xs text-red-800">
                     <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />

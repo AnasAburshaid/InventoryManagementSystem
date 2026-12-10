@@ -336,6 +336,13 @@ export const SupplierProductsPage = () => {
                 </div>
             </div>
 
+            {!permissions.isAdmin && (
+                <div role="status" className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+                    <span>Read-only view: Only a Company Admin can link, edit, delete, or set preferred supplier mappings.</span>
+                </div>
+            )}
+
             {/* Context & Purpose Guide */}
             <div className="rounded-2xl border border-blue-200/80 bg-blue-50/60 dark:bg-[#1E293B] dark:border-[#334155] p-4.5 shadow-2xs transition-all">
                 <div className="flex items-start gap-3.5">

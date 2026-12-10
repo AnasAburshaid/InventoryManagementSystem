@@ -1,3 +1,4 @@
+using InventoryManagementSystem.Business.Common;
 using InventoryManagementSystem.Business.Suppliers.DTOs;
 using InventoryManagementSystem.DataAccess.Entities;
 using InventoryManagementSystem.DataAccess.Persistence;
@@ -173,6 +174,99 @@ public class SupplierService : ISupplierService
         {
             Status = SupplierOperationStatus.Success,
             Data = await GetByIdAsync(supplier.Id)
+        };
+    }
+
+    public async Task<DeleteIntegrityReport?> GetDeleteCheckAsync(Guid id)
+    {
+        var supplier = await _context.Suppliers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == id);
+        if (supplier is null)
+            return null;
+
+        var blockers = new List<DeleteBlockerItem>();
+
+        int poCount = await _context.PurchaseOrders.CountAsync(po => po.SupplierId == id);
+        if (poCount > 0)
+        {
+            blockers.Add(new DeleteBlockerItem
+            {
+                Entity = "Purchase Orders",
+                Count = poCount,
+                Reason = "This supplier has historical or active purchase orders that cannot be orphaned.",
+                ActionRequired = "Deactivate the supplier instead to preserve procurement history.",
+                IsImmutableHistory = true
+            });
+        }
+
+        int spCount = await _context.SupplierProducts.CountAsync(sp => sp.SupplierId == id);
+        if (spCount > 0)
+        {
+            blockers.Add(new DeleteBlockerItem
+            {
+                Entity = "Supplier Catalog Mappings",
+                Count = spCount,
+                Reason = "Products are still linked to this supplier in the sourcing catalog.",
+                ActionRequired = "Remove all supplier-product mappings or deactivate the supplier instead.",
+                IsImmutableHistory = false
+            });
+        }
+
+        int movementCount = await _context.SupplierStockMovements.CountAsync(m => m.SupplierId == id);
+        if (movementCount > 0)
+        {
+            blockers.Add(new DeleteBlockerItem
+            {
+                Entity = "Supplier Stock Ledger",
+                Count = movementCount,
+                Reason = "Immutable supplier stock movements exist for this vendor.",
+                ActionRequired = "Deactivate the supplier instead to preserve audit history.",
+                IsImmutableHistory = true
+            });
+        }
+
+        return new DeleteIntegrityReport
+        {
+            CanDeactivateInstead = supplier.IsActive,
+            Message = blockers.Count == 0
+                ? $"Supplier \"{supplier.Name}\" has no dependent records and can be permanently deleted."
+                : $"Supplier \"{supplier.Name}\" cannot be deleted because it has {blockers.Count} dependent record group(s). You can deactivate it instead.",
+            Blockers = blockers
+        };
+    }
+
+    public async Task<SupplierOperationResult<bool>> DeleteAsync(Guid id)
+    {
+        var report = await GetDeleteCheckAsync(id);
+        if (report is null)
+            return new SupplierOperationResult<bool> { Status = SupplierOperationStatus.NotFound };
+
+        if (!report.CanDelete)
+        {
+            return new SupplierOperationResult<bool>
+            {
+                Status = SupplierOperationStatus.HasDependencies,
+                DeleteReport = report
+            };
+        }
+
+        var supplier = await _context.Suppliers
+            .Include(s => s.CategoryCapabilities)
+            .Include(s => s.BrandCapabilities)
+            .FirstOrDefaultAsync(s => s.Id == id);
+        if (supplier is null)
+            return new SupplierOperationResult<bool> { Status = SupplierOperationStatus.NotFound };
+
+        _context.SupplierCategoryCapabilities.RemoveRange(supplier.CategoryCapabilities);
+        _context.SupplierBrandCapabilities.RemoveRange(supplier.BrandCapabilities);
+        _context.Suppliers.Remove(supplier);
+        await _context.SaveChangesAsync();
+
+        return new SupplierOperationResult<bool>
+        {
+            Status = SupplierOperationStatus.Success,
+            Data = true
         };
     }
 }

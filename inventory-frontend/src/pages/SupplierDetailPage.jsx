@@ -685,39 +685,46 @@ export const SupplierDetailPage = () => {
                                                                 ))}
                                                             </div>
                                                         </div>
-                                                    ) : !isCategoryChecked ? (
-                                                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                                                            <span>Authorize <strong>{c.name}</strong> category first to enable selection of its brands.</span>
-                                                        </div>
                                                     ) : (
-                                                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                                                            {catBrands.map((b) => {
-                                                                const isBrandChecked = selectedBrandIds.has(b.id);
-                                                                return (
-                                                                    <label
-                                                                        key={b.id}
-                                                                        className={`flex min-h-[44px] sm:min-h-0 items-center gap-2 p-2.5 rounded-xl border transition text-xs touch-manipulation ${permissions.isAdmin ? 'cursor-pointer' : 'cursor-default'} ${
-                                                                            isBrandChecked
-                                                                                ? 'border-indigo-500/50 bg-indigo-50/50 text-indigo-900 font-semibold'
-                                                                                : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
-                                                                        }`}
-                                                                    >
-                                                                        <input
-                                                                            type="checkbox"
-                                                                            disabled={!permissions.isAdmin}
-                                                                            checked={isBrandChecked}
-                                                                            onChange={(e) => {
-                                                                                const next = new Set(selectedBrandIds);
-                                                                                if (e.target.checked) next.add(b.id);
-                                                                                else next.delete(b.id);
-                                                                                setSelectedBrandIds(next);
-                                                                            }}
-                                                                            className="h-3.5 w-3.5 rounded text-indigo-600 focus:ring-indigo-500"
-                                                                        />
-                                                                        <span>{b.name}</span>
-                                                                    </label>
-                                                                );
-                                                            })}
+                                                        <div className="space-y-2.5">
+                                                            {!isCategoryChecked && (
+                                                                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                                                                    <span>
+                                                                        {permissions.isAdmin
+                                                                            ? <>Authorize <strong>{c.name}</strong> category first to enable selection of its brands.</>
+                                                                            : <><strong>{c.name}</strong> category is not authorized for this supplier.</>}
+                                                                    </span>
+                                                                </div>
+                                                            )}
+                                                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                                                {catBrands.map((b) => {
+                                                                    const isBrandChecked = isCategoryChecked && selectedBrandIds.has(b.id);
+                                                                    return (
+                                                                        <label
+                                                                            key={b.id}
+                                                                            className={`flex min-h-[44px] sm:min-h-0 items-center gap-2 p-2.5 rounded-xl border transition text-xs touch-manipulation ${permissions.isAdmin && isCategoryChecked ? 'cursor-pointer' : 'cursor-default opacity-80'} ${
+                                                                                isBrandChecked
+                                                                                    ? 'border-indigo-500/50 bg-indigo-50/50 text-indigo-900 font-semibold'
+                                                                                    : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                                                                            }`}
+                                                                        >
+                                                                            <input
+                                                                                type="checkbox"
+                                                                                disabled={!permissions.isAdmin || !isCategoryChecked}
+                                                                                checked={isBrandChecked}
+                                                                                onChange={(e) => {
+                                                                                    const next = new Set(selectedBrandIds);
+                                                                                    if (e.target.checked) next.add(b.id);
+                                                                                    else next.delete(b.id);
+                                                                                    setSelectedBrandIds(next);
+                                                                                }}
+                                                                                className="h-3.5 w-3.5 rounded text-indigo-600 focus:ring-indigo-500"
+                                                                            />
+                                                                            <span>{b.name}</span>
+                                                                        </label>
+                                                                    );
+                                                                })}
+                                                            </div>
                                                         </div>
                                                     )}
                                                 </div>
@@ -768,6 +775,13 @@ export const SupplierDetailPage = () => {
                         <div className="flex items-center gap-2.5 p-3.5 rounded-xl border border-rose-500/30 bg-rose-50 text-xs text-rose-700">
                             <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
                             <span>{catalogError}</span>
+                        </div>
+                    )}
+
+                    {!permissions.isAdmin && (
+                        <div role="status" className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+                            <ShieldCheck className="h-4 w-4 shrink-0 text-amber-600" />
+                            <span>Read-only catalog: Only a Company Admin can add products or change preferred vendor status.</span>
                         </div>
                     )}
 
