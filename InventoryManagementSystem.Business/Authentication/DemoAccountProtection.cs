@@ -6,6 +6,7 @@ public static class DemoAccountProtection
 {
     private static readonly HashSet<string> DefaultDemoEmails = new(StringComparer.OrdinalIgnoreCase)
     {
+        "user@gmail.com",
         "admin.demo@apexinventory.example",
         "manager.demo@apexinventory.example",
         "member.demo@apexinventory.example",

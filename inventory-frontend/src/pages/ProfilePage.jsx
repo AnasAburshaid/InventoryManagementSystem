@@ -103,6 +103,7 @@ function ProfileSettings({ initialProfile }) {
     const [passwordNotice, setPasswordNotice] = useState(null);
     const [saving, setSaving] = useState(null);
     const currentDisplayName = initialProfile.displayName ?? user?.fullName ?? '';
+    const isLockedDemoAccount = (initialProfile.email || '').trim().toLowerCase() === 'user@gmail.com';
     const emailChanged = email.trim() !== initialProfile.email;
     const accountChanged = emailChanged || username.trim() !== initialProfile.username || displayName.trim() !== currentDisplayName;
 
@@ -156,13 +157,18 @@ function ProfileSettings({ initialProfile }) {
     return (
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
             <div className="space-y-5">
+                {isLockedDemoAccount && (
+                    <div role="status" className="rounded-2xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+                        Shared demo account: display name, username, email, and password are locked and cannot be modified.
+                    </div>
+                )}
                 <section className={panel} aria-labelledby="account-heading">
                     <div className="mb-4 flex items-center gap-2">
                         <UserRound size={19} className="text-blue-700 dark:text-blue-400" aria-hidden="true" />
                         <h2 id="account-heading" className="text-lg font-semibold">Account information</h2>
                     </div>
                     <form onSubmit={saveAccount} className="space-y-4">
-                        <fieldset disabled={saving !== null} className="space-y-4">
+                        <fieldset disabled={saving !== null || isLockedDemoAccount} className="space-y-4">
                             <Field id="profile-display-name" label="Display name" autoComplete="name" required maxLength={150}
                                 hint="Shown in the application header." value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
                             <Field id="profile-username" label="Username" autoComplete="username" required maxLength={256}
@@ -180,7 +186,7 @@ function ProfileSettings({ initialProfile }) {
                             )}
                         </fieldset>
                         <Feedback notice={accountNotice} />
-                        <button className={button} type="submit" disabled={!accountChanged || saving !== null}>
+                        <button className={button} type="submit" disabled={isLockedDemoAccount || !accountChanged || saving !== null}>
                             {saving === 'account' ? 'Saving…' : 'Save changes'}
                         </button>
                     </form>
@@ -192,7 +198,7 @@ function ProfileSettings({ initialProfile }) {
                         <h2 id="password-heading" className="text-lg font-semibold">Change password</h2>
                     </div>
                     <form onSubmit={savePassword} className="space-y-4">
-                        <fieldset disabled={saving !== null} className="space-y-4">
+                        <fieldset disabled={saving !== null || isLockedDemoAccount} className="space-y-4">
                             <Field id="profile-current-password" label="Current password" type="password" autoComplete="current-password"
                                 required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
                             <Field id="profile-new-password" label="New password" type="password" autoComplete="new-password"
@@ -201,7 +207,7 @@ function ProfileSettings({ initialProfile }) {
                                 required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
                         </fieldset>
                         <Feedback notice={passwordNotice} />
-                        <button className={button} type="submit" disabled={saving !== null}>
+                        <button className={button} type="submit" disabled={isLockedDemoAccount || saving !== null}>
                             {saving === 'password' ? 'Updating…' : 'Update password'}
                         </button>
                     </form>

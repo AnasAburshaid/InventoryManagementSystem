@@ -45,12 +45,13 @@ public sealed class ProfileService(
 
         var emailChanged = email != user.Email;
         var usernameChanged = username != user.UserName;
-        if ((emailChanged || usernameChanged) && DemoAccountProtection.IsProtectedDemoEmail(user.Email, configuration))
+        var displayNameChanged = !string.Equals(displayName, user.FullName, StringComparison.Ordinal);
+        if ((emailChanged || usernameChanged || displayNameChanged) && DemoAccountProtection.IsProtectedDemoEmail(user.Email, configuration))
         {
             return (IdentityResult.Failed(new IdentityError
             {
                 Code = "ProtectedDemoAccount",
-                Description = "Email and username changes are disabled for shared demo accounts."
+                Description = "Profile details (display name, username, and email) are locked for shared demo accounts."
             }), null);
         }
 

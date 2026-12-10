@@ -176,6 +176,38 @@ public sealed class ProfileIntegrationTests
         Assert.False(await users.IsInRoleAsync((await users.FindByIdAsync(member.Id))!, "Admin"));
     }
 
+    [Fact]
+    public async Task SharedDemoAccountCannotChangeEmailUsernameDisplayNameOrPassword()
+    {
+        using var factory = new ProfileFactory();
+        var (demoUser, password) = await CreateUserAsync(factory, "user", "user@gmail.com");
+        using var client = await SignInAsync(factory, demoUser.Email!, password);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(ProfileUrl, new
+        {
+            username = demoUser.UserName, email = demoUser.Email, displayName = "Changed Name"
+        })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(ProfileUrl, new
+        {
+            username = "different.username", email = demoUser.Email, displayName = demoUser.FullName
+        })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(ProfileUrl, new
+        {
+            username = demoUser.UserName, email = "hijacked@example.test", displayName = demoUser.FullName, currentPassword = password
+        })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(ProfileUrl + "/password", new
+        {
+            currentPassword = password, newPassword = NewPassword()
+        })).StatusCode);
+
+        var profile = await client.GetFromJsonAsync<JsonElement>(ProfileUrl);
+        Assert.Equal("user@gmail.com", profile.GetProperty("email").GetString());
+        Assert.Equal(demoUser.FullName, profile.GetProperty("displayName").GetString());
+    }
+
     private static void AssertAssignment(JsonElement row, string warehouse, string role, bool active)
     {
         Assert.Equal(warehouse, row.GetProperty("warehouseName").GetString());
