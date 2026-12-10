@@ -9,7 +9,7 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="../scripts/add_purchase_order_proposal_outcome.sql" Link="add_purchase_order_proposal_outcome.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../scripts/add_purchase_order_proposal_outcome.sql" Link="add_purchase_order_proposal_outcome.sql" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../scripts/add_purchase_order_proposal_outcome.sql')" />
   </ItemGroup>
 
   <ItemGroup>
