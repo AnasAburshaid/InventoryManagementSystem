@@ -485,6 +485,20 @@ export const StockCountsPage = () => {
         ? Math.round((discrepancySummary.countedItemsCount / activeSession.items.length) * 100)
         : 0;
 
+    const getSessionSummary = (session) => {
+        const items = Array.isArray(session?.items) ? session.items : [];
+        const itemsCount = session?.totalItemsCount ?? session?.itemsCount ?? items.length;
+        const countedCount = session?.countedItemsCount ?? items.filter(
+            (i) => i.countedQuantity !== null && i.countedQuantity !== undefined
+        ).length;
+        const discrepantCount = session?.discrepantItemsCount ?? items.filter(
+            (i) => i.discrepancyQuantity !== null && i.discrepancyQuantity !== undefined && Number(i.discrepancyQuantity) !== 0
+        ).length;
+        const hasDiscrepancies = session?.hasDiscrepancies ?? discrepantCount > 0;
+        const pct = itemsCount > 0 ? Math.round((countedCount / itemsCount) * 100) : 0;
+        return { itemsCount, countedCount, discrepantCount, hasDiscrepancies, pct };
+    };
+
     return (
         <div className="space-y-6">
             {/* Page Header */}
@@ -728,9 +742,7 @@ export const StockCountsPage = () => {
                 /* ================= SESSION CARDS GRID ================= */
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                     {filteredSessions.map((session) => {
-                        const itemsCount = session.itemsCount || 0;
-                        const countedCount = session.countedItemsCount || 0;
-                        const pct = itemsCount > 0 ? Math.round((countedCount / itemsCount) * 100) : 0;
+                        const { itemsCount, countedCount, hasDiscrepancies, pct } = getSessionSummary(session);
 
                         return (
                             <div
@@ -754,7 +766,7 @@ export const StockCountsPage = () => {
                                                     {session.sessionNumber}
                                                 </span>
                                                 <span className="text-[11px] font-bold text-slate-500 block">
-                                                    {session.countType === 'Full' ? 'Full Warehouse Audit' : `Partial (${session.itemsCount || 0} items)`}
+                                                    {session.countType === 'Full' ? 'Full Warehouse Audit' : `Partial (${itemsCount} items)`}
                                                 </span>
                                             </div>
                                         </div>
@@ -786,7 +798,7 @@ export const StockCountsPage = () => {
                                     {/* Discrepancy & Remarks */}
                                     <div className="flex items-center justify-between text-xs pt-0.5">
                                         <div>
-                                            {session.hasDiscrepancies ? (
+                                            {hasDiscrepancies ? (
                                                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 border border-amber-200">
                                                     <AlertTriangle className="h-3 w-3" /> Discrepancies
                                                 </span>
@@ -829,9 +841,7 @@ export const StockCountsPage = () => {
                 <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div className="md:hidden divide-y divide-slate-100">
                         {filteredSessions.map((session) => {
-                            const itemsCount = session.itemsCount || 0;
-                            const countedCount = session.countedItemsCount || 0;
-                            const pct = itemsCount > 0 ? Math.round((countedCount / itemsCount) * 100) : 0;
+                            const { itemsCount, countedCount, pct } = getSessionSummary(session);
 
                             return (
                                 <button
@@ -879,9 +889,7 @@ export const StockCountsPage = () => {
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                                 {filteredSessions.map((session) => {
-                                    const itemsCount = session.itemsCount || 0;
-                                    const countedCount = session.countedItemsCount || 0;
-                                    const pct = itemsCount > 0 ? Math.round((countedCount / itemsCount) * 100) : 0;
+                                    const { itemsCount, countedCount, hasDiscrepancies, pct } = getSessionSummary(session);
 
                                     return (
                                         <tr
@@ -922,7 +930,7 @@ export const StockCountsPage = () => {
                                                         <span className="font-mono text-xs font-bold text-slate-800">
                                                             {countedCount} / {itemsCount}
                                                         </span>
-                                                        {session.hasDiscrepancies ? (
+                                                        {hasDiscrepancies ? (
                                                             <span className="rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.2">
                                                                 Variance
                                                             </span>
