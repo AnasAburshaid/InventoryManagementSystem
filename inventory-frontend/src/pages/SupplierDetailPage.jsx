@@ -262,11 +262,12 @@ export const SupplierDetailPage = () => {
             }
 
             setCapSuccess('Supplier capability matrix updated successfully!');
-            fetchCapabilities();
-            fetchEligibleProducts();
-            fetchCatalog();
-            const sup = await supplierService.getById(id);
-            setSupplier(sup);
+            await Promise.all([
+                fetchCapabilities(),
+                fetchEligibleProducts(),
+                fetchCatalog(),
+                supplierService.getById(id).then((sup) => setSupplier(sup))
+            ]);
         } catch (err) {
             console.error('Error saving capabilities:', err);
             const msg = err.response?.data?.message || err.message || 'Failed to update capabilities.';
@@ -535,8 +536,8 @@ export const SupplierDetailPage = () => {
                                             }`}
                                         >
                                             {/* Category Card Header */}
-                                            <div className="flex items-center justify-between p-4">
-                                                <label className="flex items-center gap-3 cursor-pointer select-none flex-1">
+                                            <div className="flex items-center justify-between gap-2 p-3.5 sm:p-4">
+                                                <label className="flex min-w-0 flex-1 items-center gap-3 cursor-pointer select-none touch-manipulation">
                                                     <input
                                                         type="checkbox"
                                                         disabled={canSupplyAllCategories}
@@ -554,11 +555,11 @@ export const SupplierDetailPage = () => {
                                                             }
                                                             setSelectedCategoryIds(next);
                                                         }}
-                                                        className="h-4 w-4 rounded text-blue-600 focus:ring-blue-500 disabled:opacity-50"
+                                                        className="h-4 w-4 shrink-0 rounded text-blue-600 focus:ring-blue-500 disabled:opacity-50"
                                                     />
-                                                    <div>
-                                                        <div className="flex items-center gap-2">
-                                                            <span className={`text-xs font-bold ${isCategoryChecked ? 'text-blue-950' : 'text-slate-700'}`}>
+                                                    <div className="min-w-0">
+                                                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                                            <span className={`text-xs font-bold truncate ${isCategoryChecked ? 'text-blue-950' : 'text-slate-700'}`}>
                                                                 {c.name}
                                                             </span>
                                                             {isCategoryChecked && (
@@ -598,7 +599,7 @@ export const SupplierDetailPage = () => {
                                                             else next.add(c.id);
                                                             setExpandedCategoryIds(next);
                                                         }}
-                                                        className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-blue-600 rounded-lg hover:bg-slate-100 transition shrink-0"
+                                                        className="flex min-h-[36px] sm:min-h-0 items-center gap-1 px-2.5 py-1.5 sm:py-1 text-[11px] font-semibold text-slate-600 hover:text-blue-600 rounded-lg hover:bg-slate-100 transition shrink-0 touch-manipulation"
                                                         title={isExpanded ? "Hide brands" : "Show brands for this category"}
                                                     >
                                                         <span>{isExpanded ? 'Hide Brands' : 'Show Brands'}</span>
@@ -607,9 +608,9 @@ export const SupplierDetailPage = () => {
                                                 )}
                                             </div>
 
-                                            {/* Hover Card / Tooltip Popup */}
+                                            {/* Hover Card / Tooltip Popup (Desktop only to prevent stuck touch tooltips) */}
                                             {isHovered && (
-                                                <div className="absolute left-4 right-4 -top-11 z-30 pointer-events-none rounded-xl bg-slate-900 text-white p-2.5 shadow-xl text-xs animate-in fade-in duration-150">
+                                                <div className="hidden md:block absolute left-4 right-4 -top-11 z-30 pointer-events-none rounded-xl bg-slate-900 text-white p-2.5 shadow-xl text-xs animate-in fade-in duration-150">
                                                     <div className="flex items-center justify-between gap-2">
                                                         <span className="font-semibold text-slate-300">{c.name} Brands Supplied:</span>
                                                         <span className="text-emerald-400 font-bold truncate max-w-[240px]">
@@ -634,7 +635,7 @@ export const SupplierDetailPage = () => {
                                                         </span>
 
                                                         {isCategoryChecked && !canSupplyAllBrands && (
-                                                            <div className="flex items-center gap-2">
+                                                            <div className="flex items-center gap-1.5 sm:gap-2">
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => {
@@ -642,7 +643,7 @@ export const SupplierDetailPage = () => {
                                                                         catBrands.forEach((b) => next.add(b.id));
                                                                         setSelectedBrandIds(next);
                                                                     }}
-                                                                    className="text-[10px] font-semibold text-blue-600 hover:text-blue-800"
+                                                                    className="min-h-[32px] sm:min-h-0 px-2 py-1 sm:p-0 text-[11px] sm:text-[10px] font-semibold text-blue-600 hover:text-blue-800 touch-manipulation"
                                                                 >
                                                                     Select All
                                                                 </button>
@@ -654,7 +655,7 @@ export const SupplierDetailPage = () => {
                                                                         catBrands.forEach((b) => next.delete(b.id));
                                                                         setSelectedBrandIds(next);
                                                                     }}
-                                                                    className="text-[10px] font-semibold text-slate-500 hover:text-slate-700"
+                                                                    className="min-h-[32px] sm:min-h-0 px-2 py-1 sm:p-0 text-[11px] sm:text-[10px] font-semibold text-slate-500 hover:text-slate-700 touch-manipulation"
                                                                 >
                                                                     Clear
                                                                 </button>
@@ -684,7 +685,7 @@ export const SupplierDetailPage = () => {
                                                                 return (
                                                                     <label
                                                                         key={b.id}
-                                                                        className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition text-xs ${
+                                                                        className={`flex min-h-[44px] sm:min-h-0 items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition text-xs touch-manipulation ${
                                                                             isBrandChecked
                                                                                 ? 'border-indigo-500/50 bg-indigo-50/50 text-indigo-900 font-semibold'
                                                                                 : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
@@ -715,11 +716,25 @@ export const SupplierDetailPage = () => {
                             </div>
                         </div>
 
+                        {capSuccess && (
+                            <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-50 p-3.5 text-xs text-emerald-800">
+                                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
+                                <span>{capSuccess}</span>
+                            </div>
+                        )}
+
+                        {capError && (
+                            <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-50 p-3.5 text-xs text-rose-800">
+                                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+                                <span>{capError}</span>
+                            </div>
+                        )}
+
                         <div className="pt-4 border-t border-slate-100 flex items-center justify-end">
                             <button
                                 onClick={handleSaveCapabilities}
                                 disabled={savingCapabilities}
-                                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-60 transition"
+                                className="inline-flex min-h-[44px] sm:min-h-0 w-full sm:w-auto justify-center items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-60 transition touch-manipulation"
                             >
                                 {savingCapabilities ? (
                                     <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
@@ -731,11 +746,11 @@ export const SupplierDetailPage = () => {
                     </div>
                 </div>
             ) : activeTab === 'capabilities' && (
-                <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-sm">
-                    <h3 className="text-base font-semibold">Supplier capabilities</h3>
+                <section className="space-y-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 sm:p-6 text-sm">
+                    <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Supplier capabilities</h3>
                     <dl className="grid gap-4 sm:grid-cols-2">
-                        <div><dt className="font-medium">Categories</dt><dd className="mt-1 text-slate-600 dark:text-slate-300">{canSupplyAllCategories ? 'All categories' : categories.filter(item => selectedCategoryIds.has(item.id)).map(item => item.name).join(', ') || 'No categories configured'}</dd></div>
-                        <div><dt className="font-medium">Brands</dt><dd className="mt-1 text-slate-600 dark:text-slate-300">{canSupplyAllBrands ? 'All brands' : brands.filter(item => selectedBrandIds.has(item.id)).map(item => item.name).join(', ') || 'No brands configured'}</dd></div>
+                        <div><dt className="font-medium text-slate-700 dark:text-slate-200">Categories</dt><dd className="mt-1 text-slate-600 dark:text-slate-300">{canSupplyAllCategories ? 'All categories' : categories.filter(item => selectedCategoryIds.has(item.id)).map(item => item.name).join(', ') || 'No categories configured'}</dd></div>
+                        <div><dt className="font-medium text-slate-700 dark:text-slate-200">Brands</dt><dd className="mt-1 text-slate-600 dark:text-slate-300">{canSupplyAllBrands ? 'All brands' : brands.filter(item => selectedBrandIds.has(item.id)).map(item => item.name).join(', ') || 'No brands configured'}</dd></div>
                     </dl>
                 </section>
             )}
