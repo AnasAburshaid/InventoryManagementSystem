@@ -244,14 +244,11 @@ export const StockCountsPage = () => {
         }
     };
 
-    // Save Physical Counts
-    const handleSaveCounts = async () => {
-        if (!activeSession) return;
+    const buildItemsToSave = () => {
         const itemsToSave = [];
-
         Object.keys(countInputs).forEach(productId => {
             const val = countInputs[productId];
-            if (val !== '' && !isNaN(val)) {
+            if (val !== '' && val !== null && val !== undefined && !isNaN(val)) {
                 itemsToSave.push({
                     productId,
                     countedQuantity: parseFloat(val),
@@ -259,6 +256,13 @@ export const StockCountsPage = () => {
                 });
             }
         });
+        return itemsToSave;
+    };
+
+    // Save Physical Counts
+    const handleSaveCounts = async () => {
+        if (!activeSession) return;
+        const itemsToSave = buildItemsToSave();
 
         if (itemsToSave.length === 0) {
             showAlert('Please enter at least one counted quantity.', 'error');
@@ -279,11 +283,24 @@ export const StockCountsPage = () => {
         }
     };
 
-    // Submit For Review
+    // Submit For Review (automatically saves entered counts before submitting)
     const handleSubmitForReview = async () => {
         if (!activeSession) return;
+        const itemsToSave = buildItemsToSave();
+        const hasSavedCounts = (activeSession.items || []).some(
+            item => item.countedQuantity !== null && item.countedQuantity !== undefined
+        );
+
+        if (itemsToSave.length === 0 && !hasSavedCounts) {
+            showAlert('Please enter at least one counted quantity before submitting for review.', 'error');
+            return;
+        }
+
         setSubmittingSession(true);
         try {
+            if (itemsToSave.length > 0) {
+                await stockCountService.recordCounts(selectedWarehouseId, activeSession.id, itemsToSave);
+            }
             const updated = await stockCountService.submitForReview(selectedWarehouseId, activeSession.id);
             setActiveSession(updated);
             showAlert(`Session ${activeSession.sessionNumber} submitted for supervisor review!`, 'success');
@@ -1048,6 +1065,18 @@ export const StockCountsPage = () => {
 
                         {/* Progress Bar & KPI Cards */}
                         <div className="bg-white px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-200 space-y-3 sm:space-y-4 shrink-0">
+                            {alertMessage && (
+                                <div className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                                    alertMessage.type === 'error'
+                                        ? 'border-red-200 bg-red-50 text-red-700'
+                                        : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                }`}>
+                                    <span>{alertMessage.message}</span>
+                                    <button type="button" onClick={() => setAlertMessage(null)} className="shrink-0 p-0.5 hover:opacity-75">
+                                        <X className="h-3.5 w-3.5" />
+                                    </button>
+                                </div>
+                            )}
                             {/* Completion Progress Bar */}
                             <div>
                                 <div className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
