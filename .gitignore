@@ -52,8 +52,8 @@ AI_PLAN.md
 FINALPLAN.md
 DEPLOYMENT_PLAN.md
 SmallTest.md
-docs/PLAN.md
-docs/TASK.md
-docs/superpowers/
+docs/
+scripts/
+seed_demo_data.sql
 *REVIEW*.md
 *PLAN*.md
