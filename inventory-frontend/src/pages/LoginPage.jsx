@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import api from '../services/api';
 import { Logo } from '../components/ui/Logo';
 import { TextField } from '../components/ui/TextField';
 import { PasswordField } from '../components/ui/PasswordField';
@@ -65,12 +66,26 @@ export const LoginPage = () => {
     const [fieldErrors, setFieldErrors] = useState({ email: '', password: '' });
     const [banner, setBanner] = useState({ message: '', variant: 'error', key: 0 });
     const [loading, setLoading] = useState(false);
+    const [slowWakeup, setSlowWakeup] = useState(false);
 
     const from = location.state?.from?.pathname || '/';
 
     useEffect(() => {
         emailInputRef.current?.focus();
+        const apiRoot = (api.defaults.baseURL || '').replace(/\/api\/?$/i, '');
+        if (apiRoot) {
+            fetch(`${apiRoot}/health`, { method: 'GET', cache: 'no-store' }).catch(() => {});
+        }
     }, []);
+
+    useEffect(() => {
+        if (!loading) {
+            setSlowWakeup(false);
+            return;
+        }
+        const timer = setTimeout(() => setSlowWakeup(true), 4000);
+        return () => clearTimeout(timer);
+    }, [loading]);
 
     const validateEmail = (value) => {
         const trimmed = value.trim();
@@ -305,6 +320,16 @@ export const LoginPage = () => {
                                 <span>Sign in</span>
                                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
                             </Button>
+
+                            {loading && slowWakeup && (
+                                <p
+                                    role="status"
+                                    className="text-center text-xs font-medium leading-relaxed"
+                                    style={{ color: 'var(--stockly-text-muted)' }}
+                                >
+                                    Waking up the cloud server — first sign-in after idle time may take up to a minute.
+                                </p>
+                            )}
                         </form>
                     </div>
 
